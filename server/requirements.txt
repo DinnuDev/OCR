@@ -3,11 +3,10 @@ fastapi==0.109.2
 uvicorn[standard]==0.27.1
 python-multipart==0.0.9
 
-# OCR
+# OCR Processing
 pytesseract==0.3.10
 Pillow==10.2.0
 pdf2image==1.17.0
 
 # File handling
-python-magic-bin==0.4.14  # For Windows file type detection
 aiofiles==23.2.1

@@ -6,9 +6,6 @@ import os
 import tempfile
 from pathlib import Path
 from typing import List, Optional
-import pytesseract
-from PIL import Image
-from pdf2image import convert_from_path
 
 # Configure Tesseract path for Windows
 # Update this path if Tesseract is installed elsewhere
@@ -23,10 +20,35 @@ COMMON_PATHS = [
     r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
     r'C:\Tesseract-OCR\tesseract.exe',
     r'C:\Users\{}\AppData\Local\Programs\Tesseract-OCR\tesseract.exe'.format(os.environ.get('USERNAME', '')),
+    '/usr/bin/tesseract',  # Linux
+    '/usr/local/bin/tesseract',  # macOS Homebrew
+    '/opt/homebrew/bin/tesseract',  # macOS Apple Silicon
 ]
+
+# Try to import pytesseract
+try:
+    import pytesseract
+    from PIL import Image
+    PYTESSERACT_AVAILABLE = True
+except ImportError:
+    PYTESSERACT_AVAILABLE = False
+    pytesseract = None
+    Image = None
+
+# Try to import pdf2image
+try:
+    from pdf2image import convert_from_path
+    PDF2IMAGE_AVAILABLE = True
+except ImportError:
+    PDF2IMAGE_AVAILABLE = False
+    convert_from_path = None
+
 
 def find_tesseract():
     """Find Tesseract executable"""
+    if not PYTESSERACT_AVAILABLE:
+        return None
+        
     if os.path.exists(TESSERACT_CMD):
         return TESSERACT_CMD
     
@@ -42,17 +64,69 @@ def find_tesseract():
     
     return None
 
-# Set Tesseract command
-tesseract_path = find_tesseract()
-if tesseract_path:
-    pytesseract.pytesseract.tesseract_cmd = tesseract_path
-    print(f"Tesseract found at: {tesseract_path}")
-else:
-    print("WARNING: Tesseract not found. Please install Tesseract OCR.")
-    print("Download from: https://github.com/UB-Mannheim/tesseract/wiki")
+
+# Set Tesseract command if available
+_tesseract_path = None
+_tesseract_initialized = False
+
+def initialize_tesseract():
+    """Initialize Tesseract configuration"""
+    global _tesseract_path, _tesseract_initialized
+    
+    if _tesseract_initialized:
+        return _tesseract_path
+    
+    _tesseract_initialized = True
+    
+    if not PYTESSERACT_AVAILABLE:
+        print("WARNING: pytesseract module not installed.")
+        print("Install with: pip install pytesseract Pillow")
+        return None
+    
+    _tesseract_path = find_tesseract()
+    
+    if _tesseract_path:
+        pytesseract.pytesseract.tesseract_cmd = _tesseract_path
+        print(f"✓ Tesseract found at: {_tesseract_path}")
+    else:
+        print("=" * 60)
+        print("WARNING: Tesseract OCR is not installed!")
+        print("=" * 60)
+        print("\nTo install Tesseract:")
+        print("\n  Windows:")
+        print("    1. Download from: https://github.com/UB-Mannheim/tesseract/wiki")
+        print("    2. Run the installer (use default path)")
+        print("    3. Add to PATH or set TESSERACT_CMD environment variable")
+        print("\n  macOS:")
+        print("    brew install tesseract")
+        print("\n  Linux (Ubuntu/Debian):")
+        print("    sudo apt-get install tesseract-ocr")
+        print("\n  Linux (Fedora):")
+        print("    sudo dnf install tesseract")
+        print("=" * 60)
+    
+    return _tesseract_path
+
+# Initialize on module load
+initialize_tesseract()
 
 
-def ocr_image(image: Image.Image, lang: str = 'eng') -> str:
+def _check_dependencies():
+    """Check if required dependencies are available"""
+    if not PYTESSERACT_AVAILABLE:
+        raise RuntimeError(
+            "pytesseract module is not installed. "
+            "Install with: pip install pytesseract Pillow"
+        )
+    
+    if not _tesseract_path:
+        raise RuntimeError(
+            "Tesseract OCR is not installed or not found in PATH. "
+            "Please install Tesseract from: https://github.com/UB-Mannheim/tesseract/wiki"
+        )
+
+
+def ocr_image(image, lang: str = 'eng') -> str:
     """
     Perform OCR on a single image
     
@@ -63,6 +137,8 @@ def ocr_image(image: Image.Image, lang: str = 'eng') -> str:
     Returns:
         Extracted text string
     """
+    _check_dependencies()
+    
     try:
         # Convert to RGB if necessary (handles RGBA, grayscale, etc.)
         if image.mode not in ('RGB', 'L'):
@@ -87,6 +163,14 @@ def ocr_pdf(file_path: str, lang: str = 'eng', dpi: int = 300) -> str:
     Returns:
         Extracted text from all pages
     """
+    _check_dependencies()
+    
+    if not PDF2IMAGE_AVAILABLE:
+        raise RuntimeError(
+            "pdf2image module is not installed. "
+            "Install with: pip install pdf2image"
+        )
+    
     try:
         # Convert PDF pages to images
         images = convert_from_path(file_path, dpi=dpi)
@@ -113,8 +197,11 @@ def ocr_tiff(file_path: str, lang: str = 'eng') -> str:
     Returns:
         Extracted text from all pages
     """
+    _check_dependencies()
+    
     try:
-        image = Image.open(file_path)
+        from PIL import Image as PILImage
+        image = PILImage.open(file_path)
         texts = []
         
         # Handle multi-page TIFF
@@ -144,6 +231,8 @@ def run_ocr(file_path: str, lang: str = 'eng') -> str:
     Returns:
         Extracted text
     """
+    _check_dependencies()
+    
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
     
@@ -156,32 +245,45 @@ def run_ocr(file_path: str, lang: str = 'eng') -> str:
         elif ext in ['.tiff', '.tif']:
             return ocr_tiff(file_path, lang)
         elif ext in ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp']:
-            image = Image.open(file_path)
+            from PIL import Image as PILImage
+            image = PILImage.open(file_path)
             return ocr_image(image, lang)
         else:
             # Try to open as image anyway
             try:
-                image = Image.open(file_path)
+                from PIL import Image as PILImage
+                image = PILImage.open(file_path)
                 return ocr_image(image, lang)
-            except:
+            except Exception:
                 raise ValueError(f"Unsupported file type: {ext}")
+    except RuntimeError:
+        raise
     except Exception as e:
         raise RuntimeError(f"OCR processing failed: {str(e)}")
 
 
 def get_supported_languages() -> List[str]:
     """Get list of available Tesseract languages"""
+    if not PYTESSERACT_AVAILABLE or not _tesseract_path:
+        return ['eng']
+    
     try:
         langs = pytesseract.get_languages()
         return langs
-    except:
+    except Exception:
         return ['eng']  # Default fallback
 
 
 def check_tesseract_installed() -> bool:
     """Check if Tesseract is properly installed"""
+    if not PYTESSERACT_AVAILABLE:
+        return False
+    
+    if not _tesseract_path:
+        return False
+    
     try:
-        version = pytesseract.get_tesseract_version()
+        pytesseract.get_tesseract_version()
         return True
-    except:
+    except Exception:
         return False
