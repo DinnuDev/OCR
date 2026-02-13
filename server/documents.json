@@ -1,0 +1,26 @@
+{
+  "704733cb-d9a3-44ae-a2e9-a55f5c13baaf": {
+    "id": "704733cb-d9a3-44ae-a2e9-a55f5c13baaf",
+    "name": "Appointment Confirmation \u00a0\u00b7 Customer Self-Service.pdf",
+    "type": "pdf",
+    "mime_type": "application/pdf",
+    "size": "143.9 KB",
+    "size_bytes": 147326,
+    "status": "failed",
+    "uploaded_at": "2026-02-13T11:18:12.232057Z",
+    "file_path": "F:\\OCR\\server\\uploads\\704733cb-d9a3-44ae-a2e9-a55f5c13baaf.pdf",
+    "error": "OCR processing failed: PDF OCR failed: Unable to get page count. Is poppler installed and in PATH?"
+  },
+  "3147309b-31bf-4f02-953b-19f1a2831c0a": {
+    "id": "3147309b-31bf-4f02-953b-19f1a2831c0a",
+    "name": "Gmail - Urgent_ Unethical Demand for Additional Payment & Non-Delivery of JIO SIM.pdf",
+    "type": "pdf",
+    "mime_type": "application/pdf",
+    "size": "652.9 KB",
+    "size_bytes": 668595,
+    "status": "failed",
+    "uploaded_at": "2026-02-13T11:19:03.286118Z",
+    "file_path": "F:\\OCR\\server\\uploads\\3147309b-31bf-4f02-953b-19f1a2831c0a.pdf",
+    "error": "OCR processing failed: PDF OCR failed: Unable to get page count. Is poppler installed and in PATH?"
+  }
+}
