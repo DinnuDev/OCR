@@ -1,1 +1,14 @@
-{}
+{
+  "6b09d28c-f8b6-48c6-a7d1-99c2b3761d55": {
+    "id": "6b09d28c-f8b6-48c6-a7d1-99c2b3761d55",
+    "name": "URLA-2019-Borrower-v28.pdf",
+    "type": "pdf",
+    "mime_type": "application/pdf",
+    "size": "258.3 KB",
+    "size_bytes": 264534,
+    "status": "completed",
+    "uploaded_at": "2026-02-14T11:37:36.107353Z",
+    "file_path": "D:\\OCR\\server\\uploads\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.pdf",
+    "ocr_result_path": "D:\\OCR\\server\\results\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.txt"
+  }
+}

@@ -11,7 +11,6 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import {
-  Alert,
   Upload as AntUpload,
   Button,
   Card,
@@ -176,49 +175,49 @@ export default function UploadPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <Title level={3} style={{ margin: 0 }}>
+      <div style={{ marginBottom: 32 }}>
+        <Title level={2} style={{ margin: 0, fontWeight: 600 }}>
           Upload Documents
         </Title>
-        <Paragraph type="secondary" style={{ marginTop: 8 }}>
-          Upload documents for OCR processing. Supported formats include PDF,
-          images, and Office documents.
-        </Paragraph>
+        <Text type="secondary" style={{ fontSize: 15, marginTop: 8, display: 'block' }}>
+          Drag and drop or click to upload documents for OCR processing
+        </Text>
       </div>
 
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={16}>
-          <Card>
-            <Dragger {...uploadProps} className="upload-dragger">
+          <Card bodyStyle={{ padding: 24 }}>
+            <Dragger {...uploadProps} className="upload-dragger" style={{ minHeight: 180 }}>
               <p className="ant-upload-drag-icon">
-                <InboxOutlined style={{ fontSize: 48, color: "#1890ff" }} />
+                <InboxOutlined style={{ fontSize: 56, color: '#1890ff' }} />
               </p>
-              <p className="ant-upload-text" style={{ fontSize: 16 }}>
-                Click or drag files to this area to upload
+              <p className="ant-upload-text" style={{ fontSize: 18, fontWeight: 500, marginBottom: 8 }}>
+                Drag & drop files here
               </p>
-              <p className="ant-upload-hint" style={{ color: "#666" }}>
-                Support for single or bulk upload. Maximum file size: 50MB
+              <p className="ant-upload-hint" style={{ color: '#8c8c8c', fontSize: 14 }}>
+                or click to browse • Max 50MB per file
               </p>
             </Dragger>
 
             {fileList.length > 0 && (
               <>
-                <Divider />
+                <Divider style={{ margin: '24px 0' }} />
                 <div
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    marginBottom: 16,
+                    marginBottom: 20,
                   }}
                 >
-                  <Text strong>Upload Queue ({fileList.length} files)</Text>
+                  <Text strong style={{ fontSize: 15 }}>Upload Queue ({fileList.length})</Text>
                   {completedFiles.length > 0 && (
                     <Button
                       type="primary"
+                      size="middle"
                       onClick={() => navigate("/documents")}
                     >
-                      View Uploaded Documents
+                      View Documents
                     </Button>
                   )}
                 </div>
@@ -276,36 +275,32 @@ export default function UploadPage() {
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="Supported Formats">
-            <List
-              dataSource={supportedFormats}
-              renderItem={(item) => (
-                <List.Item>
-                  <List.Item.Meta
-                    avatar={item.icon}
-                    title={item.type}
-                    description={item.extensions}
-                  />
-                </List.Item>
-              )}
-            />
-          </Card>
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Card title="Supported Formats" size="small" bodyStyle={{ padding: 16 }}>
+              <List
+                dataSource={supportedFormats}
+                size="small"
+                renderItem={(item) => (
+                  <List.Item style={{ padding: '10px 0', borderBottom: 'none' }}>
+                    <List.Item.Meta
+                      avatar={item.icon}
+                      title={<Text strong>{item.type}</Text>}
+                      description={<Text type="secondary" style={{ fontSize: 13 }}>{item.extensions}</Text>}
+                    />
+                  </List.Item>
+                )}
+              />
+            </Card>
 
-          <Card title="Upload Tips" style={{ marginTop: 16 }}>
-            <Alert
-              message="For best OCR results"
-              description={
-                <ul style={{ margin: "8px 0 0 0", paddingLeft: 16 }}>
-                  <li>Use high-resolution scans (300 DPI or higher)</li>
-                  <li>Ensure documents are properly aligned</li>
-                  <li>Avoid blurry or low-contrast images</li>
-                  <li>Remove any stains or marks if possible</li>
-                </ul>
-              }
-              type="info"
-              showIcon
-            />
-          </Card>
+            <Card title="Tips for Best Results" size="small" bodyStyle={{ padding: 16 }}>
+              <ul style={{ margin: 0, paddingLeft: 20, color: '#595959' }}>
+                <li style={{ marginBottom: 8 }}>Use 300+ DPI resolution</li>
+                <li style={{ marginBottom: 8 }}>Align documents properly</li>
+                <li style={{ marginBottom: 8 }}>Ensure clear, high contrast</li>
+                <li style={{ marginBottom: 0 }}>Remove stains or marks</li>
+              </ul>
+            </Card>
+          </Space>
         </Col>
       </Row>
     </div>

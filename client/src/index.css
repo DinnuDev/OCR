@@ -374,6 +374,13 @@ body {
   padding: 8px 16px;
   background: #fff;
   border-bottom: 1px solid #e8e8e8;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.viewer-toolbar > * {
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .viewer-content {
@@ -636,9 +643,20 @@ body {
   }
 
   .viewer-toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
     padding: 8px;
+    gap: 4px;
+  }
+
+  .viewer-toolbar .ant-space {
+    flex-wrap: wrap;
+  }
+
+  .viewer-toolbar .ant-slider {
+    width: 80px !important;
+  }
+
+  .viewer-toolbar .ant-divider-vertical {
+    display: none;
   }
 
   .search-panel {
@@ -686,6 +704,14 @@ body {
 
   .viewer-content {
     padding: 8px;
+  }
+
+  .viewer-toolbar .ant-slider {
+    width: 60px !important;
+  }
+
+  .viewer-toolbar .ant-input-number {
+    width: 40px !important;
   }
 
   .ocr-panel {
