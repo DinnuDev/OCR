@@ -109,6 +109,13 @@ export default function AppLayout() {
         className="app-sider"
         theme="dark"
         width={220}
+        breakpoint="lg"
+        collapsedWidth={window.innerWidth < 768 ? 0 : 80}
+        onBreakpoint={(broken) => {
+          if (broken && window.innerWidth < 768) {
+            setCollapsed(true);
+          }
+        }}
       >
         {/* Enhanced Logo */}
         <div className="app-logo-enhanced">
@@ -166,7 +173,11 @@ export default function AppLayout() {
       </Sider>
 
       <Layout
-        style={{ marginLeft: collapsed ? 80 : 220, transition: "all 0.2s" }}
+        className="app-layout-main"
+        style={{ 
+          marginLeft: window.innerWidth >= 768 ? (collapsed ? 80 : 220) : 0, 
+          transition: "all 0.2s" 
+        }}
       >
         <Header className="app-header">
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>

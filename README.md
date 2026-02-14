@@ -4,6 +4,25 @@ A full-featured document viewer application with OCR (Optical Character Recognit
 
 ---
 
+## 🚀 Quick Start
+
+**Already have prerequisites installed?** Just run:
+
+```batch
+start.bat
+```
+
+This single command will:
+- ✅ Check for git updates
+- ✅ Verify prerequisites
+- ✅ Start the backend server
+- ✅ Start the frontend client
+- ✅ Open your browser automatically
+
+**First time setup?** See [Installation Guide](#installation-guide) below.
+
+---
+
 ## Table of Contents
 
 - [Features](#features)
