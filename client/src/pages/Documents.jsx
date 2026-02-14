@@ -67,7 +67,7 @@ export default function Documents() {
   const [searchText, setSearchText] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [viewMode, setViewMode] = useState("table"); // table | cards | list
+  const [viewMode, setViewMode] = useState("cards"); // table | cards | list
   const [selectedRows, setSelectedRows] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);

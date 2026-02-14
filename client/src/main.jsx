@@ -23,8 +23,27 @@ const queryClient = new QueryClient({
 
 const theme = {
   token: {
-    colorPrimary: "#1890ff",
-    borderRadius: 6,
+    colorPrimary: "#2F54EB",
+    colorSuccess: "#52c41a",
+    colorWarning: "#faad14",
+    colorError: "#ff4d4f",
+    colorInfo: "#2F54EB",
+    fontFamily:
+      "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontSize: 14,
+    borderRadius: 8,
+    borderRadiusLG: 12,
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.06)",
+    boxShadowSecondary: "0 4px 16px rgba(0, 0, 0, 0.08)",
+  },
+  components: {
+    Card: {
+      borderRadiusLG: 12,
+    },
+    Layout: {
+      siderBg: "#001529",
+      headerBg: "#ffffff",
+    },
   },
 };
 

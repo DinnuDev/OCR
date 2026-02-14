@@ -5,13 +5,40 @@
 }
 
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Brand palette */
+  --color-primary: #2F54EB;
+  --color-primary-light: #ADC6FF;
+  --color-primary-bg: #F0F5FF;
+  --color-success: #52c41a;
+  --color-success-bg: #f6ffed;
+  --color-warning: #faad14;
+  --color-warning-bg: #fffbe6;
+  --color-error: #ff4d4f;
+  --color-error-bg: #fff2f0;
+  --color-purple: #722ed1;
+  --color-purple-bg: #f9f0ff;
+
+  /* Surfaces */
+  --surface-primary: #ffffff;
+  --surface-secondary: #fafafa;
+  --surface-page: #f0f2f5;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
+
+  /* Transitions */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.3s ease;
 }
 
 body {
@@ -45,7 +72,7 @@ body {
   background: #a8a8a8;
 }
 
-/* App Layout Styles */
+/* ===== App Layout Styles ===== */
 .app-layout {
   min-height: 100vh;
 }
@@ -57,18 +84,14 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.app-logo {
-  height: 64px;
+.app-sider .ant-layout-sider-children {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 18px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.1);
-  margin: 0;
+  flex-direction: column;
+  height: 100%;
 }
 
 .app-header {
@@ -86,22 +109,240 @@ body {
 .app-content {
   margin: 24px;
   padding: 24px;
-  background: #fff;
-  border-radius: 8px;
+  background: transparent;
+  border-radius: 0;
   min-height: calc(100vh - 64px - 48px);
 }
 
-/* Card hover effect */
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+/* ===== Sidebar Branding ===== */
+.app-logo-enhanced {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(47, 84, 235, 0.3) 0%, rgba(47, 84, 235, 0.05) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 16px;
+  flex-shrink: 0;
 }
 
+.app-logo-icon {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #2F54EB, #597EF7);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.app-logo-text {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.app-version-badge {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  margin-top: 2px;
+}
+
+/* ===== Sidebar Footer ===== */
+.sider-footer {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+  text-align: center;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+/* ===== Welcome Banner ===== */
+.welcome-banner {
+  background: linear-gradient(135deg, #2F54EB 0%, #1d39c4 50%, #10239e 100%);
+  border-radius: 12px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome-banner::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -20%;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.welcome-banner::after {
+  content: '';
+  position: absolute;
+  bottom: -30%;
+  left: 10%;
+  width: 250px;
+  height: 250px;
+  background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.welcome-banner h2,
+.welcome-banner h3 {
+  color: #fff !important;
+  margin-bottom: 4px !important;
+}
+
+.welcome-subtitle {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+/* ===== Gradient Stat Cards ===== */
 .stat-card {
-  transition: all 0.3s ease;
+  transition: all var(--transition-normal);
 }
 
-/* Document table */
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.stat-card-blue {
+  background: linear-gradient(135deg, #F0F5FF 0%, #e6edff 100%);
+  border: 1px solid #ADC6FF;
+}
+
+.stat-card-green {
+  background: linear-gradient(135deg, #f6ffed 0%, #e8f8e0 100%);
+  border: 1px solid #b7eb8f;
+}
+
+.stat-card-orange {
+  background: linear-gradient(135deg, #fffbe6 0%, #fff5cc 100%);
+  border: 1px solid #ffe58f;
+}
+
+.stat-card-purple {
+  background: linear-gradient(135deg, #f9f0ff 0%, #f0e0ff 100%);
+  border: 1px solid #d3adf7;
+}
+
+/* ===== Quick Action Cards ===== */
+.quick-action-card {
+  cursor: pointer;
+  text-align: center;
+  transition: all var(--transition-normal);
+  border: 1px solid #f0f0f0;
+}
+
+.quick-action-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 12px rgba(47, 84, 235, 0.12);
+  transform: translateY(-2px);
+}
+
+.quick-action-icon {
+  font-size: 28px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+/* ===== System Health Dot ===== */
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.health-dot.online {
+  background: #52c41a;
+  box-shadow: 0 0 6px rgba(82, 196, 26, 0.5);
+}
+
+.health-dot.offline {
+  background: #ff4d4f;
+  box-shadow: 0 0 6px rgba(255, 77, 79, 0.5);
+}
+
+.health-dot.checking {
+  background: #faad14;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ===== Onboarding Empty State ===== */
+.onboarding-empty {
+  padding: 64px 32px;
+  text-align: center;
+}
+
+.onboarding-steps {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  margin-top: 32px;
+  flex-wrap: wrap;
+}
+
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 180px;
+}
+
+.onboarding-step-number {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.onboarding-step-icon {
+  font-size: 32px;
+  color: var(--color-primary);
+  margin-bottom: 8px;
+}
+
+/* ===== File Type Tag Colors ===== */
+.file-tag-pdf { background: #fff1f0; color: #cf1322; border-color: #ffa39e; }
+.file-tag-image { background: #e6fffb; color: #006d75; border-color: #87e8de; }
+.file-tag-doc { background: #f0f5ff; color: #1d39c4; border-color: #adc6ff; }
+.file-tag-excel { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+
+/* ===== Document table ===== */
 .document-table .ant-table-row {
   cursor: pointer;
 }
@@ -110,7 +351,7 @@ body {
   background-color: #e6f7ff;
 }
 
-/* Viewer styles */
+/* ===== Viewer styles ===== */
 .viewer-container {
   display: flex;
   height: calc(100vh - 64px - 48px);
@@ -170,7 +411,7 @@ body {
   padding: 16px;
 }
 
-/* Thumbnail styles */
+/* ===== Thumbnail styles ===== */
 .thumbnail-container {
   width: 180px;
   background: #fafafa;
@@ -189,12 +430,12 @@ body {
 }
 
 .thumbnail-item:hover {
-  border-color: #1890ff;
+  border-color: #2F54EB;
 }
 
 .thumbnail-item.active {
-  border-color: #1890ff;
-  box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
+  border-color: #2F54EB;
+  box-shadow: 0 0 0 2px rgba(47, 84, 235, 0.2);
 }
 
 .thumbnail-page-number {
@@ -205,7 +446,7 @@ body {
   background: #f5f5f5;
 }
 
-/* Annotation toolbar */
+/* ===== Annotation toolbar ===== */
 .annotation-toolbar {
   display: flex;
   gap: 4px;
@@ -215,7 +456,7 @@ body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Upload area */
+/* ===== Upload area ===== */
 .upload-container {
   max-width: 800px;
   margin: 0 auto;
@@ -227,10 +468,10 @@ body {
 
 .upload-dragger .ant-upload-drag-icon {
   font-size: 48px;
-  color: #1890ff;
+  color: #2F54EB;
 }
 
-/* Search panel */
+/* ===== Search panel ===== */
 .search-panel {
   position: absolute;
   top: 60px;
@@ -257,7 +498,7 @@ body {
   background: #e6f7ff;
 }
 
-/* OCR Panel */
+/* ===== OCR Panel ===== */
 .ocr-panel {
   flex: 0 0 350px;
   background: #fff;
@@ -289,7 +530,7 @@ body {
   color: #333;
 }
 
-/* Loading overlay */
+/* ===== Loading overlay ===== */
 .loading-overlay {
   position: absolute;
   top: 0;
@@ -303,7 +544,7 @@ body {
   z-index: 10;
 }
 
-/* Empty state */
+/* ===== Empty state ===== */
 .empty-state {
   display: flex;
   flex-direction: column;
