@@ -10,5 +10,17 @@
     "uploaded_at": "2026-02-14T11:37:36.107353Z",
     "file_path": "D:\\OCR\\server\\uploads\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.pdf",
     "ocr_result_path": "D:\\OCR\\server\\results\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.txt"
+  },
+  "07caea40-3514-41ad-9b10-dcaffe3c0fb5": {
+    "id": "07caea40-3514-41ad-9b10-dcaffe3c0fb5",
+    "name": "Form 1004.pdf",
+    "type": "pdf",
+    "mime_type": "application/pdf",
+    "size": "670.9 KB",
+    "size_bytes": 687024,
+    "status": "completed",
+    "uploaded_at": "2026-02-14T11:51:09.612518Z",
+    "file_path": "D:\\OCR\\server\\uploads\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.pdf",
+    "ocr_result_path": "D:\\OCR\\server\\results\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.txt"
   }
 }
