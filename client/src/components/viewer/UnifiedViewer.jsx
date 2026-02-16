@@ -1,16 +1,16 @@
 import { FileUnknownOutlined } from "@ant-design/icons";
 import { Empty, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
-import AnnotationLayer from "./AnnotationLayer";
-import SearchPanel from "./SearchPanel";
-import TextSelectionLayer from "./TextSelectionLayer";
-import ThumbnailSidebar from "./ThumbnailSidebar";
-import ViewerToolbar from "./ViewerToolbar";
-import FallbackRenderer from "./renderers/FallbackRenderer";
-import ImageRenderer from "./renderers/ImageRenderer";
-import OfficeRenderer from "./renderers/OfficeRenderer";
-import PdfRenderer from "./renderers/PdfRenderer";
-import TiffRenderer from "./renderers/TiffRenderer";
+import AnnotationLayer from "./AnnotationLayer.jsx";
+import SearchPanel from "./SearchPanel.jsx";
+import TextSelectionLayer from "./TextSelectionLayer.jsx";
+import ThumbnailSidebar from "./ThumbnailSidebar.jsx";
+import ViewerToolbar from "./ViewerToolbar.jsx";
+import FallbackRenderer from "./renderers/FallbackRenderer.jsx";
+import ImageRenderer from "./renderers/ImageRenderer.jsx";
+import OfficeRenderer from "./renderers/OfficeRenderer.jsx";
+import PdfRenderer from "./renderers/PdfRenderer.jsx";
+import TiffRenderer from "./renderers/TiffRenderer.jsx";
 
 const RENDERERS = {
   pdf: PdfRenderer,

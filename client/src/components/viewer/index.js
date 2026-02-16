@@ -1,13 +1,13 @@
-export { default as AnnotationLayer } from "./AnnotationLayer";
-export { default as SearchPanel } from "./SearchPanel";
-export { default as TextSelectionLayer } from "./TextSelectionLayer";
-export { default as ThumbnailSidebar } from "./ThumbnailSidebar";
-export { default as UnifiedViewer } from "./UnifiedViewer";
-export { default as ViewerToolbar } from "./ViewerToolbar";
+export { default as AnnotationLayer } from "./AnnotationLayer.jsx";
+export { default as SearchPanel } from "./SearchPanel.jsx";
+export { default as TextSelectionLayer } from "./TextSelectionLayer.jsx";
+export { default as ThumbnailSidebar } from "./ThumbnailSidebar.jsx";
+export { default as UnifiedViewer } from "./UnifiedViewer.jsx";
+export { default as ViewerToolbar } from "./ViewerToolbar.jsx";
 
 // Renderers
-export { default as FallbackRenderer } from "./renderers/FallbackRenderer";
-export { default as ImageRenderer } from "./renderers/ImageRenderer";
-export { default as OfficeRenderer } from "./renderers/OfficeRenderer";
-export { default as PdfRenderer } from "./renderers/PdfRenderer";
-export { default as TiffRenderer } from "./renderers/TiffRenderer";
+export { default as FallbackRenderer } from "./renderers/FallbackRenderer.jsx";
+export { default as ImageRenderer } from "./renderers/ImageRenderer.jsx";
+export { default as OfficeRenderer } from "./renderers/OfficeRenderer.jsx";
+export { default as PdfRenderer } from "./renderers/PdfRenderer.jsx";
+export { default as TiffRenderer } from "./renderers/TiffRenderer.jsx";
