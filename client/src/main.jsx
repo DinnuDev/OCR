@@ -6,7 +6,8 @@ import { pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { RouterProvider } from "react-router-dom";
-import { router } from "./app/router";
+import { router } from "./app/router.jsx";
+import { ExtractorProvider } from "./contexts/ExtractorContext.jsx";
 import "./index.css";
 
 // Configure PDF.js worker
@@ -51,7 +52,9 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={theme}>
-        <RouterProvider router={router} />
+        <ExtractorProvider>
+          <RouterProvider router={router} />
+        </ExtractorProvider>
       </ConfigProvider>
     </QueryClientProvider>
   </StrictMode>,
