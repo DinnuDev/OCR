@@ -36,9 +36,11 @@ export default function InlineFieldEditor({
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [position, setPosition] = useState(null);
   const dragRef = useRef(null);
   const offsetRef = useRef({ x: 0, y: 0 });
+  const rafRef = useRef(null);
+  const positionRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     if (selection && ocrPreview) {
@@ -75,14 +77,28 @@ export default function InlineFieldEditor({
 
   const handleMouseDown = (e) => {
     if (e.target.closest('.drag-handle')) {
+      e.preventDefault();
       setIsDragging(true);
       const rect = dragRef.current?.getBoundingClientRect();
       if (rect) {
+        // Calculate offset from cursor to top-left of element
         offsetRef.current = {
           x: e.clientX - rect.left,
           y: e.clientY - rect.top,
         };
+        // Initialize position to current location
+        const initialPos = { x: rect.left, y: rect.top };
+        setPosition(initialPos);
+        positionRef.current = initialPos;
       }
+      // Set cursor globally
+      document.body.style.cursor = 'grabbing';
+      document.body.style.userSelect = 'none';
+      // Add a high-z-index overlay style
+      const style = document.createElement('style');
+      style.id = 'drag-cursor-style';
+      style.textContent = '* { cursor: grabbing !important; }';
+      document.head.appendChild(style);
     }
   };
 
@@ -90,33 +106,75 @@ export default function InlineFieldEditor({
     if (!isDragging) return;
 
     const handleMouseMove = (e) => {
+      e.preventDefault();
       const newX = e.clientX - offsetRef.current.x;
       const newY = e.clientY - offsetRef.current.y;
-      setPosition({ x: newX, y: newY });
+      
+      // Update ref immediately for smooth dragging
+      positionRef.current = { x: newX, y: newY };
+      
+      // Cancel any pending RAF
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      
+      // Schedule state update
+      rafRef.current = requestAnimationFrame(() => {
+        setPosition({ x: newX, y: newY });
+      });
     };
 
     const handleMouseUp = () => {
       setIsDragging(false);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      // Reset cursor
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      // Remove cursor style override
+      const style = document.getElementById('drag-cursor-style');
+      if (style) {
+        style.remove();
+      }
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mousemove', handleMouseMove, { passive: false });
     document.addEventListener('mouseup', handleMouseUp);
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
     };
   }, [isDragging]);
 
+  // Cleanup cursor on unmount
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      const style = document.getElementById('drag-cursor-style');
+      if (style) {
+        style.remove();
+      }
+    };
+  }, []);
+
   if (!selection || !selection.x || !selection.y || !selection.width || !selection.height) return null;
+
+  const defaultLeft = `${(selection.x || 0) * zoom}px`;
+  const defaultTop = `${((selection.y || 0) + (selection.height || 0)) * zoom + 10}px`;
 
   const style = {
     position: 'absolute',
-    left: position.x !== 0 ? `${position.x}px` : `${(selection.x || 0) * zoom}px`,
-    top: position.y !== 0 ? `${position.y}px` : `${((selection.y || 0) + (selection.height || 0)) * zoom + 10}px`,
-    zIndex: 1000,
+    left: position ? `${position.x}px` : defaultLeft,
+    top: position ? `${position.y}px` : defaultTop,
+    zIndex: isDragging ? 10000 : 1000,
     width: '300px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+    boxShadow: isDragging ? '0 8px 24px rgba(0,0,0,0.25)' : '0 4px 12px rgba(0,0,0,0.15)',
     cursor: isDragging ? 'grabbing' : 'default',
   };
 

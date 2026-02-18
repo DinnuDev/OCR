@@ -126,6 +126,9 @@ function extractorReducer(state, action) {
 
       return {
         ...state,
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
         currentExtractor: updatedExtractor,
         isDirty: true,
       };
@@ -149,12 +152,17 @@ function extractorReducer(state, action) {
         });
       };
 
+      const updatedExtractor = {
+        ...state.currentExtractor,
+        sections: updateSectionInTree(state.currentExtractor.sections || []),
+      };
+
       return {
         ...state,
-        currentExtractor: {
-          ...state.currentExtractor,
-          sections: updateSectionInTree(state.currentExtractor.sections || []),
-        },
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
+        currentExtractor: updatedExtractor,
         isDirty: true,
       };
     }
@@ -173,12 +181,17 @@ function extractorReducer(state, action) {
           }));
       };
 
+      const updatedExtractor = {
+        ...state.currentExtractor,
+        sections: deleteSectionFromTree(state.currentExtractor.sections || []),
+      };
+
       return {
         ...state,
-        currentExtractor: {
-          ...state.currentExtractor,
-          sections: deleteSectionFromTree(state.currentExtractor.sections || []),
-        },
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
+        currentExtractor: updatedExtractor,
         isDirty: true,
         selectedSectionId:
           state.selectedSectionId === action.payload ? null : state.selectedSectionId,
@@ -216,15 +229,20 @@ function extractorReducer(state, action) {
         });
       };
 
+      const updatedExtractor = {
+        ...state.currentExtractor,
+        sections: addFieldToSection(
+          state.currentExtractor.sections || [],
+          action.payload.sectionId
+        ),
+      };
+
       return {
         ...state,
-        currentExtractor: {
-          ...state.currentExtractor,
-          sections: addFieldToSection(
-            state.currentExtractor.sections || [],
-            action.payload.sectionId
-          ),
-        },
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
+        currentExtractor: updatedExtractor,
         isDirty: true,
       };
     }
@@ -252,12 +270,17 @@ function extractorReducer(state, action) {
         });
       };
 
+      const updatedExtractor = {
+        ...state.currentExtractor,
+        sections: updateFieldInTree(state.currentExtractor.sections || []),
+      };
+
       return {
         ...state,
-        currentExtractor: {
-          ...state.currentExtractor,
-          sections: updateFieldInTree(state.currentExtractor.sections || []),
-        },
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
+        currentExtractor: updatedExtractor,
         isDirty: true,
       };
     }
@@ -276,12 +299,17 @@ function extractorReducer(state, action) {
         }));
       };
 
+      const updatedExtractor = {
+        ...state.currentExtractor,
+        sections: deleteFieldFromTree(state.currentExtractor.sections || []),
+      };
+
       return {
         ...state,
-        currentExtractor: {
-          ...state.currentExtractor,
-          sections: deleteFieldFromTree(state.currentExtractor.sections || []),
-        },
+        extractors: state.extractors.map((ext) =>
+          ext.id === updatedExtractor.id ? updatedExtractor : ext
+        ),
+        currentExtractor: updatedExtractor,
         isDirty: true,
         selectedFieldId:
           state.selectedFieldId === action.payload ? null : state.selectedFieldId,
@@ -517,6 +545,24 @@ export function ExtractorProvider({ children }) {
     return true;
   }, [state.currentExtractor]);
 
+  const updateExtractorInfo = useCallback((name, documentType, additionalData = {}) => {
+    if (!state.currentExtractor) {
+      message.error('No extractor to update');
+      return false;
+    }
+
+    const updatedExtractor = {
+      ...state.currentExtractor,
+      name: name || state.currentExtractor.name,
+      documentType: documentType || state.currentExtractor.documentType,
+      ...additionalData,
+      updatedAt: new Date().toISOString(),
+    };
+
+    dispatch({ type: actionTypes.UPDATE_EXTRACTOR, payload: updatedExtractor });
+    return true;
+  }, [state.currentExtractor]);
+
   const deleteExtractor = useCallback((extractorId) => {
     dispatch({ type: actionTypes.DELETE_EXTRACTOR, payload: extractorId });
     message.success('Extractor deleted');
@@ -635,6 +681,7 @@ export function ExtractorProvider({ children }) {
     createExtractor,
     loadExtractor,
     saveExtractor,
+    updateExtractorInfo,
     deleteExtractor,
     addSection,
     updateSection,

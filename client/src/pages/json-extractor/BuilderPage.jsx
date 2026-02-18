@@ -59,6 +59,7 @@ export default function BuilderPage() {
     setCurrentPage,
     loadExtractor,
     saveExtractor,
+    updateExtractorInfo,
     exportConfig,
     importConfig,
     addField,
@@ -76,6 +77,8 @@ export default function BuilderPage() {
   const [editingField, setEditingField] = useState(null);
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [extractDataModalVisible, setExtractDataModalVisible] = useState(false);
+  const [extractedData, setExtractedData] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [saveModalVisible, setSaveModalVisible] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -101,6 +104,19 @@ export default function BuilderPage() {
       }
     }
   }, [extractorId, loadExtractor, navigate]);
+
+  // Load document from extractor if it has one
+  useEffect(() => {
+    if (currentExtractor && currentExtractor.documentId && currentExtractor.documentUrl) {
+      // Only load if we don't already have this document loaded
+      if (documentId !== currentExtractor.documentId) {
+        setDocumentId(currentExtractor.documentId);
+        setDocumentUrl(currentExtractor.documentUrl);
+        setDocumentType(currentExtractor.documentFileType || 'pdf');
+        setTotalPages(currentExtractor.documentPages || 1);
+      }
+    }
+  }, [currentExtractor]);
 
   // Load templates from localStorage
   useEffect(() => {
@@ -174,6 +190,21 @@ export default function BuilderPage() {
         setDocumentUrl(doc.preview);
         setDocumentType(doc.type);
         setTotalPages(doc.pages || 1);
+        
+        // Also update the extractor with document info
+        if (currentExtractor) {
+          updateExtractorInfo(
+            currentExtractor.name,
+            currentExtractor.documentType,
+            {
+              documentId: docId,
+              documentUrl: doc.preview,
+              documentFileType: doc.type,
+              documentPages: doc.pages || 1,
+            }
+          );
+        }
+        
         message.success('Document loaded');
       } else {
         message.error('Document not found');
@@ -195,13 +226,29 @@ export default function BuilderPage() {
         message.error('Failed to read file');
         return;
       }
-      setDocumentUrl(e.target.result);
-      // Detect document type from file
+      const url = e.target.result;
       const fileType = file.name ? file.name.split('.').pop().toLowerCase() : 'unknown';
+      const docId = `local-${Date.now()}`; // Generate a local ID for uploaded files
+      
+      setDocumentUrl(url);
       setDocumentType(fileType);
-      setDocumentId(null); // Clear backend document ID
-      // For PDFs, we'd need to count pages, for now default to 1
-      setTotalPages(1);
+      setDocumentId(docId);
+      setTotalPages(1); // For PDFs, we'd need to count pages, for now default to 1
+      
+      // Also update the extractor with document info
+      if (currentExtractor) {
+        updateExtractorInfo(
+          currentExtractor.name,
+          currentExtractor.documentType,
+          {
+            documentId: docId,
+            documentUrl: url,
+            documentFileType: fileType,
+            documentPages: 1,
+          }
+        );
+      }
+      
       message.success(`Document loaded: ${file.name || 'document'}`);
     };
     reader.onerror = () => {
@@ -335,24 +382,13 @@ export default function BuilderPage() {
     }
 
     try {
-      // Update the extractor with new name and type in localStorage
-      const extractors = JSON.parse(localStorage.getItem('json-extractors') || '[]');
-      const index = extractors.findIndex((e) => e && e.id === currentExtractor.id);
-      if (index !== -1) {
-        extractors[index] = {
-          ...extractors[index],
-          name: saveName.trim(),
-          documentType: saveDocType.trim(),
-          updatedAt: new Date().toISOString(),
-        };
-        localStorage.setItem('json-extractors', JSON.stringify(extractors));
-      }
-
-      setSaveModalVisible(false);
-      message.success('Extractor saved successfully');
+      // Update the extractor with new name and type using context method
+      const success = updateExtractorInfo(saveName.trim(), saveDocType.trim());
       
-      // Reload the extractor to reflect changes
-      loadExtractor(currentExtractor.id);
+      if (success) {
+        setSaveModalVisible(false);
+        message.success('Extractor saved successfully');
+      }
     } catch (error) {
       console.error('Error saving extractor:', error);
       message.error('Failed to save extractor');
@@ -446,6 +482,60 @@ export default function BuilderPage() {
       setImportModalVisible(false);
       setJsonText('');
     }
+  };
+
+  const handleExtractData = () => {
+    if (!currentExtractor || !currentExtractor.sections || currentExtractor.sections.length === 0) {
+      message.warning('Please define sections and fields before extracting data');
+      return;
+    }
+
+    // Build a JSON structure representing what would be extracted
+    const buildExtractedJSON = (sections) => {
+      const result = {};
+      
+      sections.forEach((section) => {
+        if (section.type === 'section') {
+          const sectionData = {};
+          
+          // Add metadata about the section
+          if (section.coordinates) {
+            sectionData._metadata = {
+              page: section.page || 1,
+              coordinates: section.coordinates,
+              status: 'ready_for_extraction'
+            };
+          }
+          
+          // Process fields in this section
+          if (section.children && section.children.length > 0) {
+            section.children.forEach((child) => {
+              if (child.type !== 'section') {
+                // It's a field
+                sectionData[child.name] = {
+                  value: `[To be extracted from page ${child.page || 1}]`,
+                  type: child.type || 'text',
+                  coordinates: child.coordinates,
+                  extractionMethod: 'OCR'
+                };
+              } else {
+                // Nested section
+                const nestedData = buildExtractedJSON([child]);
+                Object.assign(sectionData, nestedData);
+              }
+            });
+          }
+          
+          result[section.name] = sectionData;
+        }
+      });
+      
+      return result;
+    };
+
+    const extracted = buildExtractedJSON(currentExtractor.sections);
+    setExtractedData(JSON.stringify(extracted, null, 2));
+    setExtractDataModalVisible(true);
   };
 
   const handleCopyToClipboard = () => {
@@ -650,6 +740,9 @@ export default function BuilderPage() {
 
           <Col flex="none">
             <Space>
+              <Button icon={<ThunderboltOutlined />} onClick={handleExtractData} size="small" type="primary" ghost>
+                Extract Data
+              </Button>
               <Button icon={<CloudDownloadOutlined />} onClick={handleImport} size="small">
                 Import
               </Button>
@@ -783,6 +876,49 @@ export default function BuilderPage() {
           value={jsonText}
           onChange={(e) => setJsonText(e.target.value)}
           placeholder="Paste JSON here..."
+          rows={20}
+          style={{ fontFamily: 'monospace', fontSize: '12px' }}
+        />
+      </Modal>
+
+      {/* Extract Data Modal */}
+      <Modal
+        title="Extracted Data Preview"
+        open={extractDataModalVisible}
+        onCancel={() => setExtractDataModalVisible(false)}
+        footer={[
+          <Button key="copy" onClick={() => {
+            navigator.clipboard.writeText(extractedData);
+            message.success('Copied to clipboard');
+          }}>
+            Copy to Clipboard
+          </Button>,
+          <Button key="download" type="primary" onClick={() => {
+            const blob = new Blob([extractedData], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `extracted-data-${currentExtractor?.name || 'document'}-${Date.now()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            message.success('Downloaded');
+          }}>
+            Download JSON
+          </Button>,
+        ]}
+        width={800}
+      >
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary">
+            This is a preview of the data structure that will be extracted based on your defined sections and fields.
+            Actual text extraction requires connecting to an OCR service.
+          </Text>
+        </div>
+        <Input.TextArea
+          value={extractedData}
+          readOnly
           rows={20}
           style={{ fontFamily: 'monospace', fontSize: '12px' }}
         />
