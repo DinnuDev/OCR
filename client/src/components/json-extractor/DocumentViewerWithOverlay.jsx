@@ -7,7 +7,6 @@ import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 
-// Configure PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 export default function DocumentViewerWithOverlay({
@@ -36,21 +35,18 @@ export default function DocumentViewerWithOverlay({
   const [searchQuery, setSearchQuery] = useState('');
   const startPosRef = useRef({ x: 0, y: 0 });
 
-  // Set loading when document URL changes
   useEffect(() => {
     if (documentUrl) {
       setLoading(true);
     }
   }, [documentUrl]);
 
-  // Extract all fields and sections with coordinates from current extractor
   const selections = useMemo(() => {
     if (!currentExtractor) return [];
 
     const extractItems = (sections) => {
       let items = [];
       sections.forEach((section) => {
-        // Add section itself if it has coordinates
         if (section.coordinates && (!section.page || section.page === currentPage)) {
           items.push({
             ...section,
@@ -59,7 +55,6 @@ export default function DocumentViewerWithOverlay({
           });
         }
         
-        // Extract children
         if (section.children) {
           section.children.forEach((child) => {
             if (child.type !== 'section' && child.coordinates) {
@@ -84,21 +79,32 @@ export default function DocumentViewerWithOverlay({
 
   const handleMouseDown = useCallback(
     (e) => {
-      if (e.button !== 0) return; // Only left click
+      if (e.button !== 0) return;
       
-      // Check if clicking on document area (not on selection boxes or controls)
       const target = e.target;
-      const isDocumentArea = target.classList.contains('document-image') || 
-                             target.tagName === 'CANVAS' ||
-                             target.closest('.react-pdf__Page');
       
-      if (!isDocumentArea) return;
+      const isInteractiveElement = 
+        target.closest('button') ||
+        target.closest('.ant-btn') ||
+        target.closest('.ant-input') ||
+        target.closest('.ant-dropdown') ||
+        target.closest('.ant-tooltip') ||
+        target.closest('[role="button"]');
+      
+      if (isInteractiveElement) return;
 
       const rect = documentAreaRef.current?.getBoundingClientRect();
       if (!rect) return;
       
-      const x = (e.clientX - rect.left) / zoom;
-      const y = (e.clientY - rect.top) / zoom;
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      
+      if (clickX < 0 || clickY < 0 || clickX > rect.width || clickY > rect.height) {
+        return;
+      }
+      
+      const x = clickX / zoom;
+      const y = clickY / zoom;
 
       startPosRef.current = { x, y };
       setIsCreating(true);
@@ -141,13 +147,43 @@ export default function DocumentViewerWithOverlay({
   );
 
   const handleMouseUp = useCallback(() => {
-    if (isCreating && newSelection && newSelection.width > 10 && newSelection.height > 10) {
-      // Valid selection
-      onSelectionComplete?.(newSelection);
+    if (isCreating && newSelection && newSelection.width > 5 && newSelection.height > 5) {
+      let parentSectionId = null;
+      
+      for (const item of selections) {
+        if (item.type === 'section' && item.isSectionArea && item.coordinates) {
+          const sec = item.coordinates;
+          const sel = newSelection;
+          
+          if (!sec || !sel || 
+              typeof sec.x !== 'number' || typeof sec.y !== 'number' ||
+              typeof sec.width !== 'number' || typeof sec.height !== 'number' ||
+              typeof sel.x !== 'number' || typeof sel.y !== 'number' ||
+              typeof sel.width !== 'number' || typeof sel.height !== 'number') {
+            continue;
+          }
+          
+          const isWithin = 
+            sel.x >= sec.x &&
+            sel.y >= sec.y &&
+            (sel.x + sel.width) <= (sec.x + sec.width) &&
+            (sel.y + sel.height) <= (sec.y + sec.height);
+          
+          if (isWithin) {
+            parentSectionId = item.id;
+            break;
+          }
+        }
+      }
+      
+      onSelectionComplete?.({
+        ...newSelection,
+        parentSectionId,
+      });
     }
     setIsCreating(false);
     setNewSelection(null);
-  }, [isCreating, newSelection, onSelectionComplete]);
+  }, [isCreating, newSelection, onSelectionComplete, selections]);
 
   useEffect(() => {
     if (isCreating) {
@@ -162,16 +198,23 @@ export default function DocumentViewerWithOverlay({
 
   const handleSelectionUpdate = useCallback(
     (selection) => {
-      if (selection.id) {
-        updateField(selection.id, {
-          coordinates: {
-            x: selection.x,
-            y: selection.y,
-            width: selection.width,
-            height: selection.height,
-          },
-        });
+      if (!selection || !selection.id) {
+        return;
       }
+      
+      if (typeof selection.x !== 'number' || typeof selection.y !== 'number' ||
+          typeof selection.width !== 'number' || typeof selection.height !== 'number') {
+        return;
+      }
+      
+      updateField(selection.id, {
+        coordinates: {
+          x: selection.x,
+          y: selection.y,
+          width: selection.width,
+          height: selection.height,
+        },
+      });
     },
     [updateField]
   );
@@ -211,7 +254,6 @@ export default function DocumentViewerWithOverlay({
 
   const isPdf = documentType === 'pdf' || documentUrl?.toLowerCase().endsWith('.pdf');
 
-  // Filter selections based on search query
   const filteredSelections = useMemo(() => {
     if (!searchQuery.trim()) return selections;
     const query = searchQuery.toLowerCase();

@@ -287,3 +287,69 @@ def check_tesseract_installed() -> bool:
         return True
     except Exception:
         return False
+
+
+def ocr_region(file_path: str, page: int, x: float, y: float, width: float, height: float, lang: str = 'eng', dpi: int = 300) -> str:
+    """
+    Perform OCR on a specific region of a document
+    
+    Args:
+        file_path: Path to the file
+        page: Page number (1-indexed)
+        x: X coordinate of top-left corner
+        y: Y coordinate of top-left corner
+        width: Width of the region
+        height: Height of the region
+        lang: Language code for OCR
+        dpi: DPI for PDF to image conversion
+    
+    Returns:
+        Extracted text from the region
+    """
+    _check_dependencies()
+    
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"File not found: {file_path}")
+    
+    ext = Path(file_path).suffix.lower()
+    
+    try:
+        from PIL import Image as PILImage
+        
+        if ext == '.pdf':
+            if not PDF2IMAGE_AVAILABLE:
+                raise RuntimeError("pdf2image module is not installed")
+            
+            images = convert_from_path(file_path, dpi=dpi)
+            if page < 1 or page > len(images):
+                raise ValueError(f"Invalid page number: {page}")
+            
+            image = images[page - 1]
+        elif ext in ['.tiff', '.tif']:
+            image = PILImage.open(file_path)
+            image.seek(page - 1)
+            image = image.copy()
+        elif ext in ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp']:
+            image = PILImage.open(file_path)
+        else:
+            image = PILImage.open(file_path)
+        
+        img_width, img_height = image.size
+        
+        left = max(0, int(x))
+        top = max(0, int(y))
+        right = min(img_width, int(x + width))
+        bottom = min(img_height, int(y + height))
+        
+        if left >= right or top >= bottom:
+            return ""
+        
+        cropped = image.crop((left, top, right, bottom))
+        
+        text = ocr_image(cropped, lang)
+        return text
+        
+    except RuntimeError:
+        raise
+    except Exception as e:
+        raise RuntimeError(f"Region OCR failed: {str(e)}")

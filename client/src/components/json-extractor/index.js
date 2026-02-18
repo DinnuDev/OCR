@@ -1,4 +1,3 @@
-// JSON Extractor Components
 export { default as DocumentViewerWithOverlay } from './DocumentViewerWithOverlay.jsx';
 export { default as SelectionBox } from './SelectionBox.jsx';
 export { default as FieldFormModal } from './FieldFormModal.jsx';

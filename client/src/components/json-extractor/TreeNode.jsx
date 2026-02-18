@@ -43,7 +43,7 @@ export default function TreeNode({
     collect: (monitor) => ({
       isDragging: monitor.isDragging(),
     }),
-    canDrag: isField, // Only fields can be dragged
+    canDrag: isField,
   });
 
   const [{ isOver, canDrop }, drop] = useDrop({

@@ -33,7 +33,6 @@ export default function ExtractorListPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleCreateExtractor = () => {
-    // Create a draft extractor and navigate directly to builder
     const extractor = createExtractor('Untitled Extractor', 'document');
     navigate(`/json-extractor/builder/${extractor.id}`);
   };
@@ -55,8 +54,6 @@ export default function ExtractorListPage() {
       `${extractor.name} (copy)`,
       extractor.documentType
     );
-    // Copy structure
-    // In production, you'd deep clone the sections
     navigate(`/json-extractor/builder/${duplicated.id}`);
   };
 

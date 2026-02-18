@@ -7,9 +7,11 @@ import {
   EnvironmentOutlined,
   ColumnWidthOutlined,
   ColumnHeightOutlined,
-  DragOutlined
+  DragOutlined,
+  BulbOutlined
 } from '@ant-design/icons';
 import { useState, useRef, useEffect } from 'react';
+import { suggestSectionName } from '../../utils/fieldIntelligence.js';
 
 const { Text } = Typography;
 
@@ -19,6 +21,7 @@ export default function InlineSectionEditor({
   sections = [],
   onSave,
   onCancel,
+  ocrPreview = '',
 }) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -29,10 +32,37 @@ export default function InlineSectionEditor({
   const rafRef = useRef(null);
   const positionRef = useRef({ x: 0, y: 0 });
 
+  useEffect(() => {
+    if (!selection) return;
+    
+    try {
+      const suggestedName = suggestSectionName(
+        { x: selection.x, y: selection.y, width: selection.width, height: selection.height },
+        sections,
+        ocrPreview
+      );
+      
+      if (form && suggestedName) {
+        form.setFieldValue('name', suggestedName);
+      }
+    } catch (error) {
+    }
+  }, [selection, sections, ocrPreview, form]);
+
   const handleSave = async () => {
+    if (!selection || typeof onSave !== 'function') {
+
+      return;
+    }
+    
     try {
       const values = await form.validateFields();
+      if (!values || !values.name) {
+        return;
+      }
+      
       setLoading(true);
+      
       onSave({
         ...values,
         coordinates: {
@@ -41,34 +71,25 @@ export default function InlineSectionEditor({
           width: selection.width,
           height: selection.height,
         },
-        page: selection.page,
+        page: selection.page || 1,
+        parentId: selection.parentSectionId,
       });
+      
       setLoading(false);
     } catch (error) {
-      console.error('Validation failed:', error);
+      setLoading(false);
     }
   };
 
   const handleMouseDown = (e) => {
+    if (!e || !e.target) return;
+    
     if (e.target.closest('.drag-handle')) {
       e.preventDefault();
       setIsDragging(true);
-      const rect = dragRef.current?.getBoundingClientRect();
-      if (rect) {
-        // Calculate offset from cursor to top-left of element
-        offsetRef.current = {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        };
-        // Initialize position to current location
-        const initialPos = { x: rect.left, y: rect.top };
-        setPosition(initialPos);
-        positionRef.current = initialPos;
-      }
-      // Set cursor globally
+      offsetRef.current = { x: 0, y: 0 };
       document.body.style.cursor = 'grabbing';
       document.body.style.userSelect = 'none';
-      // Add a high-z-index overlay style
       const style = document.createElement('style');
       style.id = 'drag-cursor-style';
       style.textContent = '* { cursor: grabbing !important; }';
@@ -81,18 +102,15 @@ export default function InlineSectionEditor({
 
     const handleMouseMove = (e) => {
       e.preventDefault();
-      const newX = e.clientX - offsetRef.current.x;
-      const newY = e.clientY - offsetRef.current.y;
+      const newX = e.clientX - 150;
+      const newY = e.clientY - 20;
       
-      // Update ref immediately for smooth dragging
       positionRef.current = { x: newX, y: newY };
       
-      // Cancel any pending RAF
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
       
-      // Schedule state update
       rafRef.current = requestAnimationFrame(() => {
         setPosition({ x: newX, y: newY });
       });
@@ -103,10 +121,8 @@ export default function InlineSectionEditor({
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
-      // Reset cursor
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      // Remove cursor style override
       const style = document.getElementById('drag-cursor-style');
       if (style) {
         style.remove();
@@ -125,7 +141,6 @@ export default function InlineSectionEditor({
     };
   }, [isDragging]);
 
-  // Cleanup cursor on unmount
   useEffect(() => {
     return () => {
       document.body.style.cursor = '';
@@ -139,11 +154,19 @@ export default function InlineSectionEditor({
 
   if (!selection || !selection.x || !selection.y || !selection.width || !selection.height) return null;
 
-  const defaultLeft = `${(selection.x || 0) * zoom}px`;
-  const defaultTop = `${((selection.y || 0) + (selection.height || 0)) * zoom + 10}px`;
+  const viewportWidth = window.innerWidth;
+  const selectionRight = (selection.x + selection.width) * zoom;
+  const selectionLeft = selection.x * zoom;
+  
+  const anchorLeft = selectionRight + 10 < viewportWidth - 320 
+    ? selectionRight + 10 
+    : Math.max(10, selectionLeft - 320);
+  
+  const defaultLeft = `${anchorLeft}px`;
+  const defaultTop = `${selection.y * zoom}px`;
 
   const style = {
-    position: 'absolute',
+    position: 'fixed',
     left: position ? `${position.x}px` : defaultLeft,
     top: position ? `${position.y}px` : defaultTop,
     zIndex: isDragging ? 10000 : 1000,
@@ -239,6 +262,25 @@ export default function InlineSectionEditor({
             </Tooltip>
           </Space>
         </div>
+
+        {/* Nested Section Indicator */}
+        {selection.parentSectionId && (
+          <div style={{
+            padding: '6px 10px',
+            backgroundColor: '#e6f7ff',
+            borderRadius: '4px',
+            marginBottom: '12px',
+            fontSize: '11px',
+            border: '1px solid #91d5ff',
+          }}>
+            <Space size={4}>
+              <span style={{ color: '#1890ff' }}>📁</span>
+              <Text type="info" style={{ fontSize: '11px' }}>
+                Nested sub-section (will be added inside parent section)
+              </Text>
+            </Space>
+          </div>
+        )}
 
         <Form.Item
           name="name"

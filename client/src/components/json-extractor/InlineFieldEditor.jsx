@@ -8,9 +8,11 @@ import {
   ColumnWidthOutlined,
   ColumnHeightOutlined,
   EyeOutlined,
-  DragOutlined
+  DragOutlined,
+  BulbOutlined
 } from '@ant-design/icons';
 import { useState, useEffect, useRef } from 'react';
+import { suggestFieldFromSelection, analyzeDocumentStructure } from '../../utils/fieldIntelligence.js';
 
 const { Text } = Typography;
 
@@ -37,28 +39,50 @@ export default function InlineFieldEditor({
   const [loading, setLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [position, setPosition] = useState(null);
+  const [suggestion, setSuggestion] = useState(null);
   const dragRef = useRef(null);
   const offsetRef = useRef({ x: 0, y: 0 });
   const rafRef = useRef(null);
   const positionRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    if (selection && ocrPreview) {
-      // Auto-suggest field name from OCR text
-      const suggestedName = ocrPreview
-        .split(/\s+/)[0]
-        ?.replace(/[^a-zA-Z0-9]/g, '')
-        ?.toLowerCase();
-      if (suggestedName) {
-        form.setFieldValue('name', suggestedName);
+    if (!selection || !ocrPreview) return;
+    
+    try {
+      const documentContext = analyzeDocumentStructure(sections);
+      const intelligentSuggestion = suggestFieldFromSelection(
+        { x: selection.x, y: selection.y, width: selection.width, height: selection.height },
+        ocrPreview,
+        documentContext
+      );
+      
+      if (!intelligentSuggestion) return;
+      
+      setSuggestion(intelligentSuggestion);
+      
+      if (form && intelligentSuggestion.name && intelligentSuggestion.type) {
+        form.setFieldsValue({
+          name: intelligentSuggestion.name,
+          fieldType: intelligentSuggestion.type,
+        });
       }
+    } catch (error) {
     }
-  }, [selection, ocrPreview, form]);
+  }, [selection, ocrPreview, sections, form]);
 
   const handleSave = async () => {
+    if (!selection || !onSave) {
+      return;
+    }
+    
     try {
       const values = await form.validateFields();
+      if (!values) {
+        return;
+      }
+      
       setLoading(true);
+      
       onSave({
         ...values,
         coordinates: {
@@ -67,37 +91,32 @@ export default function InlineFieldEditor({
           width: selection.width,
           height: selection.height,
         },
-        page: selection.page,
+        page: selection.page || 1,
+        parentId: selection.parentSectionId || values.section,
       });
+      
       setLoading(false);
     } catch (error) {
-      console.error('Validation failed:', error);
+      setLoading(false);
     }
   };
 
   const handleMouseDown = (e) => {
+    if (!e || !e.target) return;
+    
     if (e.target.closest('.drag-handle')) {
       e.preventDefault();
       setIsDragging(true);
-      const rect = dragRef.current?.getBoundingClientRect();
-      if (rect) {
-        // Calculate offset from cursor to top-left of element
-        offsetRef.current = {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        };
-        // Initialize position to current location
-        const initialPos = { x: rect.left, y: rect.top };
-        setPosition(initialPos);
-        positionRef.current = initialPos;
-      }
-      // Set cursor globally
+      offsetRef.current = { x: 0, y: 0 };
       document.body.style.cursor = 'grabbing';
       document.body.style.userSelect = 'none';
-      // Add a high-z-index overlay style
       const style = document.createElement('style');
       style.id = 'drag-cursor-style';
-      style.textContent = '* { cursor: grabbing !important; }';
+      style.innerHTML = `
+        * {
+          cursor: grabbing !important;
+        }
+      `;
       document.head.appendChild(style);
     }
   };
@@ -107,18 +126,15 @@ export default function InlineFieldEditor({
 
     const handleMouseMove = (e) => {
       e.preventDefault();
-      const newX = e.clientX - offsetRef.current.x;
-      const newY = e.clientY - offsetRef.current.y;
+      const newX = e.clientX - 150;
+      const newY = e.clientY - 20;
       
-      // Update ref immediately for smooth dragging
       positionRef.current = { x: newX, y: newY };
       
-      // Cancel any pending RAF
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
       
-      // Schedule state update
       rafRef.current = requestAnimationFrame(() => {
         setPosition({ x: newX, y: newY });
       });
@@ -129,10 +145,8 @@ export default function InlineFieldEditor({
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
       }
-      // Reset cursor
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      // Remove cursor style override
       const style = document.getElementById('drag-cursor-style');
       if (style) {
         style.remove();
@@ -151,7 +165,6 @@ export default function InlineFieldEditor({
     };
   }, [isDragging]);
 
-  // Cleanup cursor on unmount
   useEffect(() => {
     return () => {
       document.body.style.cursor = '';
@@ -165,11 +178,20 @@ export default function InlineFieldEditor({
 
   if (!selection || !selection.x || !selection.y || !selection.width || !selection.height) return null;
 
-  const defaultLeft = `${(selection.x || 0) * zoom}px`;
-  const defaultTop = `${((selection.y || 0) + (selection.height || 0)) * zoom + 10}px`;
+  const viewportWidth = window.innerWidth;
+  const selectionRight = (selection.x + selection.width) * zoom;
+  const selectionLeft = selection.x * zoom;
+  const selectionBottom = (selection.y + selection.height) * zoom;
+  
+  const anchorLeft = selectionRight + 10 < viewportWidth - 320 
+    ? selectionRight + 10 
+    : Math.max(10, selectionLeft - 320);
+  
+  const defaultLeft = `${anchorLeft}px`;
+  const defaultTop = `${selection.y * zoom}px`;
 
   const style = {
-    position: 'absolute',
+    position: 'fixed',
     left: position ? `${position.x}px` : defaultLeft,
     top: position ? `${position.y}px` : defaultTop,
     zIndex: isDragging ? 10000 : 1000,
@@ -232,7 +254,6 @@ export default function InlineFieldEditor({
           sectionId: defaultSectionId || (Array.isArray(sections) && sections[0]?.id),
         }}
       >
-        {/* Coordinate Info */}
         <div style={{ 
           backgroundColor: '#f5f5f5', 
           padding: '8px 12px', 
@@ -268,6 +289,25 @@ export default function InlineFieldEditor({
           </Space>
         </div>
 
+        {/* Nested Selection Indicator */}
+        {selection.parentSectionId && (
+          <div style={{
+            padding: '6px 10px',
+            backgroundColor: '#fff7e6',
+            borderRadius: '4px',
+            marginBottom: '12px',
+            fontSize: '11px',
+            border: '1px solid #ffd591',
+          }}>
+            <Space size={4}>
+              <span style={{ color: '#fa8c16' }}>📂</span>
+              <Text type="warning" style={{ fontSize: '11px' }}>
+                Nested field (will be added to parent section)
+              </Text>
+            </Space>
+          </div>
+        )}
+
         {/* OCR Preview */}
         {ocrPreview && (
           <div
@@ -289,6 +329,28 @@ export default function InlineFieldEditor({
               </Text>
             </Space>
             <div style={{ fontSize: '11px', color: '#262626' }}>{ocrPreview}</div>
+          </div>
+        )}
+
+        {/* AI Suggestion Indicator */}
+        {suggestion && suggestion.confidence > 0.5 && (
+          <div
+            style={{
+              padding: '6px 10px',
+              backgroundColor: '#fff7e6',
+              borderRadius: '4px',
+              marginBottom: '12px',
+              fontSize: '11px',
+              border: '1px solid #ffd591',
+            }}
+          >
+            <Space size={4}>
+              <BulbOutlined style={{ color: '#fa8c16' }} />
+              <Text style={{ fontSize: '11px', color: '#ad6800' }}>
+                AI Suggestion: <Text strong>{suggestion.type}</Text> field
+                {suggestion.confidence && ` (${Math.round(suggestion.confidence * 100)}% confident)`}
+              </Text>
+            </Space>
           </div>
         )}
 

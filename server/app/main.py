@@ -9,12 +9,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .ocr import run_ocr, check_tesseract_installed, get_supported_languages
+from .ocr import run_ocr, ocr_region, check_tesseract_installed, get_supported_languages
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -353,6 +353,117 @@ async def delete_document(doc_id: str):
     save_documents(documents)
     
     return {"message": "Document deleted successfully"}
+
+
+@app.post("/extract/{doc_id}")
+async def extract_data(doc_id: str, extraction_data: dict = Body(...)):
+    """
+    Extract OCR text from specific coordinates in a document
+    
+    Request body should contain:
+    {
+        "sections": [
+            {
+                "name": "section_name",
+                "coordinates": {"x": 0, "y": 0, "width": 100, "height": 50},
+                "page": 1,
+                "children": [
+                    {
+                        "name": "field_name",
+                        "type": "text",
+                        "coordinates": {"x": 0, "y": 0, "width": 100, "height": 20},
+                        "page": 1
+                    }
+                ]
+            }
+        ],
+        "lang": "eng" (optional)
+    }
+    """
+    documents = load_documents()
+    
+    if doc_id not in documents:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    doc = documents[doc_id]
+    file_path = UPLOAD_DIR / doc["filename"]
+    
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    
+    lang = extraction_data.get("lang", "eng")
+    sections = extraction_data.get("sections", [])
+    
+    result = {}
+    
+    try:
+        for section in sections:
+            if section.get("type") != "section":
+                continue
+                
+            section_name = section.get("name")
+            if not section_name:
+                continue
+            
+            section_data = {}
+            
+            if section.get("coordinates"):
+                section_data["_metadata"] = {
+                    "page": section.get("page", 1),
+                    "coordinates": section["coordinates"],
+                    "status": "extracted"
+                }
+            
+            children = section.get("children", [])
+            for child in children:
+                if child.get("type") == "section":
+                    continue
+                
+                field_name = child.get("name")
+                if not field_name:
+                    continue
+                
+                coords = child.get("coordinates")
+                page = child.get("page", 1)
+                
+                if coords and all(k in coords for k in ["x", "y", "width", "height"]):
+                    try:
+                        extracted_text = ocr_region(
+                            str(file_path),
+                            page,
+                            coords["x"],
+                            coords["y"],
+                            coords["width"],
+                            coords["height"],
+                            lang
+                        )
+                        
+                        section_data[field_name] = {
+                            "value": extracted_text.strip(),
+                            "type": child.get("type", "text"),
+                            "coordinates": coords,
+                            "page": page,
+                            "extractionMethod": "OCR"
+                        }
+                    except Exception as e:
+                        section_data[field_name] = {
+                            "value": "",
+                            "type": child.get("type", "text"),
+                            "coordinates": coords,
+                            "page": page,
+                            "error": str(e)
+                        }
+            
+            result[section_name] = section_data
+        
+        return {
+            "document_id": doc_id,
+            "document_name": doc["name"],
+            "extracted_data": result
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
 
 
 @app.get("/languages")

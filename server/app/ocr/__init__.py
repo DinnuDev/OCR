@@ -4,6 +4,7 @@ from .engine import (
     ocr_image,
     ocr_pdf,
     ocr_tiff,
+    ocr_region,
     get_supported_languages,
     check_tesseract_installed,
 )
@@ -13,6 +14,7 @@ __all__ = [
     'ocr_image',
     'ocr_pdf',
     'ocr_tiff',
+    'ocr_region',
     'get_supported_languages',
     'check_tesseract_installed',
 ]

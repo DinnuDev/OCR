@@ -14,11 +14,20 @@ export default function SelectionBox({
   isSectionArea = false,
   isHighlighted = false,
 }) {
+  if (!selection || typeof selection !== 'object') {
+    return null;
+  }
+  
   const boxRef = useRef(null);
+  const selectionRef = useRef(selection);
   const [isResizing, setIsResizing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [resizeHandle, setResizeHandle] = useState(null);
   const startPosRef = useRef({ x: 0, y: 0, boxX: 0, boxY: 0, width: 0, height: 0 });
+
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
 
   const handleMouseDown = useCallback(
     (e, handle = null) => {
@@ -56,13 +65,13 @@ export default function SelectionBox({
 
       if (isDragging) {
         onUpdate({
-          ...selection,
+          ...selectionRef.current,
           x: Math.max(0, startPosRef.current.boxX + deltaX),
           y: Math.max(0, startPosRef.current.boxY + deltaY),
         });
       } else if (isResizing) {
         const { boxX, boxY, width, height } = startPosRef.current;
-        let newBox = { ...selection };
+        let newBox = { ...selectionRef.current };
 
         switch (resizeHandle) {
           case 'nw':
@@ -120,7 +129,7 @@ export default function SelectionBox({
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging, isResizing, resizeHandle, selection, onUpdate, zoom]);
+  }, [isDragging, isResizing, resizeHandle, onUpdate, zoom]);
 
   const style = {
     position: 'absolute',

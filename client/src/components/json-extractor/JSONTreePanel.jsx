@@ -37,7 +37,6 @@ export default function JSONTreePanel({ onEditField }) {
   const [editingSection, setEditingSection] = useState(null);
   const [parentSectionId, setParentSectionId] = useState(null);
 
-  // Generate live JSON preview
   const jsonPreview = useMemo(() => {
     if (!currentExtractor?.sections || currentExtractor.sections.length === 0) {
       return {};
@@ -52,11 +51,9 @@ export default function JSONTreePanel({ onEditField }) {
         if (section.children) {
           section.children.forEach((child) => {
             if (child.type === 'section') {
-              // Nested section
               const nested = buildJSON([child]);
               Object.assign(sectionData, nested);
             } else {
-              // Field
               sectionData[child.name] = `<${child.fieldType || child.type}>`;
             }
           });
@@ -96,7 +93,6 @@ export default function JSONTreePanel({ onEditField }) {
       updateSection(editingSection.id, { name: newSectionName });
     } else {
       addSection(newSectionName, parentSectionId);
-      // Auto-expand parent if adding subsection
       if (parentSectionId) {
         setExpandedSections((prev) => ({ ...prev, [parentSectionId]: true }));
       }
@@ -133,15 +129,11 @@ export default function JSONTreePanel({ onEditField }) {
   };
 
   const handleDuplicateField = (field) => {
-    // Clone field with new ID
     const newField = {
       ...field,
       id: `field-${Date.now()}`,
       name: `${field.name} (copy)`,
     };
-    // Find parent section to add it
-    // This is simplified - in real app, track parent better
-    console.log('Duplicate field:', newField);
   };
 
   const handleToggleLock = (field) => {
@@ -186,7 +178,7 @@ export default function JSONTreePanel({ onEditField }) {
 
     return filtered.map((node) => {
       const isSection = node.type === 'section';
-      const isExpanded = expandedSections[node.id] !== false; // Default expanded
+      const isExpanded = expandedSections[node.id] !== false;
       const isSelected = isSection
         ? selectedSectionId === node.id
         : selectedFieldId === node.id;

@@ -41,7 +41,25 @@ import SelectionTypeMenu from '../../components/json-extractor/SelectionTypeMenu
 import InlineFieldEditor from '../../components/json-extractor/InlineFieldEditor.jsx';
 import InlineSectionEditor from '../../components/json-extractor/InlineSectionEditor.jsx';
 import { useExtractor } from '../../contexts/ExtractorContext.jsx';
-import { getDocument } from '../../services/documentService.js';
+import { getDocument, extractData } from '../../services/documentService.js';
+import { ZOOM_LEVELS, STORAGE_KEYS } from './constants.js';
+import { 
+  simulateOCR, 
+  buildExtractedJSON, 
+  downloadJSON, 
+  copyToClipboard,
+  extractorNeedsNameAndType,
+  isValidSelection,
+  getFileExtension,
+} from './utils.js';
+import {
+  useAutoSave,
+  useUnsavedChangesPrompt,
+  useKeyboardShortcuts,
+  useDocumentLoader,
+  useDocumentUpload,
+  useTemplates,
+} from './hooks.js';
 
 const { Title, Text } = Typography;
 
@@ -84,17 +102,49 @@ export default function BuilderPage() {
   const [saveName, setSaveName] = useState('');
   const [saveDocType, setSaveDocType] = useState('');
   
-  // New states for inline editing
-  const [selectionType, setSelectionType] = useState(null); // 'section' | 'field' | null
+  const [selectionType, setSelectionType] = useState(null);
   const [showTypeMenu, setShowTypeMenu] = useState(false);
   const [ocrPreview, setOcrPreview] = useState('');
   
-  // Template management states
   const [templateModalVisible, setTemplateModalVisible] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
 
-  // Load extractor on mount
+  const { loadTemplates, saveTemplate, deleteTemplate } = useTemplates(STORAGE_KEYS.TEMPLATES);
+  const loadDocumentFromBackend = useDocumentLoader(getDocument, updateExtractorInfo);
+  const handleDocumentUploadInternal = useDocumentUpload(updateExtractorInfo, currentExtractor);
+  
+  const handleCancelSelection = () => {
+    setPendingSelection(null);
+    setShowTypeMenu(false);
+    setSelectionType(null);
+    setOcrPreview('');
+  };
+
+  const handleSave = () => {
+    if (extractorNeedsNameAndType(currentExtractor)) {
+      setSaveName(currentExtractor.name || '');
+      setSaveDocType(currentExtractor.documentType || '');
+      setSaveModalVisible(true);
+    } else {
+      const success = saveExtractor();
+      if (success) {
+        message.success('Extractor saved successfully');
+      }
+    }
+  };
+  
+  useAutoSave(currentExtractor, isDirty, saveExtractor);
+  useUnsavedChangesPrompt(isDirty);
+  useKeyboardShortcuts({
+    onEscape: () => {
+      if (showTypeMenu || selectionType) {
+        handleCancelSelection();
+      }
+    },
+    onSave: handleSave,
+  }, true);
+
   useEffect(() => {
     if (extractorId && extractorId !== 'new') {
       const loaded = loadExtractor(extractorId);
@@ -105,10 +155,8 @@ export default function BuilderPage() {
     }
   }, [extractorId, loadExtractor, navigate]);
 
-  // Load document from extractor if it has one
   useEffect(() => {
     if (currentExtractor && currentExtractor.documentId && currentExtractor.documentUrl) {
-      // Only load if we don't already have this document loaded
       if (documentId !== currentExtractor.documentId) {
         setDocumentId(currentExtractor.documentId);
         setDocumentUrl(currentExtractor.documentUrl);
@@ -118,148 +166,34 @@ export default function BuilderPage() {
     }
   }, [currentExtractor]);
 
-  // Load templates from localStorage
   useEffect(() => {
-    try {
-      const savedTemplates = JSON.parse(localStorage.getItem('json-extraction-templates') || '[]');
-      setTemplates(Array.isArray(savedTemplates) ? savedTemplates : []);
-    } catch (error) {
-      console.error('Error loading templates:', error);
-      setTemplates([]);
-    }
+    const loaded = loadTemplates();
+    setTemplates(loaded);
   }, []);
 
-  // Load document from URL params
   useEffect(() => {
     const docId = searchParams.get('documentId');
     if (docId) {
-      loadDocumentFromBackend(docId);
+      loadDocumentFromBackend(docId, currentExtractor, {
+        setDocumentId,
+        setDocumentUrl,
+        setDocumentType,
+        setTotalPages,
+      });
     }
   }, [searchParams]);
 
-  // Auto-save draft every 30 seconds
-  useEffect(() => {
-    if (!currentExtractor || !isDirty) return;
-
-    const timer = setTimeout(() => {
-      saveExtractor();
-      console.log('Auto-saved draft');
-    }, 30000); // 30 seconds
-
-    return () => clearTimeout(timer);
-  }, [currentExtractor, isDirty, saveExtractor]);
-
-  // Prompt before leaving with unsaved changes
-  useEffect(() => {
-    const handleBeforeUnload = (e) => {
-      if (isDirty) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // ESC to cancel selection
-      if (e.key === 'Escape') {
-        if (showTypeMenu || selectionType) {
-          handleCancelSelection();
-        }
-      }
-      // Ctrl/Cmd + S to save
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        handleSave();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showTypeMenu, selectionType]);
-
-  const loadDocumentFromBackend = async (docId) => {
-    try {
-      const doc = await getDocument(docId);
-      if (doc) {
-        setDocumentId(docId);
-        setDocumentUrl(doc.preview);
-        setDocumentType(doc.type);
-        setTotalPages(doc.pages || 1);
-        
-        // Also update the extractor with document info
-        if (currentExtractor) {
-          updateExtractorInfo(
-            currentExtractor.name,
-            currentExtractor.documentType,
-            {
-              documentId: docId,
-              documentUrl: doc.preview,
-              documentFileType: doc.type,
-              documentPages: doc.pages || 1,
-            }
-          );
-        }
-        
-        message.success('Document loaded');
-      } else {
-        message.error('Document not found');
-      }
-    } catch (error) {
-      message.error('Failed to load document');
-      console.error('Error loading document:', error);
-    }
-  };
-
   const handleDocumentUpload = (file) => {
-    if (!file) {
-      message.error('No file selected');
-      return false;
-    }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      if (!e.target || !e.target.result) {
-        message.error('Failed to read file');
-        return;
-      }
-      const url = e.target.result;
-      const fileType = file.name ? file.name.split('.').pop().toLowerCase() : 'unknown';
-      const docId = `local-${Date.now()}`; // Generate a local ID for uploaded files
-      
-      setDocumentUrl(url);
-      setDocumentType(fileType);
-      setDocumentId(docId);
-      setTotalPages(1); // For PDFs, we'd need to count pages, for now default to 1
-      
-      // Also update the extractor with document info
-      if (currentExtractor) {
-        updateExtractorInfo(
-          currentExtractor.name,
-          currentExtractor.documentType,
-          {
-            documentId: docId,
-            documentUrl: url,
-            documentFileType: fileType,
-            documentPages: 1,
-          }
-        );
-      }
-      
-      message.success(`Document loaded: ${file.name || 'document'}`);
-    };
-    reader.onerror = () => {
-      message.error('Failed to load document');
-    };
-    reader.readAsDataURL(file);
-    return false; // Prevent default upload
+    return handleDocumentUploadInternal(file, {
+      setDocumentUrl,
+      setDocumentType,
+      setDocumentId,
+      setTotalPages,
+    });
   };
 
   const handleSelectionComplete = (selection) => {
-    if (!selection || !selection.x || !selection.y || !selection.width || !selection.height) {
+    if (!isValidSelection(selection)) {
       message.warning('Invalid selection area');
       return;
     }
@@ -267,38 +201,12 @@ export default function BuilderPage() {
     setShowTypeMenu(true);
     setSelectionType(null);
     
-    // Simulate OCR preview - in production, this would call an OCR service
-    // or extract text from the PDF/image at the selected coordinates
-    const simulateOCR = () => {
-      // This is placeholder text - real implementation would:
-      // 1. Extract the image region based on coordinates
-      // 2. Send to OCR service (Tesseract.js or backend)
-      // 3. Return the recognized text
-      const placeholders = [
-        'Invoice Number: INV-12345',
-        'Date: 2024-01-15',
-        'Amount: $1,234.56',
-        'Customer Name',
-        'Address Line 1',
-        'Phone: (555) 123-4567',
-        'Email: contact@example.com',
-      ];
-      return placeholders[Math.floor(Math.random() * placeholders.length)];
-    };
-    
-    setOcrPreview(simulateOCR());
+    setOcrPreview(simulateOCR(selection));
   };
 
   const handleTypeSelected = (type) => {
     setSelectionType(type);
     setShowTypeMenu(false);
-  };
-
-  const handleCancelSelection = () => {
-    setPendingSelection(null);
-    setShowTypeMenu(false);
-    setSelectionType(null);
-    setOcrPreview('');
   };
 
   const handleFieldSave = (fieldData) => {
@@ -316,7 +224,6 @@ export default function BuilderPage() {
       message.error('Section name is required');
       return;
     }
-    // Pass the full sectionData object including coordinates and page
     addSection({
       name: sectionData.name,
       parentId: sectionData.parentId,
@@ -329,11 +236,8 @@ export default function BuilderPage() {
 
   const handleFieldSubmit = (fieldData) => {
     if (editingField) {
-      // Update existing field
-      // This would need updateField from context
       message.success('Field updated');
     } else {
-      // Add new field
       addField(fieldData);
       message.success('Field added');
     }
@@ -349,27 +253,6 @@ export default function BuilderPage() {
     setFieldModalVisible(true);
   };
 
-  const handleSave = () => {
-    // Check if this is still an untitled/draft extractor
-    if (
-      !currentExtractor.name ||
-      currentExtractor.name === 'Untitled Extractor' ||
-      !currentExtractor.documentType ||
-      currentExtractor.documentType === 'document'
-    ) {
-      // Show modal to get name and type
-      setSaveName(currentExtractor.name || '');
-      setSaveDocType(currentExtractor.documentType || '');
-      setSaveModalVisible(true);
-    } else {
-      // Save directly
-      const success = saveExtractor();
-      if (success) {
-        message.success('Extractor saved successfully');
-      }
-    }
-  };
-
   const handleSaveWithNameAndType = () => {
     if (!saveName.trim() || !saveDocType.trim()) {
       message.warning('Please enter both name and document type');
@@ -382,7 +265,6 @@ export default function BuilderPage() {
     }
 
     try {
-      // Update the extractor with new name and type using context method
       const success = updateExtractorInfo(saveName.trim(), saveDocType.trim());
       
       if (success) {
@@ -390,7 +272,6 @@ export default function BuilderPage() {
         message.success('Extractor saved successfully');
       }
     } catch (error) {
-      console.error('Error saving extractor:', error);
       message.error('Failed to save extractor');
     }
   };
@@ -401,27 +282,18 @@ export default function BuilderPage() {
       return;
     }
 
-    try {
-      const template = {
-        id: `template-${Date.now()}`,
-        name: currentExtractor.name || 'Untitled Template',
-        documentType: currentExtractor.documentType || 'document',
-        createdAt: new Date().toISOString(),
-        sections: currentExtractor.sections,
-      };
+    const template = {
+      id: `template-${Date.now()}`,
+      name: currentExtractor.name || 'Untitled Template',
+      documentType: currentExtractor.documentType || 'document',
+      createdAt: new Date().toISOString(),
+      sections: currentExtractor.sections,
+    };
 
-      const existingTemplates = JSON.parse(localStorage.getItem('json-extraction-templates') || '[]');
-      if (!Array.isArray(existingTemplates)) {
-        throw new Error('Invalid templates data');
-      }
-      existingTemplates.push(template);
-      localStorage.setItem('json-extraction-templates', JSON.stringify(existingTemplates));
-      setTemplates(existingTemplates);
-
-      message.success(`Template "${template.name}" saved successfully`);
-    } catch (error) {
-      console.error('Error saving template:', error);
-      message.error('Failed to save template');
+    const success = saveTemplate(template);
+    if (success) {
+      const updated = loadTemplates();
+      setTemplates(updated);
     }
   };
 
@@ -435,12 +307,10 @@ export default function BuilderPage() {
       content: `This will replace your current structure with the template "${template.name || 'Untitled'}". Continue?`,
       onOk: () => {
         try {
-          // Import the template structure
           importConfig(JSON.stringify(template));
           setTemplateModalVisible(false);
           message.success('Template loaded successfully');
         } catch (error) {
-          console.error('Error loading template:', error);
           message.error('Failed to load template');
         }
       },
@@ -452,14 +322,10 @@ export default function BuilderPage() {
       message.error('Invalid template ID');
       return;
     }
-    try {
-      const updatedTemplates = templates.filter((t) => t && t.id !== templateId);
-      localStorage.setItem('json-extraction-templates', JSON.stringify(updatedTemplates));
-      setTemplates(updatedTemplates);
-      message.success('Template deleted');
-    } catch (error) {
-      console.error('Error deleting template:', error);
-      message.error('Failed to delete template');
+    const success = deleteTemplate(templateId);
+    if (success) {
+      const updated = loadTemplates();
+      setTemplates(updated);
     }
   };
 
@@ -484,83 +350,55 @@ export default function BuilderPage() {
     }
   };
 
-  const handleExtractData = () => {
+  const handleExtractData = async () => {
     if (!currentExtractor || !currentExtractor.sections || currentExtractor.sections.length === 0) {
       message.warning('Please define sections and fields before extracting data');
       return;
     }
 
-    // Build a JSON structure representing what would be extracted
-    const buildExtractedJSON = (sections) => {
-      const result = {};
-      
-      sections.forEach((section) => {
-        if (section.type === 'section') {
-          const sectionData = {};
-          
-          // Add metadata about the section
-          if (section.coordinates) {
-            sectionData._metadata = {
-              page: section.page || 1,
-              coordinates: section.coordinates,
-              status: 'ready_for_extraction'
-            };
-          }
-          
-          // Process fields in this section
-          if (section.children && section.children.length > 0) {
-            section.children.forEach((child) => {
-              if (child.type !== 'section') {
-                // It's a field
-                sectionData[child.name] = {
-                  value: `[To be extracted from page ${child.page || 1}]`,
-                  type: child.type || 'text',
-                  coordinates: child.coordinates,
-                  extractionMethod: 'OCR'
-                };
-              } else {
-                // Nested section
-                const nestedData = buildExtractedJSON([child]);
-                Object.assign(sectionData, nestedData);
-              }
-            });
-          }
-          
-          result[section.name] = sectionData;
-        }
-      });
-      
-      return result;
-    };
+    if (!documentId) {
+      message.warning('Please upload a document first');
+      return;
+    }
 
-    const extracted = buildExtractedJSON(currentExtractor.sections);
-    setExtractedData(JSON.stringify(extracted, null, 2));
-    setExtractDataModalVisible(true);
+    const loadingMsg = message.loading('Extracting data from document...', 0);
+
+    try {
+      const result = await extractData(documentId, currentExtractor.sections);
+      
+      loadingMsg();
+      
+      setExtractedData(JSON.stringify(result.extracted_data, null, 2));
+      setExtractDataModalVisible(true);
+      message.success('Data extracted successfully');
+    } catch (error) {
+      loadingMsg();
+      console.error('Extraction error:', error);
+      message.error(error.message || 'Failed to extract data');
+      
+      const mockExtracted = buildExtractedJSON(currentExtractor.sections);
+      setExtractedData(JSON.stringify(mockExtracted, null, 2));
+      setExtractDataModalVisible(true);
+    }
   };
 
-  const handleCopyToClipboard = () => {
-    navigator.clipboard.writeText(jsonText);
-    message.success('Copied to clipboard');
+  const handleCopyToClipboard = async () => {
+    const success = await copyToClipboard(jsonText);
+    if (success) {
+      message.success('Copied to clipboard');
+    } else {
+      message.error('Failed to copy');
+    }
   };
 
   const handleDownloadJson = () => {
-    const blob = new Blob([jsonText], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${currentExtractor?.name || 'extractor'}-config.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    message.success('JSON downloaded');
+    const success = downloadJSON(jsonText, `${currentExtractor?.name || 'extractor'}-config.json`);
+    if (success) {
+      message.success('JSON downloaded');
+    } else {
+      message.error('Download failed');
+    }
   };
-
-  const zoomLevels = [
-    { value: 0.5, label: '50%' },
-    { value: 0.75, label: '75%' },
-    { value: 1, label: '100%' },
-    { value: 1.5, label: '150%' },
-    { value: 2, label: '200%' },
-  ];
 
   if (!currentExtractor) {
     return (
@@ -655,7 +493,7 @@ export default function BuilderPage() {
 
                 <Dropdown
                   menu={{
-                    items: zoomLevels.map((level) => ({
+                    items: ZOOM_LEVELS.map((level) => ({
                       key: level.value,
                       label: level.label,
                       onClick: () => setZoom(level.value),
@@ -808,6 +646,7 @@ export default function BuilderPage() {
                 sections={currentExtractor?.sections || []}
                 onSave={handleSectionSave}
                 onCancel={handleCancelSelection}
+                ocrPreview={ocrPreview}
               />
             )}
           </div>
@@ -887,23 +726,18 @@ export default function BuilderPage() {
         open={extractDataModalVisible}
         onCancel={() => setExtractDataModalVisible(false)}
         footer={[
-          <Button key="copy" onClick={() => {
-            navigator.clipboard.writeText(extractedData);
-            message.success('Copied to clipboard');
+          <Button key="copy" onClick={async () => {
+            const success = await copyToClipboard(extractedData);
+            if (success) message.success('Copied to clipboard');
           }}>
             Copy to Clipboard
           </Button>,
           <Button key="download" type="primary" onClick={() => {
-            const blob = new Blob([extractedData], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `extracted-data-${currentExtractor?.name || 'document'}-${Date.now()}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            message.success('Downloaded');
+            const success = downloadJSON(
+              extractedData,
+              `extracted-data-${currentExtractor?.name || 'document'}-${Date.now()}.json`
+            );
+            if (success) message.success('Downloaded');
           }}>
             Download JSON
           </Button>,
