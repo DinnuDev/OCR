@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Spin, Empty, Button } from 'antd';
-import { FileImageOutlined } from '@ant-design/icons';
+import { Spin, Empty, Button, Input, Space, Tag, Tooltip } from 'antd';
+import { FileImageOutlined, SearchOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import SelectionBox from './SelectionBox.jsx';
 import { useExtractor } from '../../contexts/ExtractorContext.jsx';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -28,10 +28,12 @@ export default function DocumentViewerWithOverlay({
   } = useExtractor();
 
   const containerRef = useRef(null);
+  const documentAreaRef = useRef(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newSelection, setNewSelection] = useState(null);
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
   const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const startPosRef = useRef({ x: 0, y: 0 });
 
   // Set loading when document URL changes
@@ -41,40 +43,60 @@ export default function DocumentViewerWithOverlay({
     }
   }, [documentUrl]);
 
-  // Extract all fields with coordinates from current extractor
+  // Extract all fields and sections with coordinates from current extractor
   const selections = useMemo(() => {
     if (!currentExtractor) return [];
 
-    const extractFields = (sections) => {
-      let fields = [];
+    const extractItems = (sections) => {
+      let items = [];
       sections.forEach((section) => {
+        // Add section itself if it has coordinates
+        if (section.coordinates && (!section.page || section.page === currentPage)) {
+          items.push({
+            ...section,
+            type: 'section',
+            isSectionArea: true,
+          });
+        }
+        
+        // Extract children
         if (section.children) {
           section.children.forEach((child) => {
             if (child.type !== 'section' && child.coordinates) {
               if (!child.page || child.page === currentPage) {
-                fields.push({
+                items.push({
                   ...child,
                   sectionId: section.id,
+                  isSectionArea: false,
                 });
               }
             } else if (child.type === 'section') {
-              fields = fields.concat(extractFields([child]));
+              items = items.concat(extractItems([child]));
             }
           });
         }
       });
-      return fields;
+      return items;
     };
 
-    return extractFields(currentExtractor.sections || []);
+    return extractItems(currentExtractor.sections || []);
   }, [currentExtractor, currentPage]);
 
   const handleMouseDown = useCallback(
     (e) => {
       if (e.button !== 0) return; // Only left click
-      if (e.target !== containerRef.current?.querySelector('.document-image')) return;
+      
+      // Check if clicking on document area (not on selection boxes or controls)
+      const target = e.target;
+      const isDocumentArea = target.classList.contains('document-image') || 
+                             target.tagName === 'CANVAS' ||
+                             target.closest('.react-pdf__Page');
+      
+      if (!isDocumentArea) return;
 
-      const rect = e.currentTarget.getBoundingClientRect();
+      const rect = documentAreaRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      
       const x = (e.clientX - rect.left) / zoom;
       const y = (e.clientY - rect.top) / zoom;
 
@@ -96,7 +118,9 @@ export default function DocumentViewerWithOverlay({
     (e) => {
       if (!isCreating) return;
 
-      const rect = containerRef.current.getBoundingClientRect();
+      const rect = documentAreaRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      
       const currentX = (e.clientX - rect.left) / zoom;
       const currentY = (e.clientY - rect.top) / zoom;
 
@@ -187,22 +211,68 @@ export default function DocumentViewerWithOverlay({
 
   const isPdf = documentType === 'pdf' || documentUrl?.toLowerCase().endsWith('.pdf');
 
+  // Filter selections based on search query
+  const filteredSelections = useMemo(() => {
+    if (!searchQuery.trim()) return selections;
+    const query = searchQuery.toLowerCase();
+    return selections.filter(sel => 
+      sel.name?.toLowerCase().includes(query) || 
+      sel.type?.toLowerCase().includes(query)
+    );
+  }, [selections, searchQuery]);
+
   return (
     <div
-      ref={containerRef}
       style={{
         position: 'relative',
         width: '100%',
         height: '100%',
-        overflow: 'auto',
-        backgroundColor: '#f5f5f5',
         display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'flex-start',
-        padding: '20px',
+        flexDirection: 'column',
+        backgroundColor: '#f5f5f5',
       }}
-      onMouseDown={handleMouseDown}
     >
+      {/* Search Bar */}
+      {documentUrl && (
+        <div style={{ 
+          padding: '12px 20px', 
+          backgroundColor: '#fff',
+          borderBottom: '1px solid #f0f0f0',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
+        }}>
+          <Space.Compact style={{ width: '100%', maxWidth: '400px' }}>
+            <Input
+              placeholder="Search fields or sections..."
+              prefix={<SearchOutlined style={{ color: '#999' }} />}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              allowClear
+              onClear={() => setSearchQuery('')}
+            />
+            {searchQuery && filteredSelections.length > 0 && (
+              <Tooltip title={`${filteredSelections.length} matched`}>
+                <Tag color="blue" style={{ margin: 0, borderRadius: '0 6px 6px 0' }}>
+                  {filteredSelections.length}
+                </Tag>
+              </Tooltip>
+            )}
+          </Space.Compact>
+        </div>
+      )}
+
+      {/* Document Area */}
+      <div
+        ref={containerRef}
+        style={{
+          position: 'relative',
+          flex: 1,
+          overflow: 'auto',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'flex-start',
+          padding: '20px',
+        }}
+      >
       {loading && (
         <div
           style={{
@@ -218,10 +288,13 @@ export default function DocumentViewerWithOverlay({
 
       {documentUrl ? (
         <div
+          ref={documentAreaRef}
+          onMouseDown={handleMouseDown}
           style={{
             position: 'relative',
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
             backgroundColor: '#fff',
+            cursor: 'crosshair',
           }}
         >
           {isPdf ? (
@@ -258,7 +331,7 @@ export default function DocumentViewerWithOverlay({
           )}
 
           {/* Existing Selections */}
-          {selections.map((selection) => (
+          {(searchQuery ? filteredSelections : selections).map((selection) => (
             <SelectionBox
               key={selection.id}
               selection={{
@@ -272,6 +345,12 @@ export default function DocumentViewerWithOverlay({
               zoom={zoom}
               isSelected={selectedFieldId === selection.id}
               locked={selection.locked}
+              isSectionArea={selection.isSectionArea || false}
+              isHighlighted={
+                searchQuery &&
+                (selection.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  selection.type?.toLowerCase().includes(searchQuery.toLowerCase()))
+              }
               onUpdate={(updated) =>
                 handleSelectionUpdate({
                   ...selection,
@@ -294,10 +373,38 @@ export default function DocumentViewerWithOverlay({
                 width: `${newSelection.width * zoom}px`,
                 height: `${newSelection.height * zoom}px`,
                 border: '2px dashed #1890ff',
-                backgroundColor: 'rgba(24, 144, 255, 0.1)',
+                backgroundColor: 'rgba(24, 144, 255, 0.15)',
                 pointerEvents: 'none',
+                boxShadow: '0 0 0 1px rgba(24, 144, 255, 0.3)',
               }}
             />
+          )}
+
+          {/* Helper Overlay */}
+          {!isCreating && selections.length === 0 && !searchQuery && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                textAlign: 'center',
+                pointerEvents: 'none',
+                backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                padding: '24px 32px',
+                borderRadius: '8px',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                border: '2px dashed #d9d9d9',
+              }}
+            >
+              <div style={{ fontSize: '48px', marginBottom: '12px' }}>🖱️</div>
+              <div style={{ fontSize: '16px', fontWeight: 500, marginBottom: '8px', color: '#262626' }}>
+                Click and drag to select an area
+              </div>
+              <div style={{ fontSize: '13px', color: '#8c8c8c' }}>
+                Create sections to group content or fields to extract data
+              </div>
+            </div>
           )}
         </div>
       ) : (
@@ -316,6 +423,7 @@ export default function DocumentViewerWithOverlay({
           style={{ marginTop: '20%' }}
         />
       )}
+      </div>
     </div>
   );
 }

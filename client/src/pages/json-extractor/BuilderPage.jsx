@@ -146,6 +146,26 @@ export default function BuilderPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // ESC to cancel selection
+      if (e.key === 'Escape') {
+        if (showTypeMenu || selectionType) {
+          handleCancelSelection();
+        }
+      }
+      // Ctrl/Cmd + S to save
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        handleSave();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showTypeMenu, selectionType]);
+
   const loadDocumentFromBackend = async (docId) => {
     try {
       const doc = await getDocument(docId);
@@ -249,7 +269,13 @@ export default function BuilderPage() {
       message.error('Section name is required');
       return;
     }
-    addSection(sectionData.name, sectionData.parentId);
+    // Pass the full sectionData object including coordinates and page
+    addSection({
+      name: sectionData.name,
+      parentId: sectionData.parentId,
+      coordinates: sectionData.coordinates,
+      page: sectionData.page,
+    });
     message.success('Section added successfully');
     handleCancelSelection();
   };

@@ -1,5 +1,6 @@
 import {
   AppstoreAddOutlined,
+  AimOutlined,
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -9,7 +10,7 @@ import {
   LockOutlined,
   UnlockOutlined,
 } from '@ant-design/icons';
-import { Button, Dropdown, Space, Tooltip, Typography } from 'antd';
+import { Button, Dropdown, Space, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 
@@ -169,6 +170,41 @@ export default function TreeNode({
               {node.type}
               {node.locked && ' • 🔒'}
               {node.validation?.required && ' • Required'}
+              {node.coordinates && (
+                <Tooltip title={`Position: (${Math.round(node.coordinates.x)}, ${Math.round(node.coordinates.y)}) • Size: ${Math.round(node.coordinates.width)}×${Math.round(node.coordinates.height)}`}>
+                  <Tag 
+                    icon={<AimOutlined />} 
+                    color="green" 
+                    style={{ 
+                      margin: '0 0 0 4px', 
+                      fontSize: '10px',
+                      padding: '0 4px',
+                      lineHeight: '16px'
+                    }}
+                  >
+                    Page {node.page || 1}
+                  </Tag>
+                </Tooltip>
+              )}
+            </div>
+          )}
+
+          {!isField && node.coordinates && (
+            <div style={{ fontSize: '11px', color: '#999', marginTop: 2 }}>
+              <Tooltip title={`Section area: (${Math.round(node.coordinates.x)}, ${Math.round(node.coordinates.y)}) • Size: ${Math.round(node.coordinates.width)}×${Math.round(node.coordinates.height)}`}>
+                <Tag 
+                  icon={<AimOutlined />} 
+                  color="blue" 
+                  style={{ 
+                    margin: 0, 
+                    fontSize: '10px',
+                    padding: '0 4px',
+                    lineHeight: '16px'
+                  }}
+                >
+                  Area defined • Page {node.page || 1}
+                </Tag>
+              </Tooltip>
             </div>
           )}
         </div>

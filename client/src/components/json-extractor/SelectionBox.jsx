@@ -11,6 +11,8 @@ export default function SelectionBox({
   onClick,
   locked = false,
   onToggleLock,
+  isSectionArea = false,
+  isHighlighted = false,
 }) {
   const boxRef = useRef(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -126,12 +128,23 @@ export default function SelectionBox({
     top: `${selection.y * zoom}px`,
     width: `${selection.width * zoom}px`,
     height: `${selection.height * zoom}px`,
-    border: `2px solid ${isSelected ? '#1890ff' : '#52c41a'}`,
-    backgroundColor: isSelected ? 'rgba(24, 144, 255, 0.1)' : 'rgba(82, 196, 26, 0.1)',
+    border: `${isHighlighted ? '3px' : '2px'} ${isSectionArea ? 'dashed' : 'solid'} ${
+      isHighlighted
+        ? '#ff4d4f'
+        : isSelected 
+        ? (isSectionArea ? '#1890ff' : '#52c41a')
+        : (isSectionArea ? '#597ef7' : '#95de64')
+    }`,
+    backgroundColor: isHighlighted
+      ? 'rgba(255, 77, 79, 0.15)'
+      : isSelected 
+      ? (isSectionArea ? 'rgba(24, 144, 255, 0.08)' : 'rgba(82, 196, 26, 0.08)')
+      : (isSectionArea ? 'rgba(89, 126, 247, 0.05)' : 'rgba(149, 222, 100, 0.05)'),
     cursor: locked ? 'default' : isDragging ? 'grabbing' : 'grab',
     boxSizing: 'border-box',
     pointerEvents: 'auto',
     transition: isDragging || isResizing ? 'none' : 'all 0.2s',
+    boxShadow: isHighlighted ? '0 0 10px rgba(255, 77, 79, 0.5)' : 'none',
   };
 
   const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -182,7 +195,9 @@ export default function SelectionBox({
             position: 'absolute',
             top: '-22px',
             left: '0',
-            backgroundColor: isSelected ? '#1890ff' : '#52c41a',
+            backgroundColor: isSelected 
+              ? (isSectionArea ? '#1890ff' : '#52c41a')
+              : (isSectionArea ? '#597ef7' : '#95de64'),
             color: '#fff',
             padding: '2px 8px',
             borderRadius: '3px',

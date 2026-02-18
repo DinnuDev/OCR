@@ -90,6 +90,8 @@ function extractorReducer(state, action) {
         name: action.payload.name,
         type: 'section',
         parentId: action.payload.parentId || null,
+        coordinates: action.payload.coordinates || null,
+        page: action.payload.page || null,
         children: [],
       };
 
@@ -520,11 +522,23 @@ export function ExtractorProvider({ children }) {
     message.success('Extractor deleted');
   }, []);
 
-  const addSection = useCallback((name, parentId = null) => {
-    dispatch({
-      type: actionTypes.ADD_SECTION,
-      payload: { name, parentId },
-    });
+  const addSection = useCallback((sectionData) => {
+    // Support both old signature (name, parentId) and new signature (sectionData object)
+    if (typeof sectionData === 'string') {
+      // Old signature: addSection(name, parentId)
+      const name = sectionData;
+      const parentId = arguments[1] || null;
+      dispatch({
+        type: actionTypes.ADD_SECTION,
+        payload: { name, parentId },
+      });
+    } else {
+      // New signature: addSection({ name, parentId, coordinates, page })
+      dispatch({
+        type: actionTypes.ADD_SECTION,
+        payload: sectionData,
+      });
+    }
   }, []);
 
   const updateSection = useCallback((sectionId, updates) => {
