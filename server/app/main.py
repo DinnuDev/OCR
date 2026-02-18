@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .ocr import run_ocr, check_tesseract_installed, get_supported_languages
+from ocr import run_ocr, check_tesseract_installed, get_supported_languages
 
 # Initialize FastAPI app
 app = FastAPI(
