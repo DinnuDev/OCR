@@ -162,6 +162,12 @@ export default function Documents() {
       onClick: () => navigate(`/viewer/${record.id}`),
     },
     {
+      key: "json-extractor",
+      icon: <FileTextOutlined />,
+      label: "Use in JSON Extractor",
+      onClick: () => navigate(`/json-extractor/builder/new?documentId=${record.id}`),
+    },
+    {
       key: "download",
       icon: <DownloadOutlined />,
       label: "Download",

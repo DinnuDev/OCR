@@ -31,19 +31,10 @@ export default function ExtractorListPage() {
   const { extractors, createExtractor, deleteExtractor } = useExtractor();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [createModalVisible, setCreateModalVisible] = useState(false);
-  const [newExtractorName, setNewExtractorName] = useState('');
-  const [newDocumentType, setNewDocumentType] = useState('');
 
   const handleCreateExtractor = () => {
-    if (!newExtractorName.trim() || !newDocumentType.trim()) {
-      return;
-    }
-
-    const extractor = createExtractor(newExtractorName, newDocumentType);
-    setCreateModalVisible(false);
-    setNewExtractorName('');
-    setNewDocumentType('');
+    // Create a draft extractor and navigate directly to builder
+    const extractor = createExtractor('Untitled Extractor', 'document');
     navigate(`/json-extractor/builder/${extractor.id}`);
   };
 
@@ -200,7 +191,7 @@ export default function ExtractorListPage() {
               type="primary"
               icon={<PlusOutlined />}
               size="large"
-              onClick={() => setCreateModalVisible(true)}
+              onClick={handleCreateExtractor}
             >
               Create Extractor
             </Button>
@@ -240,7 +231,7 @@ export default function ExtractorListPage() {
               type="primary"
               icon={<PlusOutlined />}
               size="large"
-              onClick={() => setCreateModalVisible(true)}
+              onClick={handleCreateExtractor}
             >
               Create Your First Extractor
             </Button>
@@ -268,71 +259,6 @@ export default function ExtractorListPage() {
           />
         </Card>
       )}
-
-      {/* Create Modal */}
-      <Modal
-        title="Create New Extractor"
-        open={createModalVisible}
-        onCancel={() => {
-          setCreateModalVisible(false);
-          setNewExtractorName('');
-          setNewDocumentType('');
-        }}
-        onOk={handleCreateExtractor}
-        okText="Create"
-        okButtonProps={{
-          disabled: !newExtractorName.trim() || !newDocumentType.trim(),
-        }}
-      >
-        <Space direction="vertical" size={16} style={{ width: '100%', marginTop: 16 }}>
-          <div>
-            <Text strong style={{ display: 'block', marginBottom: 8 }}>
-              Extractor Name <Text type="danger">*</Text>
-            </Text>
-            <Input
-              placeholder="e.g., Invoice Extractor, Medical Form Parser"
-              value={newExtractorName}
-              onChange={(e) => setNewExtractorName(e.target.value)}
-              onPressEnter={() => {
-                if (newExtractorName.trim() && newDocumentType.trim()) {
-                  handleCreateExtractor();
-                }
-              }}
-              autoFocus
-            />
-          </div>
-
-          <div>
-            <Text strong style={{ display: 'block', marginBottom: 8 }}>
-              Document Type <Text type="danger">*</Text>
-            </Text>
-            <Input
-              placeholder="e.g., Invoice, Medical Form, ID Card"
-              value={newDocumentType}
-              onChange={(e) => setNewDocumentType(e.target.value)}
-              onPressEnter={() => {
-                if (newExtractorName.trim() && newDocumentType.trim()) {
-                  handleCreateExtractor();
-                }
-              }}
-            />
-          </div>
-
-          <div
-            style={{
-              backgroundColor: '#f6ffed',
-              border: '1px solid #b7eb8f',
-              borderRadius: '4px',
-              padding: '12px',
-            }}
-          >
-            <Text style={{ fontSize: '13px', color: '#52c41a' }}>
-              💡 Tip: Choose a descriptive name that identifies the document layout you'll be
-              extracting data from
-            </Text>
-          </div>
-        </Space>
-      </Modal>
     </div>
   );
 }

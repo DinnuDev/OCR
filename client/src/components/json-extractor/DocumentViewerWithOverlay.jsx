@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Spin } from 'antd';
+import { Spin, Empty, Button } from 'antd';
+import { FileImageOutlined } from '@ant-design/icons';
 import SelectionBox from './SelectionBox.jsx';
 import { useExtractor } from '../../contexts/ExtractorContext.jsx';
+import { Document, Page, pdfjs } from 'react-pdf';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
+import 'react-pdf/dist/Page/TextLayer.css';
+
+// Configure PDF.js worker
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 export default function DocumentViewerWithOverlay({
   documentUrl,
+  documentId,
+  documentType,
+  totalPages = 1,
   onSelectionComplete,
 }) {
   const {
@@ -21,8 +31,15 @@ export default function DocumentViewerWithOverlay({
   const [isCreating, setIsCreating] = useState(false);
   const [newSelection, setNewSelection] = useState(null);
   const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const startPosRef = useRef({ x: 0, y: 0 });
+
+  // Set loading when document URL changes
+  useEffect(() => {
+    if (documentUrl) {
+      setLoading(true);
+    }
+  }, [documentUrl]);
 
   // Extract all fields with coordinates from current extractor
   const selections = useMemo(() => {
@@ -159,6 +176,17 @@ export default function DocumentViewerWithOverlay({
     setLoading(false);
   };
 
+  const handlePdfLoadSuccess = (pdf) => {
+    setLoading(false);
+  };
+
+  const handlePageLoadSuccess = (page) => {
+    const { width, height } = page.getViewport({ scale: 1 });
+    setImageDimensions({ width, height });
+  };
+
+  const isPdf = documentType === 'pdf' || documentUrl?.toLowerCase().endsWith('.pdf');
+
   return (
     <div
       ref={containerRef}
@@ -196,21 +224,38 @@ export default function DocumentViewerWithOverlay({
             backgroundColor: '#fff',
           }}
         >
-          <img
-            src={documentUrl}
-            alt="Document"
-            className="document-image"
-            style={{
-              display: 'block',
-              width: `${imageDimensions.width * zoom}px`,
-              height: `${imageDimensions.height * zoom}px`,
-              maxWidth: 'none',
-              userSelect: 'none',
-              pointerEvents: 'auto',
-            }}
-            onLoad={handleImageLoad}
-            draggable={false}
-          />
+          {isPdf ? (
+            <Document
+              file={documentUrl}
+              onLoadSuccess={handlePdfLoadSuccess}
+              loading={<Spin size="large" />}
+            >
+              <Page
+                pageNumber={currentPage}
+                scale={zoom}
+                onLoadSuccess={handlePageLoadSuccess}
+                renderTextLayer={false}
+                renderAnnotationLayer={false}
+                className="document-image"
+              />
+            </Document>
+          ) : (
+            <img
+              src={documentUrl}
+              alt="Document"
+              className="document-image"
+              style={{
+                display: 'block',
+                width: `${imageDimensions.width * zoom}px`,
+                height: `${imageDimensions.height * zoom}px`,
+                maxWidth: 'none',
+                userSelect: 'none',
+                pointerEvents: 'auto',
+              }}
+              onLoad={handleImageLoad}
+              draggable={false}
+            />
+          )}
 
           {/* Existing Selections */}
           {selections.map((selection) => (
@@ -256,16 +301,20 @@ export default function DocumentViewerWithOverlay({
           )}
         </div>
       ) : (
-        <div
-          style={{
-            textAlign: 'center',
-            color: '#999',
-            padding: '40px',
-          }}
-        >
-          <p>No document loaded</p>
-          <p style={{ fontSize: '14px' }}>Please select a document to begin</p>
-        </div>
+        <Empty
+          image={<FileImageOutlined style={{ fontSize: 80, color: '#d9d9d9' }} />}
+          description={
+            <div>
+              <p style={{ fontSize: '16px', fontWeight: 500, marginBottom: 4 }}>
+                No Document Loaded
+              </p>
+              <p style={{ fontSize: '14px', color: '#999' }}>
+                Upload a document or select from Documents page to start building your extractor
+              </p>
+            </div>
+          }
+          style={{ marginTop: '20%' }}
+        />
       )}
     </div>
   );

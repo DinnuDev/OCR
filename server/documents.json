@@ -22,5 +22,17 @@
     "uploaded_at": "2026-02-14T11:51:09.612518Z",
     "file_path": "D:\\OCR\\server\\uploads\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.pdf",
     "ocr_result_path": "D:\\OCR\\server\\results\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.txt"
+  },
+  "9d16e7fe-a582-473e-acad-7378bc466094": {
+    "id": "9d16e7fe-a582-473e-acad-7378bc466094",
+    "name": "Intermediate cert Vutukuru Dinesh.jpg",
+    "type": "jpg",
+    "mime_type": "image/jpeg",
+    "size": "116.1 KB",
+    "size_bytes": 118925,
+    "status": "completed",
+    "uploaded_at": "2026-02-18T18:50:16.010370Z",
+    "file_path": "D:\\OCR\\server\\uploads\\9d16e7fe-a582-473e-acad-7378bc466094.jpg",
+    "ocr_result_path": "D:\\OCR\\server\\results\\9d16e7fe-a582-473e-acad-7378bc466094.txt"
   }
 }

@@ -2,11 +2,12 @@ import {
   AppstoreAddOutlined,
   CaretDownOutlined,
   CaretRightOutlined,
+  CodeOutlined,
   FolderAddOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Empty, Input, Modal, Space, Typography } from 'antd';
-import { useState } from 'react';
+import { Button, Card, Empty, Input, Modal, Space, Collapse, Typography } from 'antd';
+import { useState, useMemo } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { useExtractor } from '../../contexts/ExtractorContext.jsx';
@@ -35,6 +36,38 @@ export default function JSONTreePanel({ onEditField }) {
   const [newSectionName, setNewSectionName] = useState('');
   const [editingSection, setEditingSection] = useState(null);
   const [parentSectionId, setParentSectionId] = useState(null);
+
+  // Generate live JSON preview
+  const jsonPreview = useMemo(() => {
+    if (!currentExtractor?.sections || currentExtractor.sections.length === 0) {
+      return {};
+    }
+
+    const buildJSON = (sections) => {
+      const result = {};
+      sections.forEach((section) => {
+        if (section.type !== 'section') return;
+        
+        const sectionData = {};
+        if (section.children) {
+          section.children.forEach((child) => {
+            if (child.type === 'section') {
+              // Nested section
+              const nested = buildJSON([child]);
+              Object.assign(sectionData, nested);
+            } else {
+              // Field
+              sectionData[child.name] = `<${child.fieldType || child.type}>`;
+            }
+          });
+        }
+        result[section.name] = sectionData;
+      });
+      return result;
+    };
+
+    return buildJSON(currentExtractor.sections);
+  }, [currentExtractor]);
 
   const toggleSection = (sectionId) => {
     setExpandedSections((prev) => ({
@@ -271,6 +304,47 @@ export default function JSONTreePanel({ onEditField }) {
           <Input
             placeholder="Search fields..."
             prefix={<SearchOutlined />}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            allowClear
+          />
+        </div>
+
+        {/* Live JSON Preview */}
+        {hasContent && (
+          <Collapse
+            size="small"
+            items={[
+              {
+                key: 'json-preview',
+                label: (
+                  <Space>
+                    <CodeOutlined />
+                    <Text strong>Live JSON Preview</Text>
+                  </Space>
+                ),
+                children: (
+                  <pre
+                    style={{
+                      backgroundColor: '#f5f5f5',
+                      padding: '12px',
+                      borderRadius: '4px',
+                      fontSize: '11px',
+                      maxHeight: '200px',
+                      overflow: 'auto',
+                      margin: 0,
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    {JSON.stringify(jsonPreview, null, 2)}
+                  </pre>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        {/* prefix={<SearchOutlined />}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             allowClear
