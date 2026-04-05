@@ -7,6 +7,28 @@ import tempfile
 from pathlib import Path
 from typing import List, Optional
 
+# Poppler bin directory for pdf2image (passed explicitly so PATH is not required)
+_POPPLER_CANDIDATES = [
+    r'C:\Program Files\poppler\poppler-25.12.0\Library\bin',
+    r'C:\Program Files\poppler\Library\bin',
+    r'C:\poppler\Library\bin',
+    r'C:\poppler\bin',
+]
+
+def _find_poppler_path() -> Optional[str]:
+    env = os.environ.get('POPPLER_PATH')
+    if env and os.path.isdir(env):
+        return env
+    for c in _POPPLER_CANDIDATES:
+        if os.path.isdir(c):
+            return c
+    import shutil
+    if shutil.which('pdftoppm'):
+        return None  # already on PATH
+    return None
+
+POPPLER_PATH: Optional[str] = _find_poppler_path()
+
 # Configure Tesseract path for Windows
 # Update this path if Tesseract is installed elsewhere
 TESSERACT_CMD = os.environ.get(
@@ -128,25 +150,46 @@ def _check_dependencies():
 
 def ocr_image(image, lang: str = 'eng') -> str:
     """
-    Perform OCR on a single image
-    
-    Args:
-        image: PIL Image object
-        lang: Language code for OCR (default: English)
-    
-    Returns:
-        Extracted text string
+    Perform OCR on a single image.
+
+    Calls Tesseract directly via subprocess with CREATE_NEW_PROCESS_GROUP so
+    that uvicorn --reload Ctrl+C signals do not kill the Tesseract child process
+    (which caused STATUS_CONTROL_C_EXIT / exit code 3221225786).
     """
+    import subprocess
+    import tempfile
+
     _check_dependencies()
-    
+
     try:
-        # Convert to RGB if necessary (handles RGBA, grayscale, etc.)
         if image.mode not in ('RGB', 'L'):
             image = image.convert('RGB')
-        
-        # Perform OCR
-        text = pytesseract.image_to_string(image, lang=lang)
-        return text.strip()
+
+        with tempfile.NamedTemporaryFile(suffix='.png', delete=False) as tmp:
+            tmp_path = tmp.name
+
+        try:
+            image.save(tmp_path, 'PNG')
+
+            # Isolate the child process from the parent's Ctrl+C signal group
+            flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == 'nt' else 0
+            cmd = [_tesseract_path, tmp_path, 'stdout', '-l', lang, '--psm', '3']
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                creationflags=flags,
+            )
+            return result.stdout.strip()
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+    except RuntimeError:
+        raise
     except Exception as e:
         raise RuntimeError(f"OCR failed: {str(e)}")
 
@@ -173,7 +216,7 @@ def ocr_pdf(file_path: str, lang: str = 'eng', dpi: int = 300) -> str:
     
     try:
         # Convert PDF pages to images
-        images = convert_from_path(file_path, dpi=dpi)
+        images = convert_from_path(file_path, dpi=dpi, poppler_path=POPPLER_PATH)
         
         # OCR each page
         texts = []
@@ -320,7 +363,7 @@ def ocr_region(file_path: str, page: int, x: float, y: float, width: float, heig
             if not PDF2IMAGE_AVAILABLE:
                 raise RuntimeError("pdf2image module is not installed")
             
-            images = convert_from_path(file_path, dpi=dpi)
+            images = convert_from_path(file_path, dpi=dpi, poppler_path=POPPLER_PATH)
             if page < 1 or page > len(images):
                 raise ValueError(f"Invalid page number: {page}")
             

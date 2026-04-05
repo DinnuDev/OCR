@@ -10,16 +10,52 @@ const API_BASE = "/api";
  * @param {function} onProgress - Progress callback (0-100)
  * @returns {Promise<{id: string, name: string, status: string}>}
  */
+const _pollStatus = (id, onProgress) =>
+  new Promise((resolve, reject) => {
+    const INTERVAL = 2000;
+    const TIMEOUT = 300000; // 5-minute hard cap
+    const start = Date.now();
+    let pct = 55;
+
+    const tick = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/document/${id}`);
+        if (!res.ok) throw new Error("Status check failed");
+        const doc = await res.json();
+
+        if (doc.status === "completed") {
+          onProgress?.(100);
+          resolve({ id: doc.id, name: doc.name, status: doc.status, url: `/viewer/${doc.id}` });
+        } else if (doc.status === "failed") {
+          reject(new Error(doc.error || "OCR processing failed"));
+        } else {
+          // Still processing — nudge progress bar
+          pct = Math.min(pct + 5, 90);
+          onProgress?.(pct);
+          if (Date.now() - start > TIMEOUT) {
+            reject(new Error("OCR processing timed out"));
+          } else {
+            setTimeout(tick, INTERVAL);
+          }
+        }
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    setTimeout(tick, INTERVAL);
+  });
+
 export const uploadDocument = async (file, onProgress) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  return new Promise((resolve, reject) => {
+  const uploadResult = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
 
     xhr.upload.addEventListener("progress", (e) => {
       if (e.lengthComputable && onProgress) {
-        // Upload is 50%, OCR processing is the other 50%
+        // First 50% = upload transfer
         const percent = Math.round((e.loaded / e.total) * 50);
         onProgress(percent);
       }
@@ -29,13 +65,8 @@ export const uploadDocument = async (file, onProgress) => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           const result = JSON.parse(xhr.responseText);
-          onProgress?.(100);
-          resolve({
-            id: result.id,
-            name: result.name,
-            status: result.status,
-            url: `/viewer/${result.id}`,
-          });
+          onProgress?.(52); // file received — OCR starting
+          resolve(result);
         } catch {
           reject(new Error("Invalid response from server"));
         }
@@ -56,6 +87,19 @@ export const uploadDocument = async (file, onProgress) => {
     xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
     xhr.send(formData);
   });
+
+  // If OCR is running in the background, poll until done (50→100%)
+  if (uploadResult.status === "processing" || uploadResult.status === "pending") {
+    return _pollStatus(uploadResult.id, onProgress);
+  }
+
+  onProgress?.(100);
+  return {
+    id: uploadResult.id,
+    name: uploadResult.name,
+    status: uploadResult.status,
+    url: `/viewer/${uploadResult.id}`,
+  };
 };
 
 /**

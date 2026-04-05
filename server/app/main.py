@@ -9,7 +9,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body
+import threading
+
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -89,7 +91,7 @@ def format_file_size(size_bytes: int) -> str:
 
 @app.on_event("startup")
 async def startup_event():
-    """Check Tesseract installation on startup"""
+    """Check Tesseract installation on startup and recover stuck documents."""
     if check_tesseract_installed():
         print("✓ Tesseract OCR is installed and ready")
         langs = get_supported_languages()
@@ -97,6 +99,27 @@ async def startup_event():
     else:
         print("⚠ WARNING: Tesseract OCR is not installed!")
         print("  Please install from: https://github.com/UB-Mannheim/tesseract/wiki")
+
+    # Re-queue any documents left in 'processing' from a previous crashed/reloaded run
+    documents = load_documents()
+    stuck = [doc for doc in documents.values() if doc.get("status") == "processing"]
+    if stuck:
+        print(f"↻ Recovering {len(stuck)} stuck document(s)...")
+        for doc in stuck:
+            file_path = Path(doc["file_path"])
+            if file_path.exists():
+                t = threading.Thread(
+                    target=_run_ocr_background,
+                    args=(doc["id"], file_path, file_path.suffix),
+                    daemon=True,
+                )
+                t.start()
+                print(f"  → Re-queued {doc['name']} ({doc['id']})")
+            else:
+                doc["status"] = "failed"
+                doc["error"] = "File missing after server restart"
+                documents[doc["id"]] = doc
+        save_documents(documents)
 
 
 @app.get("/")
@@ -125,8 +148,30 @@ async def health_check():
     }
 
 
+def _run_ocr_background(file_id: str, file_path: Path, ext: str):
+    """Run OCR in the background and update document metadata."""
+    documents = load_documents()
+    doc = documents.get(file_id)
+    if not doc:
+        return
+    try:
+        ocr_text = run_ocr(str(file_path))
+        result_path = RESULT_DIR / f"{file_id}.txt"
+        with open(result_path, "w", encoding="utf-8") as f:
+            f.write(ocr_text)
+        doc["status"] = "completed"
+        doc["ocr_result_path"] = str(result_path)
+    except Exception as e:
+        doc["status"] = "failed"
+        doc["error"] = str(e)
+        print(f"OCR background processing failed for {file_id}: {e}")
+    documents = load_documents()  # reload in case other writes happened
+    documents[file_id] = doc
+    save_documents(documents)
+
+
 @app.post("/upload")
-async def upload_file(file: UploadFile = File(...), process_ocr: bool = Query(True)):
+async def upload_file(background_tasks: BackgroundTasks, file: UploadFile = File(...), process_ocr: bool = Query(True)):
     """
     Upload a document for OCR processing
     
@@ -172,25 +217,11 @@ async def upload_file(file: UploadFile = File(...), process_ocr: bool = Query(Tr
             "file_path": str(file_path),
         }
         
-        # Process OCR if requested
-        ocr_text = ""
+        # Kick off OCR in the background so the upload returns immediately
         if process_ocr:
-            try:
-                doc_metadata["status"] = "processing"
-                ocr_text = run_ocr(str(file_path))
-                
-                # Save OCR result
-                result_path = RESULT_DIR / f"{file_id}.txt"
-                with open(result_path, "w", encoding="utf-8") as f:
-                    f.write(ocr_text)
-                
-                doc_metadata["status"] = "completed"
-                doc_metadata["ocr_result_path"] = str(result_path)
-            except Exception as e:
-                doc_metadata["status"] = "failed"
-                doc_metadata["error"] = str(e)
-                print(f"OCR processing failed for {file.filename}: {e}")
-        
+            doc_metadata["status"] = "processing"
+            background_tasks.add_task(_run_ocr_background, file_id, file_path, ext)
+
         # Save metadata
         documents = load_documents()
         documents[file_id] = doc_metadata

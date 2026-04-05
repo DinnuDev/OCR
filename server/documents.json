@@ -1,38 +1,14 @@
 {
-  "6b09d28c-f8b6-48c6-a7d1-99c2b3761d55": {
-    "id": "6b09d28c-f8b6-48c6-a7d1-99c2b3761d55",
-    "name": "URLA-2019-Borrower-v28.pdf",
+  "90107ffd-687c-44b9-9849-578c4df37380": {
+    "id": "90107ffd-687c-44b9-9849-578c4df37380",
+    "name": "PDF.pdf",
     "type": "pdf",
     "mime_type": "application/pdf",
-    "size": "258.3 KB",
-    "size_bytes": 264534,
+    "size": "580.3 KB",
+    "size_bytes": 594215,
     "status": "completed",
-    "uploaded_at": "2026-02-14T11:37:36.107353Z",
-    "file_path": "D:\\OCR\\server\\uploads\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.pdf",
-    "ocr_result_path": "D:\\OCR\\server\\results\\6b09d28c-f8b6-48c6-a7d1-99c2b3761d55.txt"
-  },
-  "07caea40-3514-41ad-9b10-dcaffe3c0fb5": {
-    "id": "07caea40-3514-41ad-9b10-dcaffe3c0fb5",
-    "name": "Form 1004.pdf",
-    "type": "pdf",
-    "mime_type": "application/pdf",
-    "size": "670.9 KB",
-    "size_bytes": 687024,
-    "status": "completed",
-    "uploaded_at": "2026-02-14T11:51:09.612518Z",
-    "file_path": "D:\\OCR\\server\\uploads\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.pdf",
-    "ocr_result_path": "D:\\OCR\\server\\results\\07caea40-3514-41ad-9b10-dcaffe3c0fb5.txt"
-  },
-  "9d16e7fe-a582-473e-acad-7378bc466094": {
-    "id": "9d16e7fe-a582-473e-acad-7378bc466094",
-    "name": "Intermediate cert Vutukuru Dinesh.jpg",
-    "type": "jpg",
-    "mime_type": "image/jpeg",
-    "size": "116.1 KB",
-    "size_bytes": 118925,
-    "status": "completed",
-    "uploaded_at": "2026-02-18T18:50:16.010370Z",
-    "file_path": "D:\\OCR\\server\\uploads\\9d16e7fe-a582-473e-acad-7378bc466094.jpg",
-    "ocr_result_path": "D:\\OCR\\server\\results\\9d16e7fe-a582-473e-acad-7378bc466094.txt"
+    "uploaded_at": "2026-04-05T07:06:00.114478Z",
+    "file_path": "D:\\OCR Engine\\OCR\\server\\uploads\\90107ffd-687c-44b9-9849-578c4df37380.pdf",
+    "ocr_result_path": "D:\\OCR Engine\\OCR\\server\\results\\90107ffd-687c-44b9-9849-578c4df37380.txt"
   }
 }
