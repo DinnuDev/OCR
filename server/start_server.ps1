@@ -12,7 +12,7 @@ Set-Location -Path $serverDir
 $env:Path += ";C:\Program Files\Tesseract-OCR;C:\Program Files\poppler-25.12.0\Library\bin"
 
 # Use the virtual environment Python
-$pythonPath = "D:/OCR/.venv/Scripts/python.exe"
+$pythonPath = "D:/OCR Engine/OCR/.venv/Scripts/python.exe"
 
 Write-Host "`nServer will start at: http://localhost:8000" -ForegroundColor Cyan
 Write-Host "API Documentation: http://localhost:8000/docs" -ForegroundColor Cyan

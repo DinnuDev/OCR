@@ -17,6 +17,6 @@ echo Press Ctrl+C to stop the server
 echo.
 
 REM Start server
-D:\OCR\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+"D:\OCR Engine\OCR\.venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 pause

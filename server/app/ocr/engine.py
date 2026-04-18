@@ -109,7 +109,7 @@ def initialize_tesseract():
     
     if _tesseract_path:
         pytesseract.pytesseract.tesseract_cmd = _tesseract_path
-        print(f"✓ Tesseract found at: {_tesseract_path}")
+        print(f"[OK] Tesseract found at: {_tesseract_path}")
     else:
         print("=" * 60)
         print("WARNING: Tesseract OCR is not installed!")
