@@ -1,0 +1,28 @@
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.env
+server/venv/
+.venv/
+
+# Node
+client/node_modules/
+client/dist/
+client/dist-ssr/
+
+# Runtime data
+server/uploads/*
+server/results/*
+!server/uploads/.gitkeep
+!server/results/.gitkeep
+
+# OS
+.DS_Store
+Thumbs.db
