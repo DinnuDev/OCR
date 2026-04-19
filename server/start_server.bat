@@ -16,7 +16,19 @@ echo.
 echo Press Ctrl+C to stop the server
 echo.
 
-REM Start server
-"D:\OCR Engine\OCR\.venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+REM Use Python from venv relative to this bat file
+set "VENV_PYTHON=%~dp0..\.venv\Scripts\python.exe"
 
+if not exist "%VENV_PYTHON%" (
+    echo [ERROR] Virtual environment not found at: %VENV_PYTHON%
+    echo Please create it first: python -m venv .venv
+    pause
+    exit /b 1
+)
+
+REM Start server
+"%VENV_PYTHON%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+echo.
+echo Server stopped. Exit code: %errorlevel%
 pause

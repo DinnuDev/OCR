@@ -131,7 +131,7 @@ echo API Documentation: http://localhost:8000/docs
 echo.
 
 :: Start server in a new window
-start "OCR Backend Server" cmd /k "%VENV_PYTHON% -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+start "OCR Backend Server" cmd /k ""%VENV_PYTHON%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
 echo Waiting for server to start...
 timeout /t 5 /nobreak >nul
