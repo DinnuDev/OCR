@@ -36,6 +36,7 @@ export default function UnifiedViewer({
   onTextExtracted,
   onTextSelected,
   ocrText = "",
+  highlightText = null,
   showThumbnails = true,
   showAnnotations = true,
 }) {
@@ -140,6 +141,18 @@ export default function UnifiedViewer({
     setCurrentPage(pageNum);
     setShowSearch(false);
   }, []);
+
+  // Auto-navigate to the first page containing the highlighted value
+  useEffect(() => {
+    if (!highlightText?.trim()) return;
+    const tc = rendererRef.current?.getTextContent?.();
+    if (!tc || Object.keys(tc).length === 0) return;
+    const lq = highlightText.toLowerCase();
+    const entry = Object.entries(tc).find(([, text]) =>
+      text.toLowerCase().includes(lq)
+    );
+    if (entry) setCurrentPage(Number(entry[0]));
+  }, [highlightText]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -276,6 +289,7 @@ export default function UnifiedViewer({
                 onLoad={handleDocumentLoad}
                 onError={handleError}
                 onTextExtract={handleTextExtract}
+                highlightText={highlightText}
               />
 
               {showAnnotations && annotationMode && (

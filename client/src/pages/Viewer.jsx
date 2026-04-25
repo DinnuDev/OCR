@@ -57,6 +57,8 @@ export default function Viewer() {
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState(null);
   const [extractError, setExtractError] = useState(null);
+  // activeField: { key, value } — the extraction field whose value is highlighted in the doc
+  const [activeField, setActiveField] = useState(null);
 
   // Load document info
   useEffect(() => {
@@ -138,6 +140,7 @@ export default function Viewer() {
     try {
       const result = await postProcessDocument(id, selectedSchema || undefined);
       setExtractResult(result);
+      setActiveField(null);
     } catch (e) {
       setExtractError(e.message);
     } finally {
@@ -282,6 +285,7 @@ export default function Viewer() {
             onTextExtracted={handleTextExtracted}
             onTextSelected={handleTextSelected}
             ocrText={ocrText}
+            highlightText={activeField?.value ?? null}
             showThumbnails={document.pages > 1}
             showAnnotations={true}
           />
@@ -345,7 +349,20 @@ export default function Viewer() {
                         <Spin tip="Processing OCR..." />
                       </div>
                     ) : ocrText ? (
-                      <pre className="ocr-text">{ocrText}</pre>
+                      <pre className="ocr-text">
+                        {activeField?.value
+                          ? (() => {
+                              const q = activeField.value;
+                              const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                              const parts = ocrText.split(new RegExp(`(${escaped})`, 'gi'));
+                              return parts.map((p, i) =>
+                                i % 2 === 1
+                                  ? <mark key={i} className="ocr-text-highlight">{p}</mark>
+                                  : p
+                              );
+                            })()
+                          : ocrText}
+                      </pre>
                     ) : ocrStatus === "failed" ? (
                       <Empty
                         image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -455,13 +472,29 @@ export default function Viewer() {
                               ).map(([k, v]) => ({
                                 key: k,
                                 label: (
-                                  <span className="extract-field-label">
-                                    {k}
-                                  </span>
+                                  <Tooltip title="Click to highlight in document" placement="left">
+                                    <span
+                                      className={`extract-field-label${
+                                        activeField?.key === k ? " extract-field-active" : ""
+                                      }`}
+                                      onClick={() => {
+                                        const val = v != null ? String(v) : null;
+                                        setActiveField(
+                                          activeField?.key === k
+                                            ? null
+                                            : val ? { key: k, value: val } : null
+                                        );
+                                      }}
+                                    >
+                                      {k}
+                                    </span>
+                                  </Tooltip>
                                 ),
                                 children:
                                   v !== null && v !== undefined ? (
-                                    <span className="extract-field-value">
+                                    <span
+                                      className={`extract-field-value`}
+                                    >
                                       {String(v)}
                                     </span>
                                   ) : (

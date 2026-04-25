@@ -3,7 +3,7 @@ import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
 
 const PdfRenderer = forwardRef(function PdfRenderer(
-  { file, page, scale, onLoad, onError, onTextExtract },
+  { file, page, scale, onLoad, onError, onTextExtract, highlightText },
   ref,
 ) {
   const [numPages, setNumPages] = useState(null);
@@ -108,6 +108,20 @@ const PdfRenderer = forwardRef(function PdfRenderer(
         onLoadSuccess={handlePageLoadSuccess}
         renderTextLayer={true}
         renderAnnotationLayer={true}
+        customTextRenderer={
+          highlightText?.trim()
+            ? ({ str }) => {
+                const escaped = highlightText.replace(
+                  /[.*+?^${}()|[\]\\]/g,
+                  "\\$&"
+                );
+                return str.replace(
+                  new RegExp(`(${escaped})`, "gi"),
+                  '<mark class="pdf-text-highlight">$1</mark>'
+                );
+              }
+            : undefined
+        }
         loading={
           <div
             style={{

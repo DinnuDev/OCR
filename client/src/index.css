@@ -841,6 +841,18 @@ body {
   font-family: 'Consolas', 'Monaco', monospace;
   font-size: 11px;
   color: #555;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.extract-field-label:hover {
+  color: #1677ff;
+}
+
+.extract-field-label.extract-field-active {
+  color: #1677ff;
+  font-weight: 700;
 }
 
 .extract-field-value {
@@ -852,6 +864,23 @@ body {
 .extract-field-empty {
   font-size: 12px;
   color: #bbb;
+}
+
+/* PDF text layer highlight (react-pdf customTextRenderer) */
+.pdf-text-highlight {
+  background: rgba(255, 214, 0, 0.55);
+  border-radius: 2px;
+  padding: 0 1px;
+  color: inherit;
+  font-style: inherit;
+}
+
+/* OCR raw-text panel highlight */
+.ocr-text-highlight {
+  background: rgba(255, 214, 0, 0.55);
+  border-radius: 2px;
+  padding: 0 1px;
+  color: inherit;
 }
 
 .extract-descriptions .ant-descriptions-item-label {
