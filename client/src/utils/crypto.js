@@ -192,6 +192,13 @@ export async function encryptedFetch(url, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set("X-Session-Id", _sessionId);
 
+  // Attach the auth token on every request (auth routes bypass this entirely
+  // since they use plain fetch in authService.js)
+  const authToken = sessionStorage.getItem("auth_token");
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+
   const response = await fetch(url, { ...options, headers });
 
   // Non-OK responses: return as-is so callers can inspect the error body

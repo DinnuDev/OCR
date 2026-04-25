@@ -9,6 +9,7 @@ import { Provider } from "react-redux";
 import { RouterProvider } from "react-router-dom";
 import { PersistGate } from "redux-persist/integration/react";
 import { router } from "./app/router.jsx";
+import { AuthProvider } from "./contexts/AuthContext.jsx";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext.jsx";
 import "./index.css";
 import { persistor, store } from "./store/index.js";
@@ -49,7 +50,9 @@ function ThemedApp() {
         },
       }}
     >
-      <RouterProvider router={router} />
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
     </ConfigProvider>
   );
 }

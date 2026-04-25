@@ -1,4 +1,9 @@
-import { createBrowserRouter } from "react-router-dom";
+import { Spin } from "antd";
+import { Navigate, Outlet, createBrowserRouter } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext.jsx";
+import Login from "../pages/Login.jsx";
+import MFASetup from "../pages/MFASetup.jsx";
+import MFAVerify from "../pages/MFAVerify.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
 import Documents from "../pages/Documents.jsx";
 import SchemaBuilder from "../pages/SchemaBuilder.jsx";
@@ -6,16 +11,32 @@ import UploadPage from "../pages/Upload.jsx";
 import Viewer from "../pages/Viewer.jsx";
 import AppLayout from "./AppLayout.jsx";
 
+/** Redirects to /login when no valid access token is present. */
+function AuthGuard() {
+  const { token, loading } = useAuth();
+  if (loading) return <Spin fullscreen tip="Authenticating…" />;
+  if (!token) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
+
 export const router = createBrowserRouter([
+  { path: "/login",      element: <Login /> },
+  { path: "/mfa-setup",  element: <MFASetup /> },
+  { path: "/mfa-verify", element: <MFAVerify /> },
   {
-    path: "/",
-    element: <AppLayout />,
+    element: <AuthGuard />,
     children: [
-      { index: true, element: <Dashboard /> },
-      { path: "upload", element: <UploadPage /> },
-      { path: "documents", element: <Documents /> },
-      { path: "viewer/:id", element: <Viewer /> },
-      { path: "schemas", element: <SchemaBuilder /> },
+      {
+        path: "/",
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <Dashboard /> },
+          { path: "upload", element: <UploadPage /> },
+          { path: "documents", element: <Documents /> },
+          { path: "viewer/:id", element: <Viewer /> },
+          { path: "schemas", element: <SchemaBuilder /> },
+        ],
+      },
     ],
   },
 ]);

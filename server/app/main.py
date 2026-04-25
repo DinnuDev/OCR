@@ -16,12 +16,31 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from fastapi import Depends
+
+from .auth import verify_token
 from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
 from .crypto import encrypt_for_session
 from .ocr import check_tesseract_installed, get_supported_languages
 from .storage import format_file_size, load_documents, save_documents
 from .tasks import run_ocr_background
-from .routes import documents, ocr, aus, postprocess, crypto_routes
+from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes
+
+
+async def _require_auth(request: Request):
+    """FastAPI dependency — 401 unless a valid access token is present."""
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    try:
+        payload = verify_token(auth[len("Bearer "):].strip())
+    except Exception:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid or expired token.")
+    if payload.get("type") != "access":
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid token type.")
 
 
 class _EncryptResponseMiddleware(BaseHTTPMiddleware):
@@ -88,11 +107,12 @@ app.add_middleware(
 # EncryptResponseMiddleware runs inside CORS — encrypts JSON before CORS headers are appended.
 app.add_middleware(_EncryptResponseMiddleware)
 
-app.include_router(crypto_routes.router)
-app.include_router(documents.router)
-app.include_router(ocr.router)
-app.include_router(aus.router)
-app.include_router(postprocess.router)
+app.include_router(auth_routes.router)                                            # public
+app.include_router(crypto_routes.router)                                          # public (key exchange)
+app.include_router(documents.router,   dependencies=[Depends(_require_auth)])
+app.include_router(ocr.router,         dependencies=[Depends(_require_auth)])
+app.include_router(aus.router,         dependencies=[Depends(_require_auth)])
+app.include_router(postprocess.router, dependencies=[Depends(_require_auth)])
 
 
 @app.on_event("startup")

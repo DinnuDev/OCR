@@ -25,6 +25,7 @@ server/results/*
 
 # Storage encryption key — never commit this
 server/data/.storage_key
+server/data/.jwt_secret
 
 # OS
 .DS_Store

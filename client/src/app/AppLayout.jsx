@@ -6,11 +6,13 @@ import {
   CloudServerOutlined,
   DashboardOutlined,
   FileTextOutlined,
+  LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
   SyncOutlined,
   UploadOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
@@ -18,6 +20,7 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
+import { useAuth } from "../contexts/AuthContext.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
 import "./AppLayout.css";
 
@@ -140,6 +143,7 @@ export default function AppLayout() {
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, signOut } = useAuth();
 
   // Poll health every 60 seconds
   useEffect(() => {
@@ -269,7 +273,7 @@ export default function AppLayout() {
           />
         </div>
 
-        {/* Health Footer */}
+        {/* User footer */}
         <div className="sider-footer">
           <div className="sider-footer-inner">
             <CloudServerOutlined style={{ fontSize: 12, flexShrink: 0 }} />
@@ -291,6 +295,21 @@ export default function AppLayout() {
                     : "Engine Offline"}
               </span>
             )}
+          </div>
+          <div className="sider-user-row">
+            <UserOutlined style={{ fontSize: 12, flexShrink: 0, opacity: 0.6 }} />
+            {!collapsed && (
+              <span className="sider-username">{user?.username ?? "—"}</span>
+            )}
+            <Tooltip title="Sign out" placement="right">
+              <Button
+                type="text"
+                size="small"
+                icon={<LogoutOutlined />}
+                onClick={signOut}
+                style={{ color: "rgba(255,255,255,0.45)", marginLeft: "auto", flexShrink: 0 }}
+              />
+            </Tooltip>
           </div>
         </div>
       </Sider>
