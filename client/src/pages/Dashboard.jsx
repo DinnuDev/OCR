@@ -422,7 +422,7 @@ export default function Dashboard() {
               <Card
                 className="dash-table-card"
                 title={<Space><FileSearchOutlined style={{ color: "#2F54EB" }} /><span>Recent Documents</span></Space>}
-                extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All \u2192</Button>}
+                extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All</Button>}
               >
                 {loading ? <Skeleton active paragraph={{ rows: 6 }} /> : recentDocs.length > 0 ? (
                   isMobile ? (
