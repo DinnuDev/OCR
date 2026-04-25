@@ -393,13 +393,13 @@ export const getDocumentStats = async () => {
 // ── Schema management ─────────────────────────────────────────────────────────
 
 export const getSchemas = async () => {
-  const res = await fetch(`${API_BASE}/schemas`);
+  const res = await encryptedFetch(`${API_BASE}/schemas`);
   if (!res.ok) throw new Error("Failed to fetch schemas");
   return res.json(); // { doc_type: schemaObj, ... }
 };
 
 export const saveSchema = async (docType, schema) => {
-  const res = await fetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+  const res = await encryptedFetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(schema),
@@ -412,7 +412,7 @@ export const saveSchema = async (docType, schema) => {
 };
 
 export const deleteSchema = async (docType) => {
-  const res = await fetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+  const res = await encryptedFetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -425,7 +425,7 @@ export const deleteSchema = async (docType) => {
 export const postProcessText = async (text, documentType = null) => {
   const body = { text };
   if (documentType) body.document_type = documentType;
-  const res = await fetch(`${API_BASE}/postprocess`, {
+  const res = await encryptedFetch(`${API_BASE}/postprocess`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -438,14 +438,14 @@ export const postProcessText = async (text, documentType = null) => {
 };
 
 export const reloadSchemas = async () => {
-  const res = await fetch(`${API_BASE}/schemas/reload`, { method: "POST" });
+  const res = await encryptedFetch(`${API_BASE}/schemas/reload`, { method: "POST" });
   if (!res.ok) throw new Error("Failed to reload schemas");
   return res.json();
 };
 
 export const postProcessDocument = async (documentId, documentType = null) => {
   const params = documentType ? `?document_type=${encodeURIComponent(documentType)}` : "";
-  const res = await fetch(`${API_BASE}/postprocess/${documentId}${params}`, {
+  const res = await encryptedFetch(`${API_BASE}/postprocess/${documentId}${params}`, {
     method: "POST",
   });
   if (!res.ok) {
