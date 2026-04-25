@@ -1194,10 +1194,11 @@ body {
 /* When test panel is collapsed — header fills full height as a clickable strip */
 .schema-test-panel.collapsed .test-panel {
   height: 100%;
+  align-items: center;
 }
 
 .schema-test-panel.collapsed .test-panel-header {
-  flex: 1;
+  flex: none;
   flex-direction: column;
   justify-content: flex-start;
   align-items: center;
@@ -1205,6 +1206,7 @@ body {
   border-bottom: none;
   gap: 10px;
   background: #f4f5f7;
+  width: 100%;
 }
 
 .test-panel-body {
