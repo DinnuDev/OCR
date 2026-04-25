@@ -208,19 +208,35 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep tbody height fixed so pagination always shows at the bottom
+  // Keep tbody height fixed so pagination always shows at bottom
+  // Use dynamic measurement so actual pagination margin/size is accounted for
   useEffect(() => {
     const el = tableWrapRef.current;
     if (!el) return;
     const compute = () => {
       const h = el.getBoundingClientRect().height;
-      // AntD small table: sticky thead ≈39px, pagination bar ≈32px, 2px fudge
-      setScrollY(Math.max(60, h - 73));
+      const thead = el.querySelector('.ant-table-thead');
+      const pag   = el.querySelector('.ant-table-pagination');
+      const theadH = thead ? thead.getBoundingClientRect().height : 39;
+      let pagH = 0;
+      if (pag) {
+        const r = pag.getBoundingClientRect();
+        if (r.height > 0) {
+          const s = window.getComputedStyle(pag);
+          pagH = r.height
+            + parseFloat(s.marginTop  || '0')
+            + parseFloat(s.marginBottom || '0');
+        }
+      }
+      setScrollY(Math.max(60, h - theadH - pagH - 4));
     };
     compute();
-    const obs = new ResizeObserver(compute);
-    obs.observe(el);
-    return () => obs.disconnect();
+    const ro = new ResizeObserver(compute);
+    ro.observe(el);
+    // Re-compute when pagination appears/disappears (row count crosses pageSize)
+    const mo = new MutationObserver(compute);
+    mo.observe(el, { childList: true, subtree: false });
+    return () => { ro.disconnect(); mo.disconnect(); };
   }, []);
 
   useEffect(() => {

@@ -1277,9 +1277,22 @@ body {
   flex-direction: column;
 }
 
+/* Prevent AntD internal wrappers from creating a second scrollbar */
 .schema-editor-table-wrap .ant-table-wrapper {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+.schema-editor-table-wrap .ant-spin-nested-loading,
+.schema-editor-table-wrap .ant-spin-container {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Compact pagination so measured height stays predictable */
+.schema-editor-table-wrap .ant-table-pagination.ant-pagination {
+  margin: 4px 0 !important;
+  flex-shrink: 0;
 }
 
 .schema-section-box {
