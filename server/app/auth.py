@@ -4,24 +4,24 @@ Authentication utilities — bcrypt password hashing, JWT tokens, TOTP MFA.
 Login flow
 ──────────
   1. POST /auth/login          {username, password}
-       → {temp_token, step: "mfa_verify"}  — MFA already set up
-       → {temp_token, step: "mfa_setup"}   — first login, MFA not yet configured
+       -> {temp_token, step: "mfa_verify"}  -- MFA already set up
+       -> {temp_token, step: "mfa_setup"}   -- first login, MFA not yet configured
 
   2a. MFA setup (first login)
        GET  /auth/mfa/setup    (Authorization: Bearer <temp_token>)
-         → {qr_uri, secret, issuer}   (show QR code to user)
+         -> {qr_uri, secret, issuer}   (show QR code to user)
        POST /auth/mfa/confirm  {code, temp_token}
-         → {access_token}             (MFA confirmed, session started)
+         -> {access_token}             (MFA confirmed, session started)
 
   2b. MFA verify (subsequent logins)
        POST /auth/mfa/validate {code, temp_token}
-         → {access_token}
+         -> {access_token}
 
 Token lifetimes:
   access token : 8 hours   — full API access
   temp token   : 5 minutes — only for MFA setup/validate endpoints
 
-User data is encrypted at rest via the storage key (same as documents.json).
+User data is encrypted at rest in the local SQLite database (ocr_engine.db).
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ import pyotp
 import bcrypt as _bcrypt
 
 from .config import DATA_DIR
-from .crypto import decrypt_json, encrypt_json
+
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 _ACCESS_TOKEN_TTL: int = 8 * 3600    # 8 hours
@@ -46,7 +46,6 @@ _TEMP_TOKEN_TTL: int   = 5 * 60      # 5 minutes
 _JWT_ALGORITHM: str    = "HS256"
 _APP_NAME: str         = "OCR Engine"
 
-_USERS_FILE: Path      = DATA_DIR / "users.json"
 _JWT_SECRET_FILE: Path = DATA_DIR / ".jwt_secret"
 
 _jwt_secret: Optional[str] = None
@@ -58,7 +57,7 @@ _jwt_lock = threading.Lock()
 def get_jwt_secret() -> str:
     """Load or generate the JWT signing secret.
 
-    Priority: JWT_SECRET_KEY env var → .jwt_secret file → generate + persist.
+    Priority: JWT_SECRET_KEY env var -> .jwt_secret file -> generate + persist.
     """
     global _jwt_secret
     with _jwt_lock:
@@ -127,20 +126,21 @@ def verify_token(token: str) -> dict:
     return pyjwt.decode(token, get_jwt_secret(), algorithms=[_JWT_ALGORITHM])
 
 
-# ── User store ────────────────────────────────────────────────────────────────
+# ── User store (backed by SQLite DB) ─────────────────────────────────────────
 
 def load_users() -> dict:
-    """Return all users from the encrypted store, or {} on error."""
-    if _USERS_FILE.exists():
-        try:
-            return decrypt_json(_USERS_FILE.read_bytes())
-        except Exception:
-            return {}
-    return {}
+    """Return all users from the DB as {username: user_dict}."""
+    try:
+        from .database import db_get_all_users
+        return db_get_all_users()
+    except Exception:
+        return {}
 
 
 def save_users(users: dict) -> None:
-    _USERS_FILE.write_bytes(encrypt_json(users))
+    """Persist all users to the DB."""
+    from .database import db_save_users
+    db_save_users(users)
 
 
 def get_user(username: str) -> Optional[dict]:
@@ -167,5 +167,5 @@ def get_totp_uri(secret: str, username: str) -> str:
 
 
 def verify_totp(secret: str, code: str) -> bool:
-    """Validate a 6-digit TOTP code with ±1 time-step tolerance."""
+    """Validate a 6-digit TOTP code with +/-1 time-step tolerance."""
     return pyotp.TOTP(secret).verify(code.strip(), valid_window=1)

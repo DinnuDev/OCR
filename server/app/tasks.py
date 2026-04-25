@@ -1,41 +1,72 @@
 """
 Background task for running OCR processing outside the request/response cycle.
 """
-from pathlib import Path
+import os
+import tempfile
+from typing import Optional
 
-from .crypto import decrypt_bytes, decrypted_temp_file, encrypt_text
+from .crypto import decrypt_bytes, encrypt_text
+from .database import (
+    db_complete_job,
+    db_fail_job,
+    db_get_document,
+    db_get_file_data,
+    db_set_document_failed,
+    db_set_ocr_result,
+    db_update_document,
+)
 from .ocr import run_ocr
-from .storage import load_documents, save_documents, result_path
 
 
-def run_ocr_background(file_id: str, file_path: Path) -> None:
+def run_ocr_background(file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> None:
     """
-    Run OCR on *file_path* and update the document's status in the metadata
-    store.  Designed to be called from a daemon thread or FastAPI BackgroundTask
-    so the HTTP response is not blocked.
+    Run OCR on the file stored in the DB and update the document's status.
 
-    Uploaded files are stored encrypted; the function decrypts to a temporary
-    file before handing the path to Tesseract, then deletes the temp file.
+    Designed to be called from a daemon thread or FastAPI BackgroundTask so
+    the HTTP response is not blocked.
+
+    If *job_id* is provided the corresponding ocr_jobs row is updated to
+    'done' or 'failed' so the standalone worker does not re-process the job.
     """
     try:
-        with decrypted_temp_file(file_path) as tmp_path:
-            text = run_ocr(str(tmp_path))
-        out = result_path(file_id)
-        out.write_bytes(encrypt_text(text))
-        updates = {"status": "completed", "ocr_result_path": str(out)}
-        failed = False
+        # Mark job as processing immediately so the worker won't pick it up
+        if job_id:
+            from .database import get_db
+            with get_db() as conn:
+                conn.execute(
+                    "UPDATE ocr_jobs SET status='processing', started_at=datetime('now') WHERE id=?",
+                    [job_id],
+                )
+
+        encrypted_data = db_get_file_data(file_id)
+        if encrypted_data is None:
+            raise ValueError("File data not found in database")
+
+        doc = db_get_document(file_id)
+        if doc is None:
+            raise ValueError(f"Document {file_id} not found in database")
+
+        raw_bytes = decrypt_bytes(encrypted_data)
+        ext = "." + (doc.get("type") or "tmp")
+
+        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+            tmp.write(raw_bytes)
+            tmp_path = tmp.name
+
+        try:
+            text = run_ocr(tmp_path, lang=lang)
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+        db_set_ocr_result(file_id, encrypt_text(text), "completed")
+        if job_id:
+            db_complete_job(job_id)
+
     except Exception as exc:
-        print(f"OCR failed for {file_id}: {exc}")
-        updates = {"status": "failed", "error": str(exc)}
-        failed = True
-
-    # Reload before writing to avoid clobbering concurrent metadata changes
-    documents = load_documents()
-    if file_id not in documents:
-        return
-
-    documents[file_id].update(updates)
-    if not failed:
-        documents[file_id].pop("error", None)
-
-    save_documents(documents)
+        print(f"[OCR] Failed for {file_id}: {exc}")
+        db_set_document_failed(file_id, str(exc))
+        if job_id:
+            db_fail_job(job_id, str(exc))

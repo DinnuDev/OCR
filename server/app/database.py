@@ -1,0 +1,468 @@
+"""
+Local encrypted SQLite database — single .db file for all OCR Engine data.
+
+Encryption (defense-in-depth)
+──────────────────────────────
+  Layer 1 – File level:   sqlcipher3-wheels encrypts the entire .db file with
+                          AES-256-CBC.  The key is derived from the master
+                          storage key so no extra credentials are needed.
+  Layer 2 – Column level: sensitive BLOBs (file_data, ocr_text, totp_secret)
+                          are also AES-256-GCM encrypted using the existing
+                          encrypt_bytes / encrypt_text helpers.
+
+Account binding
+───────────────
+  All data is protected by server/data/.storage_key which is written with
+  restricted OS permissions on creation.  The web interface additionally
+  requires username + password + TOTP.
+
+Background processing
+─────────────────────
+  Uploads insert a row into ocr_jobs (status='queued').  The FastAPI process
+  claims and processes the job immediately via a BackgroundTask.  The
+  standalone worker (server/worker.py) also polls this table, processing any
+  jobs that were missed while the web server was not running.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import sqlite3 as _std_sqlite
+import threading
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from .config import DATA_DIR
+from .crypto import (
+    decrypt_bytes,
+    decrypt_text,
+    encrypt_bytes,
+    encrypt_text,
+    get_storage_key,
+)
+
+# ── SQLCipher (full file encryption) ──────────────────────────────────────────
+try:
+    from sqlcipher3 import dbapi2 as _sqlite_impl  # type: ignore
+    _SQLCIPHER = True
+except ImportError:
+    _sqlite_impl = _std_sqlite
+    _SQLCIPHER = False
+
+# ── Paths ──────────────────────────────────────────────────────────────────────
+DB_PATH: Path = DATA_DIR / "ocr_engine.db"
+
+# ── SQLCipher key ──────────────────────────────────────────────────────────────
+
+def _db_key() -> str:
+    """Derive a SQLCipher hex key from the master storage key.
+
+    Uses SHA-256(storage_key || b"sqlcipher-db-v1") so the DB key is distinct
+    from any key used for column-level blob encryption.
+    """
+    raw = hashlib.sha256(get_storage_key() + b"sqlcipher-db-v1").digest()
+    return raw.hex()
+
+# ── Connection ──────────────────────────────────────────────────────────────────
+
+@contextmanager
+def get_db():
+    """Open a SQLite connection, yield it, then commit/rollback/close.
+
+    WAL mode + 30-second timeout allows safe concurrent access from the web
+    server process and the background worker process simultaneously.
+    """
+    conn = _sqlite_impl.connect(str(DB_PATH), check_same_thread=False, timeout=30)
+    try:
+        if _SQLCIPHER:
+            conn.execute(f"PRAGMA key=\"x'{_db_key()}'\"")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.row_factory = _sqlite_impl.Row
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+# ── Schema DDL ─────────────────────────────────────────────────────────────────
+_DDL = """
+CREATE TABLE IF NOT EXISTS documents (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    doc_type     TEXT NOT NULL DEFAULT '',
+    mime_type    TEXT NOT NULL DEFAULT '',
+    size_bytes   INTEGER NOT NULL DEFAULT 0,
+    size_display TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'pending',
+    uploaded_at  TEXT NOT NULL,
+    lang         TEXT NOT NULL DEFAULT 'eng',
+    file_data    BLOB,
+    ocr_text     BLOB,
+    extract_data TEXT,
+    error        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS schemas (
+    doc_type    TEXT PRIMARY KEY,
+    schema_data TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ocr_jobs (
+    id           TEXT PRIMARY KEY,
+    document_id  TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    status       TEXT NOT NULL DEFAULT 'queued',
+    lang         TEXT NOT NULL DEFAULT 'eng',
+    created_at   TEXT NOT NULL,
+    started_at   TEXT,
+    completed_at TEXT,
+    error        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    username      TEXT PRIMARY KEY,
+    password_hash TEXT NOT NULL,
+    totp_secret   TEXT,
+    mfa_confirmed INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL
+);
+"""
+
+# ── Init + migration ────────────────────────────────────────────────────────────
+
+def init_db() -> None:
+    """Create tables and migrate legacy file-based data.
+
+    Safe to call multiple times: DDL uses IF NOT EXISTS and inserts use
+    INSERT OR IGNORE so existing rows are never overwritten.
+    """
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"[DB] Using {'SQLCipher (full-file AES-256)' if _SQLCIPHER else 'SQLite (column-level AES-256)'} at {DB_PATH}")
+    with get_db() as conn:
+        conn.executescript(_DDL)
+    _migrate_legacy_data()
+
+
+def _migrate_legacy_data() -> None:
+    """One-time import of existing JSON/file-system data into the new DB."""
+    from .config import RESULT_DIR, UPLOAD_DIR, METADATA_FILE
+    from .crypto import decrypt_json
+
+    with get_db() as conn:
+        already = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+
+    need_docs = already == 0
+
+    with get_db() as conn:
+        user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    need_users = user_count == 0
+
+    if not (need_docs or need_users):
+        return
+
+    print("[DB] Migrating legacy data …")
+
+    with get_db() as conn:
+        # ── Documents from documents.json ──────────────────────────────────────
+        if need_docs and METADATA_FILE.exists():
+            try:
+                old = decrypt_json(METADATA_FILE.read_bytes())
+                count = 0
+                for doc_id, doc in old.items():
+                    fp = Path(doc.get("file_path", ""))
+                    file_data = fp.read_bytes() if fp.exists() else None
+
+                    rp = RESULT_DIR / f"{doc_id}.txt"
+                    ocr_text = rp.read_bytes() if rp.exists() else None
+
+                    conn.execute(
+                        """INSERT OR IGNORE INTO documents
+                               (id, name, doc_type, mime_type, size_bytes, size_display,
+                                status, uploaded_at, lang, file_data, ocr_text, error)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        [
+                            doc_id,
+                            doc.get("name", ""),
+                            doc.get("type", ""),
+                            doc.get("mime_type", ""),
+                            doc.get("size_bytes", 0),
+                            doc.get("size", ""),
+                            doc.get("status", "pending"),
+                            doc.get("uploaded_at", _now()),
+                            "eng",
+                            file_data,
+                            ocr_text,
+                            doc.get("error"),
+                        ],
+                    )
+                    count += 1
+                print(f"[DB] Migrated {count} document(s) from documents.json")
+            except Exception as exc:
+                print(f"[DB] Warning: document migration failed: {exc}")
+
+        # ── Users from users.json ──────────────────────────────────────────────
+        if need_users:
+            users_file = DATA_DIR / "users.json"
+            if users_file.exists():
+                try:
+                    old_users = decrypt_json(users_file.read_bytes())
+                    count = 0
+                    for uname, u in old_users.items():
+                        totp_enc = _encrypt_totp(u["totp_secret"]) if u.get("totp_secret") else None
+                        conn.execute(
+                            """INSERT OR IGNORE INTO users
+                                   (username, password_hash, totp_secret, mfa_confirmed, created_at)
+                                   VALUES (?,?,?,?,?)""",
+                            [
+                                uname,
+                                u["password_hash"],
+                                totp_enc,
+                                1 if u.get("mfa_confirmed") else 0,
+                                _now(),
+                            ],
+                        )
+                        count += 1
+                    print(f"[DB] Migrated {count} user(s) from users.json")
+                except Exception as exc:
+                    print(f"[DB] Warning: user migration failed: {exc}")
+
+# ── TOTP column helpers ────────────────────────────────────────────────────────
+
+def _encrypt_totp(secret: str) -> str:
+    """Encrypt a TOTP secret string to a base64-encoded DB value."""
+    return base64.b64encode(encrypt_text(secret)).decode()
+
+
+def _decrypt_totp(stored: str) -> str:
+    """Decrypt a base64-encoded TOTP secret from the DB."""
+    return decrypt_text(base64.b64decode(stored))
+
+# ── User CRUD ──────────────────────────────────────────────────────────────────
+
+def db_get_all_users() -> dict:
+    """Return {username: user_dict} — compatible with legacy load_users()."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM users").fetchall()
+    result: dict = {}
+    for row in rows:
+        totp = _decrypt_totp(row["totp_secret"]) if row["totp_secret"] else None
+        result[row["username"]] = {
+            "username": row["username"],
+            "password_hash": row["password_hash"],
+            "totp_secret": totp,
+            "mfa_confirmed": bool(row["mfa_confirmed"]),
+        }
+    return result
+
+
+def db_save_users(users: dict) -> None:
+    """Persist all users to the DB — compatible with legacy save_users()."""
+    with get_db() as conn:
+        for username, u in users.items():
+            totp_enc = _encrypt_totp(u["totp_secret"]) if u.get("totp_secret") else None
+            conn.execute(
+                """INSERT INTO users (username, password_hash, totp_secret, mfa_confirmed, created_at)
+                   VALUES (?,?,?,?,?)
+                   ON CONFLICT(username) DO UPDATE SET
+                       password_hash = excluded.password_hash,
+                       totp_secret   = excluded.totp_secret,
+                       mfa_confirmed = excluded.mfa_confirmed""",
+                [username, u["password_hash"], totp_enc,
+                 1 if u.get("mfa_confirmed") else 0, _now()],
+            )
+
+# ── Document CRUD ──────────────────────────────────────────────────────────────
+
+def db_insert_document(
+    doc_id: str,
+    name: str,
+    doc_type: str,
+    mime_type: str,
+    size_bytes: int,
+    size_display: str,
+    status: str,
+    uploaded_at: str,
+    lang: str,
+    encrypted_file_data: bytes,
+) -> None:
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO documents
+               (id, name, doc_type, mime_type, size_bytes, size_display,
+                status, uploaded_at, lang, file_data)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            [doc_id, name, doc_type, mime_type, size_bytes, size_display,
+             status, uploaded_at, lang, encrypted_file_data],
+        )
+
+
+def db_get_document(doc_id: str) -> Optional[dict]:
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM documents WHERE id=?", [doc_id]).fetchone()
+    return _row_to_doc(row) if row else None
+
+
+def db_list_documents() -> list:
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM documents ORDER BY uploaded_at DESC").fetchall()
+    return [_row_to_doc(r) for r in rows]
+
+
+def db_update_document(doc_id: str, **fields) -> None:
+    """Update arbitrary columns on a document row."""
+    if not fields:
+        return
+    set_clause = ", ".join(f"{k}=?" for k in fields)
+    values = list(fields.values()) + [doc_id]
+    with get_db() as conn:
+        conn.execute(f"UPDATE documents SET {set_clause} WHERE id=?", values)
+
+
+def db_delete_document(doc_id: str) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM documents WHERE id=?", [doc_id])
+
+
+def db_get_file_data(doc_id: str) -> Optional[bytes]:
+    """Return the encrypted file BLOB (or None if not stored)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT file_data FROM documents WHERE id=?", [doc_id]).fetchone()
+    return bytes(row["file_data"]) if row and row["file_data"] else None
+
+
+def db_get_ocr_blob(doc_id: str) -> Optional[bytes]:
+    """Return the encrypted OCR BLOB (or None)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT ocr_text FROM documents WHERE id=?", [doc_id]).fetchone()
+    return bytes(row["ocr_text"]) if row and row["ocr_text"] else None
+
+
+def db_set_ocr_result(doc_id: str, encrypted_ocr: bytes, status: str = "completed") -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE documents SET ocr_text=?, status=?, error=NULL WHERE id=?",
+            [encrypted_ocr, status, doc_id],
+        )
+
+
+def db_set_document_failed(doc_id: str, error: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE documents SET status='failed', error=? WHERE id=?",
+            [error, doc_id],
+        )
+
+# ── OCR job queue ──────────────────────────────────────────────────────────────
+
+def db_enqueue_job(doc_id: str, lang: str = "eng") -> str:
+    """Add a job to the queue and return its ID."""
+    job_id = str(uuid.uuid4())
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO ocr_jobs (id, document_id, lang, status, created_at) VALUES (?,?,?,'queued',?)",
+            [job_id, doc_id, lang, _now()],
+        )
+    return job_id
+
+
+def db_claim_next_job() -> Optional[tuple]:
+    """Atomically claim the oldest queued job.
+
+    Returns (job_id, document_id, lang) or None if the queue is empty.
+    """
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, document_id, lang FROM ocr_jobs WHERE status='queued' ORDER BY created_at LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        job_id, doc_id, lang = row["id"], row["document_id"], row["lang"]
+        conn.execute(
+            "UPDATE ocr_jobs SET status='processing', started_at=? WHERE id=?",
+            [_now(), job_id],
+        )
+    return job_id, doc_id, lang
+
+
+def db_complete_job(job_id: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE ocr_jobs SET status='done', completed_at=? WHERE id=?",
+            [_now(), job_id],
+        )
+
+
+def db_fail_job(job_id: str, error: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE ocr_jobs SET status='failed', completed_at=?, error=? WHERE id=?",
+            [_now(), error, job_id],
+        )
+
+# ── Schema CRUD ────────────────────────────────────────────────────────────────
+
+def db_get_all_schemas() -> dict:
+    """Return {doc_type: schema_dict} for all stored schemas."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT doc_type, schema_data FROM schemas").fetchall()
+    result: dict = {}
+    for row in rows:
+        try:
+            result[row["doc_type"]] = json.loads(row["schema_data"])
+        except Exception:
+            pass
+    return result
+
+
+def db_upsert_schema(doc_type: str, schema_json: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO schemas (doc_type, schema_data, updated_at) VALUES (?,?,?)
+               ON CONFLICT(doc_type) DO UPDATE SET
+                   schema_data = excluded.schema_data,
+                   updated_at  = excluded.updated_at""",
+            [doc_type, schema_json, _now()],
+        )
+
+
+def db_delete_schema(doc_type: str) -> bool:
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM schemas WHERE doc_type=?", [doc_type])
+    return cur.rowcount > 0
+
+# ── Private helpers ────────────────────────────────────────────────────────────
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _format_size(size_bytes: int) -> str:
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    if size_bytes < 1024 ** 2:
+        return f"{size_bytes / 1024:.1f} KB"
+    return f"{size_bytes / 1024 ** 2:.1f} MB"
+
+
+def _row_to_doc(row) -> dict:
+    """Convert a documents DB row to the metadata dict used by the API."""
+    size_bytes = row["size_bytes"] or 0
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "type": row["doc_type"],
+        "mime_type": row["mime_type"] or "",
+        "size": row["size_display"] or _format_size(size_bytes),
+        "size_bytes": size_bytes,
+        "status": row["status"],
+        "uploaded_at": row["uploaded_at"],
+        "file_path": "",   # files are stored in the DB, not on disk
+        "error": row["error"],
+    }

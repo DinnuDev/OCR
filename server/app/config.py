@@ -28,11 +28,7 @@ SUPPORTED_EXTENSIONS: dict[str, str] = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
-# Schema files — one *.json per document type; loaded at runtime by SchemaLoader
-SCHEMA_DIR = BASE_DIR / "schemas"
-
 # Ensure required directories exist on import
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-SCHEMA_DIR.mkdir(parents=True, exist_ok=True)

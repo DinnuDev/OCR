@@ -6,17 +6,27 @@ Endpoints
 POST /postprocess              Process raw OCR text directly.
 POST /postprocess/{doc_id}     Process a stored document's OCR result.
 GET  /schemas                  List available schema types and their fields.
-POST /schemas/reload           Reload schemas from disk.
+PUT  /schemas/{doc_type}       Create or update a schema (stored in DB).
+DELETE /schemas/{doc_type}     Delete a schema from the DB.
+POST /schemas/reload           Reload the in-memory processor cache from DB.
 """
 
-from pathlib import Path
+import json
+import re
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from ..config import RESULT_DIR, SCHEMA_DIR
+from ..config import RESULT_DIR
 from ..crypto import decrypt_text
+from ..database import (
+    db_delete_schema,
+    db_get_all_schemas,
+    db_get_document,
+    db_get_ocr_blob,
+    db_upsert_schema,
+)
 from ..postprocessing import OCRProcessor
 from ..storage import get_doc_or_404, load_documents
 
@@ -29,7 +39,7 @@ _processor: Optional[OCRProcessor] = None
 def _get_processor() -> OCRProcessor:
     global _processor
     if _processor is None:
-        _processor = OCRProcessor(schema_dir=SCHEMA_DIR)
+        _processor = OCRProcessor()
     return _processor
 
 
@@ -51,13 +61,7 @@ class ProcessResult(BaseModel):
 
 @router.post("/postprocess", response_model=ProcessResult)
 async def postprocess_text(req: ProcessTextRequest):
-    """
-    Run the post-processing pipeline on the supplied raw OCR text.
-
-    - **text**: Raw OCR output string.
-    - **document_type**: Optional type override (e.g. ``"invoice"``).
-      If omitted the pipeline classifies automatically.
-    """
+    """Run the post-processing pipeline on the supplied raw OCR text."""
     processor = _get_processor()
     result = processor.process(req.text, document_type=req.document_type)
     return result.to_dict()
@@ -67,18 +71,10 @@ async def postprocess_text(req: ProcessTextRequest):
 async def postprocess_document(
     document_id: str, document_type: Optional[str] = None
 ):
-    """
-    Run the post-processing pipeline on a stored document's OCR result.
-
-    Loads the OCR text from ``results/<document_id>.txt``, then runs the
-    full pipeline.
-
-    - **document_id**: UUID of a document that has completed OCR.
-    - **document_type**: Optional type override.
-    """
-    # Verify the document exists
-    docs = load_documents()
-    doc = get_doc_or_404(docs, document_id)
+    """Run the post-processing pipeline on a stored document's OCR result."""
+    doc = db_get_document(document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
 
     if doc.get("status") != "completed":
         raise HTTPException(
@@ -86,14 +82,16 @@ async def postprocess_document(
             detail=f"Document OCR is not completed (status: {doc.get('status')}).",
         )
 
-    result_file = RESULT_DIR / f"{document_id}.txt"
-    if not result_file.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="OCR result file not found for this document.",
-        )
+    # Try DB first (new path), then fall back to legacy result file
+    ocr_blob = db_get_ocr_blob(document_id)
+    if ocr_blob:
+        raw_text = decrypt_text(ocr_blob)
+    else:
+        result_file = RESULT_DIR / f"{document_id}.txt"
+        if not result_file.exists():
+            raise HTTPException(status_code=404, detail="OCR result not found for this document.")
+        raw_text = decrypt_text(result_file.read_bytes())
 
-    raw_text = decrypt_text(result_file.read_bytes())
     processor = _get_processor()
     result = processor.process(raw_text, document_type=document_type)
     return result.to_dict()
@@ -101,27 +99,13 @@ async def postprocess_document(
 
 @router.get("/schemas")
 async def list_schemas():
-    """
-    Return all registered schema types and their field definitions.
-
-    Always reloads from disk so newly added schema files are picked up
-    without requiring a server restart.
-    """
-    processor = _get_processor()
-    processor.reload_schemas()
-    return processor._loader.load_all()
+    """Return all registered schema types and their field definitions."""
+    return db_get_all_schemas()
 
 
 @router.put("/schemas/{doc_type}")
 async def save_schema(doc_type: str, schema: dict):
-    """
-    Create or replace the schema for *doc_type*.
-
-    The JSON body is written to ``schemas/<doc_type>.json``.  The
-    ``document_type`` field inside the body is forced to match *doc_type*.
-    """
-    import re
-
+    """Create or replace the schema for *doc_type*."""
     if not re.match(r"^[a-z0-9_-]{1,64}$", doc_type):
         raise HTTPException(
             status_code=422,
@@ -133,12 +117,12 @@ async def save_schema(doc_type: str, schema: dict):
     if "fields" not in schema or not isinstance(schema.get("fields"), dict):
         raise HTTPException(status_code=422, detail="Schema must contain a 'fields' object.")
 
-    import json
+    schema_json = json.dumps(schema, indent=2, ensure_ascii=False)
 
-    target = SCHEMA_DIR / f"{doc_type}.json"
-    target.write_text(json.dumps(schema, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Persist in DB — this is the sole source of truth
+    db_upsert_schema(doc_type, schema_json)
 
-    # Reload so the change is picked up immediately
+    # Reload the in-memory processor cache from DB
     _get_processor().reload_schemas()
 
     return {"saved": True, "document_type": doc_type}
@@ -146,27 +130,16 @@ async def save_schema(doc_type: str, schema: dict):
 
 @router.delete("/schemas/{doc_type}")
 async def delete_schema(doc_type: str):
-    """
-    Delete the schema file for *doc_type* and reload the registry.
-    """
-    target = SCHEMA_DIR / f"{doc_type}.json"
-    if not target.exists():
+    """Delete the schema for *doc_type* from the database."""
+    if not db_delete_schema(doc_type):
         raise HTTPException(status_code=404, detail=f"Schema '{doc_type}' not found.")
-
-    target.unlink()
     _get_processor().reload_schemas()
-
     return {"deleted": True, "document_type": doc_type}
 
 
 @router.post("/schemas/reload")
 async def reload_schemas():
-    """
-    Reload all schemas from the ``schemas/`` directory on disk.
-
-    Call this after adding or editing a schema JSON file without restarting
-    the server.
-    """
+    """Reload the in-memory processor cache from the database."""
     processor = _get_processor()
     processor.reload_schemas()
     types = processor._loader.available_types()

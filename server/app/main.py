@@ -7,7 +7,6 @@ the startup lifecycle event.
 """
 import json as _json
 import threading
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -21,8 +20,8 @@ from fastapi import Depends
 from .auth import verify_token
 from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
 from .crypto import encrypt_for_session
+from .database import init_db
 from .ocr import check_tesseract_installed, get_supported_languages
-from .storage import format_file_size, load_documents, save_documents
 from .tasks import run_ocr_background
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes
 
@@ -117,62 +116,37 @@ app.include_router(postprocess.router, dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():
-    """Log Tesseract status and re-queue any documents stuck in 'processing'."""
+    """Initialise the DB, log Tesseract status, and recover stuck documents."""
+    # ── 1. Init encrypted SQLite DB (creates tables + migrates legacy data) ──
+    try:
+        init_db()
+        print("[OK] Database initialised (ocr_engine.db)")
+    except Exception as exc:
+        print(f"[WARN] Database init failed: {exc}")
+
+    # ── 2. Tesseract availability check ──────────────────────────────────────
     if check_tesseract_installed():
         langs = get_supported_languages()
         print(f"[OK] Tesseract ready - languages: {', '.join(langs)}")
     else:
         print("[WARN] Tesseract not installed. See: https://github.com/UB-Mannheim/tesseract/wiki")
 
-    documents_data = load_documents()
+    # ── 3. Recover documents stuck in 'processing' on restart ────────────────
+    from .database import db_list_documents, db_enqueue_job, db_update_document
+    import threading as _threading
 
-    # Recover uploaded files whose metadata was lost (e.g. after a crash or key rotation)
-    recovered = 0
-    for fp in UPLOAD_DIR.iterdir():
-        if fp.suffix.lower() not in SUPPORTED_EXTENSIONS:
-            continue
-        file_id = fp.stem
-        if file_id not in documents_data:
-            result_fp = RESULT_DIR / f"{file_id}.txt"
-            status = "completed" if result_fp.exists() else "pending"
-            stat = fp.stat()
-            entry = {
-                "id": file_id,
-                "name": fp.name,
-                "type": fp.suffix.lstrip(".").lower(),
-                "mime_type": SUPPORTED_EXTENSIONS.get(fp.suffix.lower(), "application/octet-stream"),
-                "size": format_file_size(stat.st_size),
-                "size_bytes": stat.st_size,
-                "status": status,
-                "uploaded_at": datetime.utcfromtimestamp(stat.st_mtime).isoformat() + "Z",
-                "file_path": str(fp),
-            }
-            if status == "completed":
-                entry["ocr_result_path"] = str(result_fp)
-            documents_data[file_id] = entry
-            recovered += 1
-            print(f"  -> Recovered orphaned upload: {fp.name}")
-
-    stuck = [d for d in documents_data.values() if d.get("status") == "processing"]
-
-    if not stuck and not recovered:
-        return
-
+    stuck = [d for d in db_list_documents() if d.get("status") == "processing"]
     if stuck:
         print(f"[INFO] Recovering {len(stuck)} stuck document(s)...")
         for doc in stuck:
-            fp = Path(doc["file_path"])
-            if fp.exists():
-                threading.Thread(
-                    target=run_ocr_background, args=(doc["id"], fp), daemon=True
-                ).start()
-                print(f"  -> Re-queued {doc['name']} ({doc['id']})")
-            else:
-                doc["status"] = "failed"
-                doc["error"] = "File missing after server restart"
-                documents_data[doc["id"]] = doc
-
-    save_documents(documents_data)
+            doc_id = doc["id"]
+            job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
+            _threading.Thread(
+                target=run_ocr_background,
+                args=(doc_id, job_id, doc.get("lang", "eng")),
+                daemon=True,
+            ).start()
+            print(f"  -> Re-queued {doc['name']} ({doc_id})")
 
 
 @app.get("/")

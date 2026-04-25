@@ -3,12 +3,11 @@ OCR post-processing pipeline — orchestrates all stages into one call.
 
 Public API
 ----------
-OCRProcessor(schema_dir)
+OCRProcessor()
     .process(raw_text, document_type=None) -> ProcessResult
     .reload_schemas()
 """
 
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .classifier import classify_document, register_keywords
@@ -56,19 +55,14 @@ class ProcessResult:
 
 class OCRProcessor:
     """
-    Full pipeline: normalize → classify → extract → clean → validate.
+    Full pipeline: normalize -> classify -> extract -> clean -> validate.
 
-    The processor is schema-driven: no document-type logic is baked into the
-    code.  Add a new ``*.json`` file to the schemas directory and call
-    :meth:`reload_schemas` — the new type is immediately available.
-
-    Args:
-        schema_dir: Path to the directory containing ``*.json`` schema files.
-                    Defaults to ``<project-root>/schemas/``.
+    Schema-driven: schemas are loaded from the database.  Save a new schema
+    via the API and call :meth:`reload_schemas` to make it available.
     """
 
-    def __init__(self, schema_dir: Optional[Path] = None) -> None:
-        self._loader = SchemaLoader(schema_dir)
+    def __init__(self) -> None:
+        self._loader = SchemaLoader()
         self._validator = Validator()
         # Register classifier keywords from all loaded schemas at startup
         self._sync_classifier_keywords()
