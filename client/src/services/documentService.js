@@ -2,6 +2,8 @@
  * Document Service - Connects to FastAPI Backend OCR Engine
  */
 
+import { decryptEnvelope, encryptedFetch, getSessionId, initSession } from "../utils/crypto";
+
 const API_BASE = "/api";
 
 /**
@@ -19,7 +21,7 @@ const _pollStatus = (id, onProgress) =>
 
     const tick = async () => {
       try {
-        const res = await fetch(`${API_BASE}/document/${id}`);
+        const res = await encryptedFetch(`${API_BASE}/document/${id}`);
         if (!res.ok) throw new Error("Status check failed");
         const doc = await res.json();
 
@@ -48,6 +50,9 @@ const _pollStatus = (id, onProgress) =>
   });
 
 export const uploadDocument = async (file, onProgress, onFileCreated) => {
+  // Ensure session is ready before upload so the XHR can carry the session header
+  await initSession();
+
   const formData = new FormData();
   formData.append("file", file);
 
@@ -62,14 +67,18 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
       }
     });
 
-    xhr.addEventListener("load", () => {
+    xhr.addEventListener("load", async () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          const result = JSON.parse(xhr.responseText);
+          let parsed = JSON.parse(xhr.responseText);
+          // Decrypt if the server returned an encrypted envelope
+          if (parsed.encrypted) {
+            parsed = await decryptEnvelope(parsed);
+          }
           onProgress?.(52); // file received — OCR starting
           // Notify caller so the document ID can be persisted before polling
-          onFileCreated?.(result.id);
-          resolve(result);
+          onFileCreated?.(parsed.id);
+          resolve(parsed);
         } catch {
           reject(new Error("Invalid response from server"));
         }
@@ -88,6 +97,9 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
     });
 
     xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
+    // Attach session ID so the upload response is also encrypted
+    const sid = getSessionId();
+    if (sid) xhr.setRequestHeader("X-Session-Id", sid);
     xhr.send(formData);
   });
 
@@ -118,7 +130,7 @@ export const pollDocumentStatus = (id, onProgress) =>
  */
 export const getDocuments = async () => {
   try {
-    const response = await fetch(`${API_BASE}/documents`);
+    const response = await encryptedFetch(`${API_BASE}/documents`);
     if (!response.ok) {
       throw new Error("Failed to fetch documents");
     }
@@ -148,7 +160,7 @@ export const getDocuments = async () => {
  */
 export const getDocument = async (id) => {
   try {
-    const response = await fetch(`${API_BASE}/document/${id}`);
+    const response = await encryptedFetch(`${API_BASE}/document/${id}`);
     if (!response.ok) {
       return null;
     }
@@ -195,7 +207,7 @@ export const getFileContent = (id) => {
  */
 export const getOCR = async (id) => {
   try {
-    const response = await fetch(`${API_BASE}/ocr/${id}`);
+    const response = await encryptedFetch(`${API_BASE}/ocr/${id}`);
     const data = await response.json();
     return {
       data: {
@@ -224,7 +236,7 @@ export const getOCR = async (id) => {
  * @returns {Promise<{text: string, status: string}>}
  */
 export const reprocessOCR = async (id, lang = "eng") => {
-  const response = await fetch(`${API_BASE}/ocr/${id}/reprocess?lang=${lang}`, {
+  const response = await encryptedFetch(`${API_BASE}/ocr/${id}/reprocess?lang=${lang}`, {
     method: "POST",
   });
 
@@ -242,7 +254,7 @@ export const reprocessOCR = async (id, lang = "eng") => {
  * @returns {Promise<void>}
  */
 export const deleteDocument = async (id) => {
-  const response = await fetch(`${API_BASE}/document/${id}`, {
+  const response = await encryptedFetch(`${API_BASE}/document/${id}`, {
     method: "DELETE",
   });
 
@@ -267,7 +279,7 @@ export const bulkDeleteDocuments = async (ids) => {
  */
 export const getLanguages = async () => {
   try {
-    const response = await fetch(`${API_BASE}/languages`);
+    const response = await encryptedFetch(`${API_BASE}/languages`);
     const data = await response.json();
     return data.languages || [];
   } catch (error) {
@@ -282,7 +294,7 @@ export const getLanguages = async () => {
  */
 export const checkHealth = async () => {
   try {
-    const response = await fetch(`${API_BASE}/health`);
+    const response = await fetch(`${API_BASE}/health`); // health is unauthenticated
     return response.json();
   } catch {
     return { status: "offline", tesseract_installed: false };

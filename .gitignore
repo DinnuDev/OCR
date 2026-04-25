@@ -23,6 +23,9 @@ server/results/*
 !server/uploads/.gitkeep
 !server/results/.gitkeep
 
+# Storage encryption key — never commit this
+server/data/.storage_key
+
 # OS
 .DS_Store
 Thumbs.db

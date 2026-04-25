@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..config import RESULT_DIR, SCHEMA_DIR
+from ..crypto import decrypt_text
 from ..postprocessing import OCRProcessor
 from ..storage import get_doc_or_404, load_documents
 
@@ -92,7 +93,7 @@ async def postprocess_document(
             detail="OCR result file not found for this document.",
         )
 
-    raw_text = result_file.read_text(encoding="utf-8", errors="replace")
+    raw_text = decrypt_text(result_file.read_bytes())
     processor = _get_processor()
     result = processor.process(raw_text, document_type=document_type)
     return result.to_dict()

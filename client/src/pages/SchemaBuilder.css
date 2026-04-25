@@ -331,17 +331,6 @@
   flex: 1;
 }
 
-.schema-fields-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-  margin-top: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #f0f0f0;
-  flex-shrink: 0;
-}
-
 /* ── Test Panel ── */
 .test-panel {
   display: flex;
@@ -633,10 +622,6 @@ html[data-theme="dark"] .schema-section-box {
 
 html[data-theme="dark"] .schema-section-label {
   color: #aaa;
-}
-
-html[data-theme="dark"] .schema-fields-header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 html[data-theme="dark"] .test-panel-header {

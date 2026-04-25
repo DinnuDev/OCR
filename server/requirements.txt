@@ -16,3 +16,6 @@ aiofiles==23.2.1
 
 # HTTP client (used for AUS push integration)
 httpx>=0.26.0
+
+# Cryptography — AES-256-GCM storage encryption + ECDH P-256 session key exchange
+cryptography>=41.0.0

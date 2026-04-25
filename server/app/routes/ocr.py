@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, HTTPException, Query
 
 from ..config import UPLOAD_DIR
+from ..crypto import decrypt_text, decrypted_temp_file, encrypt_text
 from ..ocr import check_tesseract_installed, get_supported_languages, ocr_region, run_ocr
 from ..storage import get_doc_or_404, load_documents, result_path, save_documents
 
@@ -17,7 +18,7 @@ async def get_ocr_result(doc_id: str):
     """Return the OCR text for a document, or its current processing status."""
     rp = result_path(doc_id)
     if rp.exists():
-        return {"text": rp.read_text(encoding="utf-8"), "status": "completed"}
+        return {"text": decrypt_text(rp.read_bytes()), "status": "completed"}
 
     documents = load_documents()
     if doc_id not in documents:
@@ -46,9 +47,10 @@ async def reprocess_ocr(doc_id: str, lang: str = Query("eng")):
         raise HTTPException(status_code=404, detail="Original file not found")
 
     try:
-        text = run_ocr(str(file_path), lang=lang)
+        with decrypted_temp_file(file_path) as tmp_path:
+            text = run_ocr(str(tmp_path), lang=lang)
         rp = result_path(doc_id)
-        rp.write_text(text, encoding="utf-8")
+        rp.write_bytes(encrypt_text(text))
         doc.update({"status": "completed", "ocr_result_path": str(rp)})
         doc.pop("error", None)
         save_documents(documents)
@@ -96,54 +98,55 @@ async def extract_data(doc_id: str, extraction_data: dict = Body(...)):
     result = {}
 
     try:
-        for section in extraction_data.get("sections", []):
-            if section.get("type") != "section" or not section.get("name"):
-                continue
-
-            section_name = section["name"]
-            section_data = {}
-
-            if section.get("coordinates"):
-                section_data["_metadata"] = {
-                    "page": section.get("page", 1),
-                    "coordinates": section["coordinates"],
-                    "status": "extracted",
-                }
-
-            for child in section.get("children", []):
-                if child.get("type") == "section" or not child.get("name"):
+        with decrypted_temp_file(file_path) as tmp_path:
+            for section in extraction_data.get("sections", []):
+                if section.get("type") != "section" or not section.get("name"):
                     continue
 
-                coords = child.get("coordinates", {})
-                if not all(k in coords for k in ("x", "y", "width", "height")):
-                    continue
+                section_name = section["name"]
+                section_data = {}
 
-                page = child.get("page", 1)
-                field_name = child["name"]
-
-                try:
-                    text = ocr_region(
-                        str(file_path), page,
-                        coords["x"], coords["y"], coords["width"], coords["height"],
-                        lang,
-                    )
-                    section_data[field_name] = {
-                        "value": text.strip(),
-                        "type": child.get("type", "text"),
-                        "coordinates": coords,
-                        "page": page,
-                        "extractionMethod": "OCR",
-                    }
-                except Exception as exc:
-                    section_data[field_name] = {
-                        "value": "",
-                        "type": child.get("type", "text"),
-                        "coordinates": coords,
-                        "page": page,
-                        "error": str(exc),
+                if section.get("coordinates"):
+                    section_data["_metadata"] = {
+                        "page": section.get("page", 1),
+                        "coordinates": section["coordinates"],
+                        "status": "extracted",
                     }
 
-            result[section_name] = section_data
+                for child in section.get("children", []):
+                    if child.get("type") == "section" or not child.get("name"):
+                        continue
+
+                    coords = child.get("coordinates", {})
+                    if not all(k in coords for k in ("x", "y", "width", "height")):
+                        continue
+
+                    page = child.get("page", 1)
+                    field_name = child["name"]
+
+                    try:
+                        text = ocr_region(
+                            str(tmp_path), page,
+                            coords["x"], coords["y"], coords["width"], coords["height"],
+                            lang,
+                        )
+                        section_data[field_name] = {
+                            "value": text.strip(),
+                            "type": child.get("type", "text"),
+                            "coordinates": coords,
+                            "page": page,
+                            "extractionMethod": "OCR",
+                        }
+                    except Exception as exc:
+                        section_data[field_name] = {
+                            "value": "",
+                            "type": child.get("type", "text"),
+                            "coordinates": coords,
+                            "page": page,
+                            "error": str(exc),
+                        }
+
+                result[section_name] = section_data
 
         return {
             "document_id": doc_id,

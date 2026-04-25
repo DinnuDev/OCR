@@ -1,26 +1,28 @@
 """
 Document metadata persistence and shared utility helpers.
 """
-import json
 from pathlib import Path
 
 from fastapi import HTTPException
 
 from .config import METADATA_FILE, RESULT_DIR
+from .crypto import decrypt_json, encrypt_json
 
 
 def load_documents() -> dict:
-    """Load all document metadata from the JSON store."""
+    """Load all document metadata from the encrypted JSON store."""
     if METADATA_FILE.exists():
-        with open(METADATA_FILE, "r") as f:
-            return json.load(f)
+        try:
+            return decrypt_json(METADATA_FILE.read_bytes())
+        except Exception:
+            print("[WARN] Could not decrypt documents metadata — starting with empty store.")
+            return {}
     return {}
 
 
 def save_documents(documents: dict) -> None:
-    """Persist document metadata to the JSON store."""
-    with open(METADATA_FILE, "w") as f:
-        json.dump(documents, f, indent=2)
+    """Persist document metadata to the encrypted JSON store."""
+    METADATA_FILE.write_bytes(encrypt_json(documents))
 
 
 def get_doc_or_404(documents: dict, doc_id: str) -> dict:

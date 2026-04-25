@@ -7,9 +7,10 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 
 from ..config import SUPPORTED_EXTENSIONS, UPLOAD_DIR
+from ..crypto import decrypt_bytes, encrypt_bytes
 from ..storage import format_file_size, get_doc_or_404, load_documents, result_path, save_documents
 from ..tasks import run_ocr_background
 
@@ -34,14 +35,14 @@ async def upload_file(
     file_path = UPLOAD_DIR / f"{file_id}{ext}"
 
     try:
-        with open(file_path, "wb") as buf:
-            shutil.copyfileobj(file.file, buf)
+        raw = await file.read()
+        file_path.write_bytes(encrypt_bytes(raw))
     except Exception as exc:
         if file_path.exists():
             file_path.unlink()
         raise HTTPException(status_code=500, detail=f"Upload failed: {exc}")
 
-    file_size = file_path.stat().st_size
+    file_size = len(raw)
     status = "processing" if process_ocr else "pending"
 
     metadata = {
@@ -88,7 +89,7 @@ async def get_document(doc_id: str):
 
 @router.get("/file/{doc_id}")
 async def get_file(doc_id: str):
-    """Serve the original uploaded file."""
+    """Serve the original uploaded file (decrypted from encrypted storage)."""
     documents = load_documents()
 
     if doc_id not in documents:
@@ -96,10 +97,12 @@ async def get_file(doc_id: str):
         matches = list(UPLOAD_DIR.glob(f"{doc_id}.*"))
         if matches:
             fp = matches[0]
-            return FileResponse(
-                fp,
-                filename=fp.name,
-                media_type=SUPPORTED_EXTENSIONS.get(fp.suffix, "application/octet-stream"),
+            raw = decrypt_bytes(fp.read_bytes())
+            mime = SUPPORTED_EXTENSIONS.get(fp.suffix, "application/octet-stream")
+            return Response(
+                content=raw,
+                media_type=mime,
+                headers={"Content-Disposition": f'inline; filename="{fp.name}"'},
             )
         raise HTTPException(status_code=404, detail="File not found")
 
@@ -108,10 +111,11 @@ async def get_file(doc_id: str):
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found on disk")
 
-    return FileResponse(
-        file_path,
-        filename=doc["name"],
+    raw = decrypt_bytes(file_path.read_bytes())
+    return Response(
+        content=raw,
         media_type=doc.get("mime_type", "application/octet-stream"),
+        headers={"Content-Disposition": f'inline; filename="{doc["name"]}"'},
     )
 
 

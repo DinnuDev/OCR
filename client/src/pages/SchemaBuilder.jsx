@@ -398,15 +398,21 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
           )}
         </div>
 
-        <Space size={6}>
-          <Tooltip title="Edit schema ID and classifier keywords">
+        <Space size={4}>
+          <Tooltip title="Add field">
+            <Button
+              size="small"
+              type="dashed"
+              icon={<PlusOutlined />}
+              onClick={() => setFieldModal({ open: true, row: null })}
+            />
+          </Tooltip>
+          <Tooltip title="Schema settings">
             <Button
               size="small"
               icon={<SettingOutlined />}
               onClick={() => setSettingsOpen(true)}
-            >
-              Settings
-            </Button>
+            />
           </Tooltip>
           {!isNew && (
             <Popconfirm
@@ -416,40 +422,24 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
               okText="Delete"
               okButtonProps={{ danger: true }}
             >
-              <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
+              <Tooltip title="Delete schema">
+                <Button danger size="small" icon={<DeleteOutlined />} />
+              </Tooltip>
             </Popconfirm>
           )}
-          <Button
-            type="primary"
-            size="small"
-            icon={<SaveOutlined />}
-            loading={saving}
-            onClick={handleSaveSchema}
-          >
-            Save
-          </Button>
+          <Tooltip title="Save schema">
+            <Button
+              type="primary"
+              size="small"
+              icon={<SaveOutlined />}
+              loading={saving}
+              onClick={handleSaveSchema}
+            />
+          </Tooltip>
         </Space>
       </div>
 
-      {/* ── Fields header + table (fills all remaining height) ──────────── */}
-      <div className="schema-fields-header">
-        <Space size={8}>
-          <Text strong style={{ fontSize: 13 }}>Fields</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
-          {requiredCount > 0 && (
-            <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
-          )}
-        </Space>
-        <Button
-          type="dashed"
-          size="small"
-          icon={<PlusOutlined />}
-          onClick={() => setFieldModal({ open: true, row: null })}
-        >
-          Add Field
-        </Button>
-      </div>
-
+      {/* ── Fields table (fills all remaining height) ──────────── */}
       <div className="schema-editor-table-wrap" ref={tableWrapRef}>
         <Table
           dataSource={rows}

@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
 from ..storage import get_doc_or_404, load_documents, result_path
+from ..crypto import decrypt_text
 
 router = APIRouter(prefix="/documents")
 
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/documents")
 def _build_payload(doc_id: str, doc: dict) -> dict:
     """Assemble the standard AUS export payload for a document."""
     rp = result_path(doc_id)
-    ocr_preview = rp.read_text(encoding="utf-8")[:500] if rp.exists() else ""
+    ocr_preview = decrypt_text(rp.read_bytes())[:500] if rp.exists() else ""
 
     return {
         "document_id":     doc_id,
