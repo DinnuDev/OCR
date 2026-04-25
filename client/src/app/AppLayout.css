@@ -1,0 +1,258 @@
+/* ===== App Layout ===== */
+.app-layout {
+  min-height: 100vh;
+}
+
+.app-layout-main {
+  overflow-x: hidden;
+}
+
+.app-sider {
+  height: 100vh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  z-index: 100;
+}
+
+.app-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sider-menu-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sider-menu-wrapper::-webkit-scrollbar {
+  width: 3px;
+}
+
+.sider-menu-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.sider-menu-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-sider .ant-layout-sider-trigger {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.2s;
+}
+
+.app-sider .ant-layout-sider-trigger:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.app-header {
+  background: #fff !important;
+  padding: 0 var(--content-padding) !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.app-content {
+  margin: var(--content-margin);
+  padding: var(--content-padding);
+  background: transparent;
+  border-radius: 0;
+  min-height: calc(100vh - var(--header-height) - var(--content-margin) * 2);
+}
+
+/* ===== Sidebar Branding ===== */
+.app-logo-enhanced {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(47, 84, 235, 0.3) 0%, rgba(47, 84, 235, 0.05) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.app-logo-icon {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #2F54EB, #597EF7);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.app-logo-text-wrap {
+  overflow: hidden;
+}
+
+.app-logo-text {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-version-badge {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  margin-top: 2px;
+}
+
+/* ===== Sidebar Footer ===== */
+.sider-footer {
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sider-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 0 12px;
+}
+
+/* ===== Mobile Sidebar Overlay ===== */
+.sider-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 99;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sider-overlay {
+    display: block;
+  }
+  .sider-overlay.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .app-sider {
+    position: fixed;
+    z-index: 1000;
+  }
+}
+
+/* ===== System Health Dot ===== */
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.health-dot.online {
+  background: #52c41a;
+  box-shadow: 0 0 6px rgba(82, 196, 26, 0.5);
+}
+
+.health-dot.offline {
+  background: #ff4d4f;
+  box-shadow: 0 0 6px rgba(255, 77, 79, 0.5);
+}
+
+.health-dot.checking {
+  background: #faad14;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ===== Floating Action Buttons ===== */
+.fab-group {
+  position: fixed;
+  bottom: clamp(16px, 3vw, 28px);
+  right: clamp(16px, 3vw, 28px);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.fab-btn {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 50% !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2) !important;
+  transition: all 0.2s !important;
+}
+
+.fab-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.3) !important;
+}
+
+.fab-progress-item {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+
+/* ===== Dark Mode ===== */
+html[data-theme="dark"] .app-header {
+  background: #141414 !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.06);
+}
+
+html[data-theme="dark"] .fab-progress-item {
+  background: #1a1a1a;
+  border-color: rgba(255,255,255,0.08);
+}
+
+/* ===== Responsive text ===== */
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+  }
+  .ant-typography h1 { font-size: clamp(20px, 5vw, 24px) !important; }
+  .ant-typography h2 { font-size: clamp(18px, 4vw, 20px) !important; }
+  .ant-typography h3 { font-size: clamp(16px, 3.5vw, 18px) !important; }
+  .ant-typography h4 { font-size: clamp(14px, 3vw, 16px) !important; }
+
+  .ant-breadcrumb {
+    display: none;
+  }
+}

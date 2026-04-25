@@ -1,0 +1,31 @@
+/* ===== Upload Page ===== */
+.upload-container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.upload-dragger {
+  padding: 40px;
+}
+
+.upload-dragger .ant-upload-drag-icon {
+  font-size: 48px;
+  color: #2F54EB;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .upload-dragger {
+    padding: 24px;
+  }
+
+  .upload-dragger .ant-upload-drag-icon {
+    font-size: 36px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .upload-container {
+    max-width: 1000px;
+  }
+}

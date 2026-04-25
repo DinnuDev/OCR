@@ -35,6 +35,7 @@ import {
   postProcessDocument,
   reprocessOCR,
 } from "../services/documentService";
+import "./Viewer.css";
 
 const { Title, Text, Paragraph } = Typography;
 

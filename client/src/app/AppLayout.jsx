@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
+import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
 const { Text } = Typography;

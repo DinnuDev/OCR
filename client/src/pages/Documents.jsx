@@ -49,6 +49,7 @@ import {
   getSchemas,
   postProcessDocument,
 } from "../services/documentService";
+import "./Documents.css";
 
 const { Title, Text } = Typography;
 

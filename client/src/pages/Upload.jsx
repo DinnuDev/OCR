@@ -40,6 +40,7 @@ import {
   removeFile,
   updateFile,
 } from "../store/uploadSlice";
+import "./Upload.css";
 
 const { Title, Text, Paragraph } = Typography;
 const { Dragger } = AntUpload;

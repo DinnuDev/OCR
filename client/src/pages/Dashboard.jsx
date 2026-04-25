@@ -54,6 +54,7 @@ import {
   getRecentDocuments,
   uploadDocument,
 } from "../services/documentService";
+import "./Dashboard.css";
 
 dayjs.extend(relativeTime);
 
