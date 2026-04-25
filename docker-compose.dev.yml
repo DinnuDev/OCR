@@ -1,0 +1,30 @@
+# Development overrides — mounts source code for hot reload in both services.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Frontend: http://localhost:5173
+# Backend:  http://localhost:8000  (also exposed for direct API access / docs)
+
+version: "3.9"
+
+services:
+  backend:
+    volumes:
+      - ./server:/app
+      # Keep named volumes so uploaded files and results survive restarts
+      - ocr_uploads:/app/uploads
+      - ocr_results:/app/results
+      - ocr_data:/app/data
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./client:/app
+      # Preserve node_modules inside the container; don't overwrite with host
+      - /app/node_modules
+    ports:
+      - "5173:5173"

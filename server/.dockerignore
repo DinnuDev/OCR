@@ -9,5 +9,5 @@ __pycache__/
 venv/
 uploads/
 results/
-documents.json
+data/
 *.log

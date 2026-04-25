@@ -8,7 +8,10 @@ BASE_DIR = Path(__file__).parent.parent
 
 UPLOAD_DIR = BASE_DIR / "uploads"
 RESULT_DIR = BASE_DIR / "results"
-METADATA_FILE = BASE_DIR / "documents.json"
+# Persistent metadata lives in its own subdirectory so it maps cleanly
+# to the Docker named volume (ocr_data → /app/data)
+DATA_DIR = BASE_DIR / "data"
+METADATA_FILE = DATA_DIR / "documents.json"
 
 # Maps file extension → MIME type for every format the app accepts
 SUPPORTED_EXTENSIONS: dict[str, str] = {
@@ -28,3 +31,4 @@ SUPPORTED_EXTENSIONS: dict[str, str] = {
 # Ensure required directories exist on import
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 RESULT_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
