@@ -369,6 +369,71 @@ export const getDocumentStats = async () => {
   };
 };
 
+// ── Schema management ─────────────────────────────────────────────────────────
+
+export const getSchemas = async () => {
+  const res = await fetch(`${API_BASE}/schemas`);
+  if (!res.ok) throw new Error("Failed to fetch schemas");
+  return res.json(); // { doc_type: schemaObj, ... }
+};
+
+export const saveSchema = async (docType, schema) => {
+  const res = await fetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(schema),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to save schema");
+  }
+  return res.json();
+};
+
+export const deleteSchema = async (docType) => {
+  const res = await fetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete schema");
+  }
+  return res.json();
+};
+
+export const postProcessText = async (text, documentType = null) => {
+  const body = { text };
+  if (documentType) body.document_type = documentType;
+  const res = await fetch(`${API_BASE}/postprocess`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Post-processing failed");
+  }
+  return res.json(); // { document_type, data, valid, errors }
+};
+
+export const reloadSchemas = async () => {
+  const res = await fetch(`${API_BASE}/schemas/reload`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to reload schemas");
+  return res.json();
+};
+
+export const postProcessDocument = async (documentId, documentType = null) => {
+  const params = documentType ? `?document_type=${encodeURIComponent(documentType)}` : "";
+  const res = await fetch(`${API_BASE}/postprocess/${documentId}${params}`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Post-processing failed");
+  }
+  return res.json();
+};
+
 export default {
   uploadDocument,
   getDocuments,
@@ -385,4 +450,10 @@ export default {
   getDocumentStats,
   saveAnnotations,
   loadAnnotations,
+  getSchemas,
+  saveSchema,
+  deleteSchema,
+  reloadSchemas,
+  postProcessText,
+  postProcessDocument,
 };

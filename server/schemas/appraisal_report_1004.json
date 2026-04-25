@@ -1,0 +1,144 @@
+{
+  "document_type": "appraisal_report_1004",
+  "classifier_hints": [
+    "Uniform Residential Appraisal Report",
+    "Form 1004",
+    "URAR",
+    "appraisal report",
+    "appraised value",
+    "as-is value",
+    "market value",
+    "comparable sales",
+    "subject property",
+    "appraiser certification",
+    "Fannie Mae Form 1004",
+    "Freddie Mac Form 70"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Borrower Name", "Property Owner", "Client Name"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Subject Address", "Property Location", "Address"]
+    },
+    "city": {
+      "type": "string",
+      "required": false,
+      "aliases": ["City", "Town"]
+    },
+    "state": {
+      "type": "string",
+      "required": false,
+      "aliases": ["State"],
+      "pattern": "[A-Z]{2}"
+    },
+    "zip_code": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Zip Code", "Zip", "Postal Code"],
+      "pattern": "\\d{5}(-\\d{4})?"
+    },
+    "county": {
+      "type": "string",
+      "required": false,
+      "aliases": ["County", "County Name"]
+    },
+    "legal_description": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Legal Description", "Legal Desc", "Legal"]
+    },
+    "appraised_value": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Appraised Value", "Market Value", "Opinion of Value", "Estimated Market Value", "As Is Value"]
+    },
+    "effective_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Effective Date", "Date of Appraisal", "Effective Date of Appraisal"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "appraisal_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date of Report", "Report Date", "Inspection Date", "Date of Inspection"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "property_type": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Type", "Property Rights Appraised", "Type"]
+    },
+    "year_built": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Year Built", "Actual Age", "Yr Built"],
+      "pattern": "\\d{4}"
+    },
+    "gross_living_area": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Gross Living Area", "GLA", "Above Grade Living Area", "Sq Ft Above Grade", "Living Area Sq Ft"]
+    },
+    "lot_size": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Site Area", "Lot Size", "Site", "Lot Area"]
+    },
+    "neighborhood_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Neighborhood Name", "Neighborhood", "Subdivision"]
+    },
+    "appraiser_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Appraiser Name", "Appraiser", "Signed By", "Appraiser Signature"]
+    },
+    "appraiser_license": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Appraiser License", "License Number", "Appraiser Cert Number", "State Cert No", "License #"]
+    },
+    "appraisal_company": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Appraisal Company", "Firm Name", "Company Name", "Appraisal Firm"]
+    },
+    "comparable_1_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Comparable 1 Address", "Comp 1 Address", "Comparable Sale 1"]
+    },
+    "comparable_1_sale_price": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Comparable 1 Sale Price", "Comp 1 Sale Price", "Sale Price Comp 1"]
+    },
+    "comparable_2_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Comparable 2 Address", "Comp 2 Address", "Comparable Sale 2"]
+    },
+    "comparable_2_sale_price": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Comparable 2 Sale Price", "Comp 2 Sale Price", "Sale Price Comp 2"]
+    },
+    "comparable_3_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Comparable 3 Address", "Comp 3 Address", "Comparable Sale 3"]
+    },
+    "comparable_3_sale_price": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Comparable 3 Sale Price", "Comp 3 Sale Price", "Sale Price Comp 3"]
+    }
+  }
+}

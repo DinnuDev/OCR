@@ -1,0 +1,117 @@
+{
+  "document_type": "loan_estimate",
+  "classifier_hints": [
+    "Loan Estimate",
+    "LE",
+    "TILA RESPA",
+    "TRID",
+    "estimated total monthly payment",
+    "estimated closing costs",
+    "annual percentage rate",
+    "loan terms",
+    "projected payments",
+    "closing cost details",
+    "This is not a commitment to lend"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Borrower Name", "Applicant", "Name"]
+    },
+    "co_borrower_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Co-Borrower", "Co-Applicant", "Co-Borrower Name"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Property", "Address", "Subject Property"]
+    },
+    "issue_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date Issued", "Issue Date", "Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "loan_term": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Term", "Term", "Term of Loan", "Loan Terms - Term"]
+    },
+    "loan_purpose": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Purpose", "Purpose", "Purpose of Loan"]
+    },
+    "loan_product": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Loan Product", "Product", "Loan Type", "Rate Type"]
+    },
+    "loan_type": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Type", "Type of Loan", "Type"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Loan Amount", "Loan Terms - Loan Amount"]
+    },
+    "interest_rate": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Interest Rate", "Rate", "Loan Terms - Interest Rate"],
+      "pattern": "\\d{1,2}\\.\\d{3,4}"
+    },
+    "apr": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Annual Percentage Rate", "APR"],
+      "pattern": "\\d{1,2}\\.\\d{3,4}"
+    },
+    "monthly_principal_interest": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Principal & Interest", "P&I", "Monthly P&I", "Principal and Interest"]
+    },
+    "estimated_total_monthly_payment": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Estimated Total Monthly Payment", "Total Monthly Payment", "Total Payment"]
+    },
+    "estimated_closing_costs": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Closing Costs", "Total Closing Costs", "Estimated Closing Costs", "D. Total Loan Costs"]
+    },
+    "cash_to_close": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Cash to Close", "Estimated Cash to Close", "J. Total Closing Costs"]
+    },
+    "rate_lock_expiration": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Rate Lock Expiration", "Lock Expiration", "Rate Lock Through", "Lock Expires"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "lender_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Lender", "Lender Name", "Creditor", "Company Name"]
+    },
+    "prepayment_penalty": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Prepayment Penalty", "Prepayment", "Penalty"]
+    },
+    "balloon_payment": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Balloon Payment", "Balloon"]
+    }
+  }
+}

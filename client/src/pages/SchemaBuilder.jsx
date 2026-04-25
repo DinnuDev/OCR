@@ -1,0 +1,813 @@
+import {
+  ApartmentOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  ExperimentOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SaveOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  Col,
+  Descriptions,
+  Divider,
+  Empty,
+  Form,
+  Input,
+  message,
+  Modal,
+  Popconfirm,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  deleteSchema,
+  getDocuments,
+  getSchemas,
+  postProcessDocument,
+  reloadSchemas,
+  saveSchema,
+} from "../services/documentService";
+
+const { Title, Text } = Typography;
+
+// ── Constants ──────────────────────────────────────────────────────────────────
+
+const FIELD_TYPES = [
+  { value: "string", label: "String" },
+  { value: "number", label: "Number" },
+  { value: "date", label: "Date" },
+];
+
+const EMPTY_FIELD = {
+  name: "",
+  type: "string",
+  required: false,
+  aliases: [],
+  regex: "",
+  pattern: "",
+};
+
+const TYPE_COLOR = { number: "blue", date: "green", string: "default" };
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+const formatSchemaName = (s) =>
+  s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const fieldsToRows = (fields = {}) =>
+  Object.entries(fields).map(([name, spec]) => ({ name, ...spec }));
+
+const rowsToFields = (rows = []) => {
+  const out = {};
+  rows.forEach(({ name, type, required, aliases, regex, pattern }) => {
+    if (!name) return;
+    const spec = { type: type || "string", required: !!required };
+    if (aliases?.length) spec.aliases = aliases;
+    if (regex) spec.regex = regex;
+    if (pattern) spec.pattern = pattern;
+    out[name] = spec;
+  });
+  return out;
+};
+
+// ── FieldEditorModal ───────────────────────────────────────────────────────────
+
+function FieldEditorModal({ open, initial, onOk, onCancel }) {
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    if (open) form.setFieldsValue(initial || EMPTY_FIELD);
+  }, [open, initial, form]);
+
+  const handleOk = async () => {
+    try {
+      const values = await form.validateFields();
+      onOk(values);
+    } catch (_) {}
+  };
+
+  return (
+    <Modal
+      title={
+        <Space>
+          {initial?.name ? <EditOutlined /> : <PlusOutlined />}
+          {initial?.name ? `Edit: ${initial.name}` : "Add Field"}
+        </Space>
+      }
+      open={open}
+      onOk={handleOk}
+      onCancel={onCancel}
+      okText="Save Field"
+      width={560}
+      destroyOnClose
+      okButtonProps={{ icon: <SaveOutlined /> }}
+    >
+      <Form form={form} layout="vertical" initialValues={EMPTY_FIELD} style={{ paddingTop: 8 }}>
+        <Row gutter={12}>
+          <Col span={14}>
+            <Form.Item
+              label="Field name"
+              name="name"
+              rules={[
+                { required: true, message: "Required" },
+                { pattern: /^[a-z][a-z0-9_]*$/, message: "Lowercase, digits, underscores only" },
+              ]}
+              tooltip="Snake_case identifier, e.g. invoice_number"
+            >
+              <Input placeholder="e.g. invoice_number" disabled={!!initial?.name} />
+            </Form.Item>
+          </Col>
+          <Col span={10}>
+            <Form.Item label="Type" name="type" rules={[{ required: true }]}>
+              <Select options={FIELD_TYPES} />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Form.Item name="required" valuePropName="checked">
+          <Checkbox>
+            <Text strong>Required field</Text>{" "}
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              — validation fails if missing
+            </Text>
+          </Checkbox>
+        </Form.Item>
+        <Form.Item
+          label="Aliases"
+          name="aliases"
+          tooltip="Labels the extractor looks for in OCR text, e.g. 'Invoice No', 'Inv #'"
+        >
+          <Select
+            mode="tags"
+            placeholder="Type an alias and press Enter"
+            tokenSeparators={[","]}
+            style={{ width: "100%" }}
+          />
+        </Form.Item>
+        <Row gutter={12}>
+          <Col span={12}>
+            <Form.Item
+              label="Extraction regex"
+              name="regex"
+              tooltip="If set, overrides alias matching; first capture group is used"
+            >
+              <Input placeholder="e.g. [A-Z]{2,4}-?\d{3,}" />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item
+              label="Validation pattern"
+              name="pattern"
+              tooltip="Full-match regex checked during validation"
+            >
+              <Input placeholder="e.g. \d{4}-\d{2}-\d{2}" />
+            </Form.Item>
+          </Col>
+        </Row>
+      </Form>
+    </Modal>
+  );
+}
+
+// ── SchemaEditor ───────────────────────────────────────────────────────────────
+
+function SchemaEditor({ schema, onSave, onDelete, saving }) {
+  const [docType, setDocType] = useState(schema?.document_type || "");
+  const [hints, setHints] = useState(schema?.classifier_hints || []);
+  const [rows, setRows] = useState(fieldsToRows(schema?.fields));
+  const [fieldModal, setFieldModal] = useState({ open: false, row: null });
+  const isNew = !schema?.document_type;
+  const isDirty = useRef(false);
+
+  useEffect(() => {
+    setDocType(schema?.document_type || "");
+    setHints(schema?.classifier_hints || []);
+    setRows(fieldsToRows(schema?.fields));
+    isDirty.current = false;
+  }, [schema]);
+
+  const markDirty = () => { isDirty.current = true; };
+
+  const handleSaveSchema = () => {
+    if (!docType.trim()) { message.error("Document type name is required"); return; }
+    if (!/^[a-z0-9_-]{1,64}$/.test(docType)) {
+      message.error("Must be lowercase alphanumeric/underscore/hyphen, max 64 chars");
+      return;
+    }
+    onSave(docType, {
+      document_type: docType,
+      ...(hints.length ? { classifier_hints: hints } : {}),
+      fields: rowsToFields(rows),
+    });
+  };
+
+  const handleFieldSave = (values) => {
+    if (fieldModal.row) {
+      setRows((prev) =>
+        prev.map((r) => (r.name === fieldModal.row.name ? { ...r, ...values } : r))
+      );
+    } else {
+      if (rows.some((r) => r.name === values.name)) {
+        message.error(`Field '${values.name}' already exists`);
+        return;
+      }
+      setRows((prev) => [...prev, values]);
+    }
+    markDirty();
+    setFieldModal({ open: false, row: null });
+  };
+
+  const requiredCount = rows.filter((r) => r.required).length;
+  const fieldCount = rows.length;
+
+  const columns = [
+    {
+      title: "Field",
+      dataIndex: "name",
+      width: 170,
+      render: (v, row) => (
+        <Space size={4}>
+          <Text code style={{ fontSize: 12 }}>{v}</Text>
+          {row.required && (
+            <Tooltip title="Required">
+              <span style={{ color: "#ff4d4f", fontSize: 12, fontWeight: 700 }}>*</span>
+            </Tooltip>
+          )}
+        </Space>
+      ),
+    },
+    {
+      title: "Type",
+      dataIndex: "type",
+      width: 80,
+      render: (v) => (
+        <Tag color={TYPE_COLOR[v] || "default"} style={{ fontSize: 11 }}>{v}</Tag>
+      ),
+    },
+    {
+      title: "Aliases",
+      dataIndex: "aliases",
+      ellipsis: true,
+      render: (aliases = []) => (
+        <Space wrap size={3}>
+          {aliases.slice(0, 2).map((a) => (
+            <Tag key={a} style={{ fontSize: 11, margin: 0 }}>{a}</Tag>
+          ))}
+          {aliases.length > 2 && (
+            <Tooltip title={aliases.slice(2).join(", ")}>
+              <Tag style={{ fontSize: 11, margin: 0, cursor: "pointer" }}>+{aliases.length - 2}</Tag>
+            </Tooltip>
+          )}
+          {!aliases.length && <Text type="secondary" style={{ fontSize: 11 }}>&mdash;</Text>}
+        </Space>
+      ),
+    },
+    {
+      title: "Regex",
+      dataIndex: "regex",
+      width: 120,
+      render: (v) =>
+        v ? (
+          <Tooltip title={v}>
+            <Text code style={{ fontSize: 11 }}>
+              {v.length > 14 ? v.slice(0, 14) + "…" : v}
+            </Text>
+          </Tooltip>
+        ) : (
+          <Text type="secondary" style={{ fontSize: 11 }}>&mdash;</Text>
+        ),
+    },
+    {
+      title: "",
+      width: 72,
+      align: "center",
+      render: (_, row) => (
+        <Space size={4}>
+          <Tooltip title="Edit field">
+            <Button
+              size="small"
+              type="text"
+              icon={<EditOutlined />}
+              onClick={() => setFieldModal({ open: true, row })}
+            />
+          </Tooltip>
+          <Popconfirm
+            title={`Remove '${row.name}'?`}
+            onConfirm={() => { setRows((prev) => prev.filter((r) => r.name !== row.name)); markDirty(); }}
+          >
+            <Button size="small" type="text" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div className="schema-editor">
+      {/* Header bar */}
+      <div className="schema-editor-toolbar">
+        <div className="schema-editor-title">
+          <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
+          <Text strong style={{ fontSize: 15 }}>
+            {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
+          </Text>
+          {!isNew && (
+            <Space size={6}>
+              <Tag color="blue">{fieldCount} field{fieldCount !== 1 ? "s" : ""}</Tag>
+              {requiredCount > 0 && <Tag color="red">{requiredCount} required</Tag>}
+            </Space>
+          )}
+        </div>
+        <Space>
+          {!isNew && (
+            <Popconfirm
+              title={`Delete '${schema.document_type}'?`}
+              description="This schema file will be permanently removed."
+              onConfirm={() => onDelete(schema.document_type)}
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+            >
+              <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
+            </Popconfirm>
+          )}
+          <Button
+            type="primary"
+            size="small"
+            icon={<SaveOutlined />}
+            loading={saving}
+            onClick={handleSaveSchema}
+          >
+            Save Schema
+          </Button>
+        </Space>
+      </div>
+
+      <Divider style={{ margin: "14px 0 18px" }} />
+
+      {/* Identity section */}
+      <div className="schema-section-box">
+        <Row gutter={20}>
+          <Col span={10}>
+            <div className="schema-section-label">Document Type ID</div>
+            <Input
+              value={docType}
+              onChange={(e) => { setDocType(e.target.value.toLowerCase().replace(/\s/g, "_")); markDirty(); }}
+              placeholder="e.g. purchase_order"
+              disabled={!isNew}
+              size="small"
+            />
+            <div className="schema-hint">Lowercase, underscores / hyphens, max 64 chars</div>
+          </Col>
+          <Col span={14}>
+            <div className="schema-section-label">
+              Classifier Keywords{" "}
+              <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>
+                (auto-detection hints)
+              </Text>
+            </div>
+            <Select
+              mode="tags"
+              value={hints}
+              onChange={(v) => { setHints(v); markDirty(); }}
+              placeholder="Type a keyword and press Enter"
+              tokenSeparators={[","]}
+              size="small"
+              style={{ width: "100%" }}
+            />
+            <div className="schema-hint">Phrases that signal this document type in OCR text</div>
+          </Col>
+        </Row>
+      </div>
+
+      {/* Fields */}
+      <div className="schema-fields-header">
+        <Space size={8}>
+          <Text strong style={{ fontSize: 13 }}>Fields</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
+          {requiredCount > 0 && (
+            <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
+          )}
+        </Space>
+        <Button
+          type="dashed"
+          size="small"
+          icon={<PlusOutlined />}
+          onClick={() => setFieldModal({ open: true, row: null })}
+        >
+          Add Field
+        </Button>
+      </div>
+
+      <Table
+        dataSource={rows}
+        rowKey="name"
+        columns={columns}
+        size="small"
+        pagination={false}
+        scroll={{ x: 520 }}
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="No fields yet — click Add Field above"
+              style={{ margin: "24px 0" }}
+            />
+          ),
+        }}
+      />
+
+      <FieldEditorModal
+        open={fieldModal.open}
+        initial={fieldModal.row}
+        onOk={handleFieldSave}
+        onCancel={() => setFieldModal({ open: false, row: null })}
+      />
+    </div>
+  );
+}
+
+// ── TestPanel ──────────────────────────────────────────────────────────────────
+
+function TestPanel({ schemaType }) {
+  const [documents, setDocuments] = useState([]);
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [selectedDoc, setSelectedDoc] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setDocsLoading(true);
+    getDocuments()
+      .then((docs) => setDocuments(docs.filter((d) => d.status === "completed")))
+      .catch(() => {})
+      .finally(() => setDocsLoading(false));
+  }, []);
+
+  const handleRun = async () => {
+    if (!selectedDoc) { message.warning("Select a document first"); return; }
+    setRunning(true);
+    setResult(null);
+    setError(null);
+    try {
+      const res = await postProcessDocument(selectedDoc, schemaType || undefined);
+      setResult(res);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const extracted = result
+    ? Object.values(result.data || {}).filter((v) => v !== null && v !== undefined).length
+    : 0;
+  const total = result ? Object.keys(result.data || {}).length : 0;
+
+  return (
+    <div className="test-panel">
+      <div className="test-panel-header">
+        <Space size={8}>
+          <ExperimentOutlined style={{ color: "#1677ff" }} />
+          <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>
+        </Space>
+        {schemaType && (
+          <div style={{ marginTop: 6 }}>
+            <Tag color="blue" style={{ whiteSpace: "normal", lineHeight: "18px" }}>
+              {formatSchemaName(schemaType)}
+            </Tag>
+          </div>
+        )}
+      </div>
+
+      <div className="test-panel-body">
+        <div className="test-panel-controls">
+          <Select
+            showSearch
+            placeholder={
+              docsLoading
+                ? "Loading documents\u2026"
+                : documents.length === 0
+                ? "No completed documents"
+                : "Select a document\u2026"
+            }
+            options={documents.map((d) => ({ value: d.id, label: d.name }))}
+            value={selectedDoc}
+            onChange={setSelectedDoc}
+            style={{ width: "100%" }}
+            size="small"
+            loading={docsLoading}
+            filterOption={(input, opt) =>
+              opt.label.toLowerCase().includes(input.toLowerCase())
+            }
+            notFoundContent={
+              <Text type="secondary" style={{ fontSize: 12 }}>No completed documents</Text>
+            }
+          />
+          <Button
+            type="primary"
+            size="small"
+            icon={<ExperimentOutlined />}
+            loading={running}
+            onClick={handleRun}
+            disabled={!selectedDoc}
+            style={{ marginTop: 8, width: "100%" }}
+          >
+            Run Extraction
+          </Button>
+        </div>
+
+        {error && (
+          <Alert type="error" message={error} showIcon style={{ fontSize: 12 }} />
+        )}
+
+        {result && (
+          <div className="test-result">
+            <div className="test-result-meta">
+              <Tag
+                color={result.valid ? "success" : "warning"}
+                icon={result.valid ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+              >
+                {result.valid ? "Valid" : "Invalid"}
+              </Tag>
+              <Badge
+                count={`${extracted}/${total}`}
+                style={{ backgroundColor: extracted > 0 ? "#1677ff" : "#bbb", fontSize: 11 }}
+              />
+            </div>
+            <div className="test-result-doctype">
+              <Text type="secondary" style={{ fontSize: 11 }}>Detected: </Text>
+              <Text code style={{ fontSize: 11 }}>{result.document_type}</Text>
+            </div>
+
+            {result.errors?.length > 0 && (
+              <Alert
+                type="warning"
+                style={{ fontSize: 12 }}
+                message={result.errors.join(" \u00b7 ")}
+              />
+            )}
+
+            <Descriptions
+              bordered
+              size="small"
+              column={1}
+              className="test-descriptions"
+              items={Object.entries(result.data || {}).map(([k, v]) => ({
+                key: k,
+                label: <Text code style={{ fontSize: 11 }}>{k}</Text>,
+                children:
+                  v !== null && v !== undefined ? (
+                    <Text style={{ fontSize: 12 }}>{String(v)}</Text>
+                  ) : (
+                    <Text type="secondary" style={{ fontSize: 12 }}>&mdash;</Text>
+                  ),
+              }))}
+            />
+          </div>
+        )}
+
+        {!result && !error && !running && (
+          <div className="test-empty">
+            <ExperimentOutlined style={{ fontSize: 28, color: "#d9d9d9" }} />
+            <Text type="secondary" style={{ fontSize: 12, textAlign: "center" }}>
+              Select a completed document and click Run Extraction
+            </Text>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main page ──────────────────────────────────────────────────────────────────
+
+export default function SchemaBuilderPage() {
+  const [schemas, setSchemas] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [sidebarSearch, setSidebarSearch] = useState("");
+
+  const fetchSchemas = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getSchemas();
+      setSchemas(data);
+    } catch (e) {
+      message.error("Failed to load schemas: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // On mount: trigger a server-side reload so any schema files added
+  // while the server was running are picked up immediately.
+  useEffect(() => {
+    reloadSchemas().catch(() => {}).then(() => fetchSchemas());
+  }, [fetchSchemas]);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    try { await reloadSchemas(); } catch (_) {}
+    await fetchSchemas();
+  };
+
+  const handleSave = async (docType, schema) => {
+    setSaving(true);
+    try {
+      await saveSchema(docType, schema);
+      message.success(`Schema '${docType}' saved`);
+      await fetchSchemas();
+      setSelected(docType);
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (docType) => {
+    try {
+      await deleteSchema(docType);
+      message.success(`Schema '${docType}' deleted`);
+      setSelected(null);
+      await fetchSchemas();
+    } catch (e) {
+      message.error(e.message);
+    }
+  };
+
+  const allTypes = Object.keys(schemas).sort();
+  const filteredTypes = sidebarSearch
+    ? allTypes.filter(
+        (t) =>
+          t.toLowerCase().includes(sidebarSearch.toLowerCase()) ||
+          formatSchemaName(t).toLowerCase().includes(sidebarSearch.toLowerCase())
+      )
+    : allTypes;
+
+  return (
+    <div className="schema-builder-page">
+      {/* Page header */}
+      <div className="schema-builder-page-header">
+        <Space align="center" size={10}>
+          <ApartmentOutlined style={{ fontSize: 22, color: "#1677ff" }} />
+          <Title level={4} style={{ margin: 0 }}>Schema Builder</Title>
+          {!loading && (
+            <Tag color="blue">{allTypes.length} schema{allTypes.length !== 1 ? "s" : ""}</Tag>
+          )}
+        </Space>
+        <Space>
+          <Tooltip title="Reload all schemas from disk">
+            <Button
+              icon={<ReloadOutlined />}
+              size="small"
+              onClick={handleRefresh}
+              loading={loading}
+            >
+              Refresh
+            </Button>
+          </Tooltip>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            size="small"
+            onClick={() => setSelected("__new__")}
+          >
+            New Schema
+          </Button>
+        </Space>
+      </div>
+
+      <div className="schema-builder-layout">
+        {/* Left sidebar */}
+        <div className="schema-sidebar">
+          <div className="schema-sidebar-search">
+            <Input
+              prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
+              placeholder="Search schemas\u2026"
+              size="small"
+              value={sidebarSearch}
+              onChange={(e) => setSidebarSearch(e.target.value)}
+              allowClear
+            />
+          </div>
+
+          {loading ? (
+            <div className="schema-sidebar-loading">
+              <Spin size="small" />
+              <Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>Loading\u2026</Text>
+            </div>
+          ) : filteredTypes.length === 0 ? (
+            <div className="schema-sidebar-empty">
+              {allTypes.length === 0 ? (
+                <>
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description={
+                      <Text type="secondary" style={{ fontSize: 12 }}>No schemas yet</Text>
+                    }
+                  />
+                  <Button
+                    type="dashed"
+                    size="small"
+                    icon={<PlusOutlined />}
+                    onClick={() => setSelected("__new__")}
+                    style={{ marginTop: 8 }}
+                  >
+                    Create first
+                  </Button>
+                </>
+              ) : (
+                <Text type="secondary" style={{ fontSize: 12 }}>No matches</Text>
+              )}
+            </div>
+          ) : (
+            <div className="schema-sidebar-list">
+              {filteredTypes.map((t) => {
+                const fc = Object.keys(schemas[t]?.fields || {}).length;
+                const isActive = selected === t;
+                return (
+                  <div
+                    key={t}
+                    className={`schema-sidebar-item${isActive ? " active" : ""}`}
+                    onClick={() => setSelected(t)}
+                    title={t}
+                  >
+                    <div className="schema-sidebar-item-name">
+                      <FileTextOutlined
+                        style={{
+                          fontSize: 13,
+                          color: isActive ? "#1677ff" : "#8c8c8c",
+                          flexShrink: 0,
+                          marginRight: 8,
+                        }}
+                      />
+                      <span className="schema-sidebar-label">
+                        {formatSchemaName(t)}
+                      </span>
+                    </div>
+                    <span className="schema-sidebar-count">{fc}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right content */}
+        <div className="schema-main">
+          {selected == null ? (
+            <div className="schema-main-empty">
+              <ApartmentOutlined style={{ fontSize: 52, color: "#e8e8e8" }} />
+              <Text type="secondary" style={{ fontSize: 14 }}>
+                Select a schema from the list, or create a new one
+              </Text>
+              <Button
+                type="primary"
+                ghost
+                icon={<PlusOutlined />}
+                onClick={() => setSelected("__new__")}
+              >
+                New Schema
+              </Button>
+            </div>
+          ) : (
+            <div className="schema-main-panels">
+              <div className="schema-editor-panel">
+                <SchemaEditor
+                  key={selected}
+                  schema={selected === "__new__" ? null : schemas[selected]}
+                  onSave={handleSave}
+                  onDelete={handleDelete}
+                  saving={saving}
+                />
+              </div>
+              {selected !== "__new__" && (
+                <div className="schema-test-panel">
+                  <TestPanel schemaType={selected} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

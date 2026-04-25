@@ -1,0 +1,105 @@
+{
+  "document_type": "credit_report_tri_merge",
+  "classifier_hints": [
+    "tri-merge credit report",
+    "tri merge",
+    "merged credit report",
+    "credit report",
+    "equifax",
+    "experian",
+    "transunion",
+    "credit bureau",
+    "credit score",
+    "fico score",
+    "residential mortgage credit report",
+    "RMCR"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Borrower Name", "Applicant", "Subject Name", "Name"]
+    },
+    "co_borrower_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Co-Borrower", "Co-Applicant", "Joint Applicant", "Co-Borrower Name"]
+    },
+    "report_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Report Date", "Date of Report", "Date Pulled", "Inquiry Date", "Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "report_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Report Number", "Report #", "Reference Number", "Report ID"]
+    },
+    "social_security_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["SSN", "Social Security", "Tax ID", "SS#"],
+      "regex": "\\d{3}-\\d{2}-\\d{4}",
+      "pattern": "\\d{3}-\\d{2}-\\d{4}"
+    },
+    "date_of_birth": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Date of Birth", "DOB", "Birth Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "equifax_score": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Equifax Score", "Equifax", "EFX Score"],
+      "regex": "(?:Equifax|EFX)[^\\d]*(\\d{3})",
+      "pattern": "\\d{3}"
+    },
+    "experian_score": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Experian Score", "Experian", "EXP Score"],
+      "regex": "(?:Experian|EXP)[^\\d]*(\\d{3})",
+      "pattern": "\\d{3}"
+    },
+    "transunion_score": {
+      "type": "number",
+      "required": false,
+      "aliases": ["TransUnion Score", "Trans Union", "TU Score"],
+      "regex": "(?:TransUnion|Trans Union|TU)[^\\d]*(\\d{3})",
+      "pattern": "\\d{3}"
+    },
+    "middle_score": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Middle Score", "Qualifying Score", "Representative Score", "Mid Score"],
+      "pattern": "\\d{3}"
+    },
+    "total_open_accounts": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Open Accounts", "Total Open", "Active Accounts"]
+    },
+    "total_derogatory": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Derogatory", "Derogatory Accounts", "Total Derogatories", "Adverse Accounts"]
+    },
+    "public_records": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Public Records", "Judgments", "Liens", "Bankruptcies"]
+    },
+    "total_monthly_debt": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Monthly Debt", "Total Monthly Payment", "Monthly Obligations", "Total Payments"]
+    },
+    "credit_provider": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Provided By", "Credit Agency", "Reporting Agency", "Prepared By"]
+    }
+  }
+}

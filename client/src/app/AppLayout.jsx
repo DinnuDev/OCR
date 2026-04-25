@@ -1,4 +1,5 @@
 import {
+  ApartmentOutlined,
   CloudServerOutlined,
   DashboardOutlined,
   FileTextOutlined,
@@ -18,6 +19,7 @@ const menuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "Dashboard" },
   { key: "/upload", icon: <UploadOutlined />, label: "Upload" },
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
+  { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
 ];
 
 const breadcrumbConfig = {
@@ -25,6 +27,7 @@ const breadcrumbConfig = {
   "/upload": { title: "Upload", icon: <UploadOutlined /> },
   "/documents": { title: "Documents", icon: <FileTextOutlined /> },
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
+  "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
 };
 
 export default function AppLayout() {

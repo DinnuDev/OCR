@@ -1,0 +1,85 @@
+{
+  "document_type": "title_commitment",
+  "classifier_hints": [
+    "title commitment",
+    "commitment for title insurance",
+    "preliminary title report",
+    "title report",
+    "Schedule A",
+    "Schedule B",
+    "Schedule B-I",
+    "Schedule B-II",
+    "title company",
+    "title insurance commitment",
+    "ALTA commitment",
+    "exceptions to coverage"
+  ],
+  "fields": {
+    "commitment_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Commitment Number", "Order Number", "File Number", "Commitment No", "File No"]
+    },
+    "effective_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Effective Date", "Date of Commitment", "Effective Date of Commitment"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Subject Property", "Property Location", "Address"]
+    },
+    "legal_description": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Legal Description", "Legal Desc", "Legal"]
+    },
+    "buyer_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Proposed Insured", "Buyer", "Purchaser", "Insured Name"]
+    },
+    "seller_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Seller", "Current Owner", "Vested Owner", "Title Vested In"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Loan Amount", "Mortgage Amount", "Proposed Mortgage", "Insured Amount"]
+    },
+    "purchase_price": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Purchase Price", "Sale Price", "Policy Amount", "Owner's Policy Amount"]
+    },
+    "title_company": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Title Company", "Issuing Agent", "Title Agent", "Issuing Office", "Company"]
+    },
+    "underwriter": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Underwriter", "Title Underwriter", "Insurer", "Title Insurer"]
+    },
+    "vesting": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Title Vested", "Vesting", "Title Held As", "How Titled"]
+    },
+    "taxes_current": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Taxes", "Tax Status", "Property Taxes", "Taxes Paid Through"]
+    },
+    "exceptions_count": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Number of Exceptions", "Exceptions", "Schedule B Items"]
+    }
+  }
+}

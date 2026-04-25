@@ -1,0 +1,107 @@
+{
+  "document_type": "mls_listing_sheet",
+  "classifier_hints": [
+    "MLS",
+    "multiple listing service",
+    "MLS number",
+    "MLS#",
+    "listing",
+    "days on market",
+    "DOM",
+    "list price",
+    "listing agent",
+    "property details",
+    "real estate listing"
+  ],
+  "fields": {
+    "mls_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["MLS#", "MLS Number", "MLS No", "Listing Number", "MLS ID"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Address", "Property Address", "Street Address", "Location"]
+    },
+    "city": {
+      "type": "string",
+      "required": false,
+      "aliases": ["City", "Town", "Municipality"]
+    },
+    "state": {
+      "type": "string",
+      "required": false,
+      "aliases": ["State", "ST"],
+      "pattern": "[A-Z]{2}"
+    },
+    "zip_code": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Zip", "Zip Code", "ZIP", "Postal Code"],
+      "pattern": "\\d{5}(-\\d{4})?"
+    },
+    "list_price": {
+      "type": "number",
+      "required": true,
+      "aliases": ["List Price", "Listing Price", "Asking Price", "Price"]
+    },
+    "list_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["List Date", "Listed Date", "Date Listed", "On Market Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "status": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Status", "Listing Status", "Property Status"]
+    },
+    "days_on_market": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Days on Market", "DOM", "Days Listed", "Market Days"]
+    },
+    "bedrooms": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Bedrooms", "Beds", "BR", "# of Bedrooms", "Bed"]
+    },
+    "bathrooms": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Bathrooms", "Baths", "BA", "Full Baths", "# of Bathrooms"]
+    },
+    "square_footage": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Square Feet", "Sq Ft", "Living Area", "GLA", "Above Grade Sq Ft", "Square Footage"]
+    },
+    "lot_size": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Lot Size", "Lot Area", "Lot Sq Ft", "Land Area"]
+    },
+    "year_built": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Year Built", "Built", "Year of Construction", "Yr Built"],
+      "pattern": "\\d{4}"
+    },
+    "property_type": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Type", "Type", "Style", "Property Style"]
+    },
+    "listing_agent": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Listing Agent", "Agent", "Agent Name", "Realtor", "List Agent"]
+    },
+    "listing_office": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Listing Office", "Office", "Brokerage", "List Office"]
+    }
+  }
+}

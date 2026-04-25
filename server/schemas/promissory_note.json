@@ -1,0 +1,83 @@
+{
+  "document_type": "promissory_note",
+  "classifier_hints": [
+    "promissory note",
+    "multistate fixed rate note",
+    "adjustable rate note",
+    "promise to pay",
+    "I promise to pay",
+    "Note",
+    "fixed rate",
+    "borrower's promise to pay",
+    "Fannie Mae/Freddie Mac",
+    "Form 3200",
+    "Form 3500"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Borrower Name", "I (Borrower)", "Note Borrower"]
+    },
+    "co_borrower_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Co-Borrower", "Co-Borrower Name", "Joint Borrower"]
+    },
+    "note_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date", "Note Date", "Loan Date", "Date of Note"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Property", "Secured Property", "Collateral Address"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Principal Amount", "Loan Amount", "Principal Sum", "Amount Borrowed", "Principal"]
+    },
+    "interest_rate": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Interest Rate", "Rate", "Note Rate", "Annual Interest Rate"],
+      "pattern": "\\d{1,2}\\.\\d{3,4}"
+    },
+    "first_payment_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["First Payment Date", "First Payment Due", "Date of First Payment", "First Monthly Payment Due"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "maturity_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Maturity Date", "Loan Maturity", "Final Payment Date", "Fully Paid By"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "monthly_payment": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Monthly Payment", "Monthly Installment", "Periodic Payment", "Monthly Payments Of"]
+    },
+    "lender_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Lender", "Lender Name", "Note Holder", "Payee"]
+    },
+    "grace_period_days": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Grace Period", "Late Charge Grace Period", "Days Grace"]
+    },
+    "late_charge_percent": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Late Charge", "Late Fee", "Late Charge Rate", "Overdue Charge"],
+      "pattern": "\\d{1,2}\\.?\\d{0,2}"
+    }
+  }
+}

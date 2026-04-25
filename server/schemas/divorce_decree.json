@@ -1,0 +1,78 @@
+{
+  "document_type": "divorce_decree",
+  "classifier_hints": [
+    "divorce decree",
+    "final decree of divorce",
+    "dissolution of marriage",
+    "judgment of dissolution",
+    "divorce judgment",
+    "marital settlement",
+    "final judgment of divorce",
+    "court order divorce",
+    "decree of dissolution"
+  ],
+  "fields": {
+    "petitioner_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Petitioner", "Petitioner Name", "Plaintiff", "Wife", "Husband", "Party A"]
+    },
+    "respondent_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Respondent", "Respondent Name", "Defendant", "Party B"]
+    },
+    "case_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Case Number", "Case No", "Docket Number", "File Number"]
+    },
+    "court_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Court Name", "Court", "Superior Court", "District Court", "County Court"]
+    },
+    "county": {
+      "type": "string",
+      "required": false,
+      "aliases": ["County", "County of"]
+    },
+    "state": {
+      "type": "string",
+      "required": false,
+      "aliases": ["State", "State of"]
+    },
+    "divorce_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Divorce Date", "Date of Divorce", "Date Granted", "Date of Dissolution"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "decree_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Decree Date", "Date of Decree", "Entry Date", "Signed Date", "Date Entered"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "property_division": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Division", "Division of Property", "Real Property", "Property Settlement"]
+    },
+    "alimony_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Alimony", "Spousal Support", "Alimony Amount", "Maintenance Payment", "Support Amount"]
+    },
+    "alimony_duration": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Alimony Duration", "Support Term", "Duration", "Alimony Period"]
+    },
+    "child_support_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Child Support", "Child Support Amount", "Monthly Child Support"]
+    }
+  }
+}

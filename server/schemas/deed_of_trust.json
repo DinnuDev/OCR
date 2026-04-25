@@ -1,0 +1,88 @@
+{
+  "document_type": "deed_of_trust",
+  "classifier_hints": [
+    "deed of trust",
+    "mortgage",
+    "security instrument",
+    "deed of trust and security agreement",
+    "this security instrument",
+    "trustee",
+    "beneficiary",
+    "grantor",
+    "property is described as",
+    "Form 3005",
+    "Fannie Mae/Freddie Mac",
+    "power of sale"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Grantor", "Trustor", "Mortgagor", "Borrower Name"]
+    },
+    "co_borrower_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Co-Borrower", "Co-Trustor", "Co-Grantor", "Joint Borrower"]
+    },
+    "lender_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Lender", "Beneficiary", "Mortgagee", "Lender Name"]
+    },
+    "trustee_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Trustee", "Trustee Name"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Loan Amount", "Principal Amount", "Sum of", "Original Loan Amount", "Principal Sum"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Property", "Subject Property", "Secured Property"]
+    },
+    "legal_description": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Legal Description", "Legal Desc", "Legal", "Described as follows"]
+    },
+    "county": {
+      "type": "string",
+      "required": false,
+      "aliases": ["County", "County of"]
+    },
+    "state": {
+      "type": "string",
+      "required": false,
+      "aliases": ["State", "State of"],
+      "pattern": "[A-Za-z ]+"
+    },
+    "execution_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date", "Execution Date", "Dated", "Date of Instrument"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "recording_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Recording Date", "Recorded", "Date Recorded", "Filed"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "instrument_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Instrument Number", "Document Number", "Recording Number", "Book and Page"]
+    },
+    "maturity_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Maturity Date", "Loan Maturity"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  }
+}

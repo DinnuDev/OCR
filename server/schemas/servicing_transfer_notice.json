@@ -1,0 +1,75 @@
+{
+  "document_type": "servicing_transfer_notice",
+  "classifier_hints": [
+    "servicing transfer",
+    "transfer of servicing",
+    "notice of servicing transfer",
+    "your loan is being transferred",
+    "new servicer",
+    "servicing rights",
+    "RESPA",
+    "mortgage servicer change",
+    "transfer of mortgage servicing"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower Name", "Borrower", "Dear", "Customer Name", "Homeowner"]
+    },
+    "loan_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Number", "Account Number", "Loan#", "Reference Number"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Address", "Property", "Mortgaged Property"]
+    },
+    "current_servicer": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Current Servicer", "Current Mortgage Servicer", "Transferring Servicer", "From Servicer"]
+    },
+    "new_servicer": {
+      "type": "string",
+      "required": true,
+      "aliases": ["New Servicer", "New Mortgage Servicer", "Transferee Servicer", "Receiving Servicer", "To Servicer"]
+    },
+    "transfer_effective_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Transfer Effective Date", "Effective Date of Transfer", "Transfer Date", "Effective Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "last_payment_to_current_servicer": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Last Payment Date", "Last Payment to Current Servicer", "Final Payment Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "first_payment_to_new_servicer": {
+      "type": "date",
+      "required": false,
+      "aliases": ["First Payment to New Servicer", "First Payment Date", "Begin Paying New Servicer"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "new_servicer_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["New Servicer Address", "Payment Address", "Mail Payments To", "Send Payments To"]
+    },
+    "new_servicer_phone": {
+      "type": "string",
+      "required": false,
+      "aliases": ["New Servicer Phone", "Contact Number", "Customer Service Number", "Phone"]
+    },
+    "notice_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Notice Date", "Date of Notice", "Date", "Letter Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "document_type": "property_condition_report",
+  "classifier_hints": [
+    "property condition report",
+    "home inspection",
+    "inspection report",
+    "property inspection",
+    "condition assessment",
+    "inspector",
+    "deficiencies",
+    "foundation",
+    "roof condition",
+    "structural inspection",
+    "home inspection report"
+  ],
+  "fields": {
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Inspected Property", "Address", "Subject Property"]
+    },
+    "inspection_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Inspection Date", "Date of Inspection", "Date Inspected", "Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "inspector_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Inspector Name", "Inspector", "Inspected By", "Inspector's Name"]
+    },
+    "inspector_license": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Inspector License", "License Number", "Certification Number", "ASHI Member"]
+    },
+    "inspection_company": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Inspection Company", "Company", "Inspection Firm", "Business Name"]
+    },
+    "foundation_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Foundation", "Foundation Condition", "Foundation Status"]
+    },
+    "roof_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Roof", "Roof Condition", "Roof Status", "Roofing Condition"]
+    },
+    "electrical_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Electrical", "Electrical System", "Electrical Condition", "Wiring"]
+    },
+    "plumbing_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Plumbing", "Plumbing System", "Plumbing Condition"]
+    },
+    "hvac_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["HVAC", "Heating Cooling", "HVAC Condition", "Heating/Cooling", "Mechanical"]
+    },
+    "overall_condition": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Overall Condition", "General Condition", "Summary", "Overall Assessment"]
+    },
+    "deficiencies_found": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Deficiencies", "Defects", "Items Requiring Repair", "Issues Found", "Observations"]
+    },
+    "estimated_repair_cost": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Estimated Repair Cost", "Repair Cost", "Estimated Cost of Repairs", "Total Repair Estimate"]
+    },
+    "client_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Client Name", "Client", "Buyer", "Ordered By"]
+    }
+  }
+}

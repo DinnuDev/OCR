@@ -1,0 +1,96 @@
+{
+  "document_type": "aml_kyc_document",
+  "classifier_hints": [
+    "anti-money laundering",
+    "AML",
+    "KYC",
+    "know your customer",
+    "customer identification",
+    "CIP",
+    "customer due diligence",
+    "beneficial owner",
+    "politically exposed person",
+    "PEP",
+    "identity verification",
+    "OFAC",
+    "FinCEN",
+    "Bank Secrecy Act"
+  ],
+  "fields": {
+    "subject_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Customer Name", "Subject Name", "Applicant Name", "Name", "Entity Name"]
+    },
+    "date_of_birth": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date of Birth", "DOB", "Birth Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "social_security_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["SSN", "Social Security Number", "Tax ID", "EIN"],
+      "regex": "\\d{3}-\\d{2}-\\d{4}",
+      "pattern": "\\d{3}-\\d{2}-\\d{4}"
+    },
+    "address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Address", "Residential Address", "Home Address", "Physical Address"]
+    },
+    "id_type": {
+      "type": "string",
+      "required": true,
+      "aliases": ["ID Type", "Document Type", "Type of ID", "Identification Type"]
+    },
+    "id_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["ID Number", "Document Number", "ID #", "Identification Number"]
+    },
+    "id_expiration": {
+      "type": "date",
+      "required": false,
+      "aliases": ["ID Expiration", "Expiration Date", "ID Expires", "Expiry Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "country_of_citizenship": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Country of Citizenship", "Citizenship", "Country", "Nationality"]
+    },
+    "politically_exposed_person": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Politically Exposed Person", "PEP", "PEP Status", "Is PEP"]
+    },
+    "beneficial_owner": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Beneficial Owner", "Ultimate Beneficial Owner", "UBO", "Ownership Percentage"]
+    },
+    "ofac_result": {
+      "type": "string",
+      "required": false,
+      "aliases": ["OFAC", "OFAC Result", "Sanctions Check", "OFAC Screening"]
+    },
+    "verification_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Verification Date", "Date Verified", "Date", "Review Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "verification_method": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Verification Method", "Verified Via", "Method of Verification", "How Verified"]
+    },
+    "screened_by": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Screened By", "Verified By", "Reviewed By", "Completed By"]
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "document_type": "closing_disclosure",
+  "classifier_hints": [
+    "Closing Disclosure",
+    "CD",
+    "TILA RESPA Integrated Disclosure",
+    "TRID",
+    "closing costs",
+    "cash to close",
+    "loan terms",
+    "projected payments",
+    "summaries of transactions",
+    "This form is a statement of final loan terms"
+  ],
+  "fields": {
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Borrower", "Borrower Name", "Borrower(s)"]
+    },
+    "seller_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Seller", "Seller Name", "Seller(s)"]
+    },
+    "lender_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Lender", "Lender Name", "Creditor"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property", "Property Address", "Sale Price"]
+    },
+    "closing_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Closing Date", "Settlement Date", "Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "disbursement_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Disbursement Date", "Funding Date", "Date of Disbursement"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "loan_term": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Term", "Term"]
+    },
+    "loan_purpose": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Purpose", "Purpose"]
+    },
+    "loan_type": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Loan Type", "Type"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Loan Amount", "Original Principal Balance"]
+    },
+    "interest_rate": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Interest Rate", "Rate"],
+      "pattern": "\\d{1,2}\\.\\d{3,4}"
+    },
+    "apr": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Annual Percentage Rate", "APR"],
+      "pattern": "\\d{1,2}\\.\\d{3,4}"
+    },
+    "monthly_principal_interest": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Principal & Interest", "P&I"]
+    },
+    "total_monthly_payment": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Total Monthly Payment", "Estimated Total Monthly Payment"]
+    },
+    "total_closing_costs": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Total Closing Costs", "Closing Costs", "J. Total Closing Costs", "Closing Costs Paid at Closing"]
+    },
+    "cash_to_close": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Cash to Close", "Estimated Cash to Close", "Due from Borrower at Closing"]
+    },
+    "seller_credits": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Seller Credits", "Seller Credit", "Credit from Seller"]
+    },
+    "origination_charges": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Origination Charges", "Origination Fees", "A. Origination Charges"]
+    },
+    "prepaid_items": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Prepaids", "Prepaid Items", "F. Prepaids"]
+    },
+    "escrow_payment_at_closing": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Initial Escrow Payment", "G. Initial Escrow Payment at Closing"]
+    }
+  }
+}

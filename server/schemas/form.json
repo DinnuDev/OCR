@@ -1,0 +1,44 @@
+{
+  "document_type": "form",
+  "fields": {
+    "full_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Name", "Full Name", "Applicant Name", "Candidate Name", "Print Name", "Your Name"]
+    },
+    "date_of_birth": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Date of Birth", "DOB", "Birth Date", "D.O.B"],
+      "formats": ["%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y-%m-%d", "%d %B %Y", "%B %d, %Y"]
+    },
+    "email": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Email", "Email Address", "E-mail", "Email ID"],
+      "regex": "[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}"
+    },
+    "phone": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Phone", "Mobile", "Contact", "Phone Number", "Mobile Number", "Tel", "Telephone"],
+      "regex": "[+]?[\\d\\s\\-()]{7,15}"
+    },
+    "address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Address", "Residential Address", "Permanent Address", "Home Address", "Mailing Address"]
+    },
+    "gender": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Gender", "Sex", "M/F"]
+    },
+    "signature_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Signature Date", "Signed On", "Date of Signature"],
+      "formats": ["%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y-%m-%d"]
+    }
+  }
+}

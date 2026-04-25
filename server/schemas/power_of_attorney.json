@@ -1,0 +1,75 @@
+{
+  "document_type": "power_of_attorney",
+  "classifier_hints": [
+    "power of attorney",
+    "attorney in fact",
+    "durable power of attorney",
+    "limited power of attorney",
+    "specific power of attorney",
+    "I hereby appoint",
+    "I hereby authorize",
+    "general power of attorney",
+    "real estate power of attorney",
+    "mortgage power of attorney"
+  ],
+  "fields": {
+    "principal_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Principal Name", "Principal", "Grantor", "I", "Name of Principal", "the undersigned"]
+    },
+    "agent_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Agent Name", "Agent", "Attorney-in-Fact", "Attorney in Fact", "Appointee"]
+    },
+    "principal_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Principal Address", "My Address", "Grantor Address", "Principal's Address"]
+    },
+    "agent_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Agent Address", "Attorney-in-Fact Address", "Agent's Address"]
+    },
+    "scope_of_authority": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Scope of Authority", "Powers Granted", "Authority", "Scope", "Acts Authorized"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Address", "Real Property", "Property", "Subject Property"]
+    },
+    "execution_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Execution Date", "Date", "Date Executed", "Signed Date", "Date Signed"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "expiration_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Expiration Date", "Expires", "Valid Through", "Termination Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "notary_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Notary Name", "Notary", "Notary Public", "Notary Signature"]
+    },
+    "notary_commission_expiry": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Notary Commission Expires", "Commission Expiration", "My Commission Expires"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "witness_names": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Witness Names", "Witness", "Witnesses", "Witness Signature"]
+    }
+  }
+}

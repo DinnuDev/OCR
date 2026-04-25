@@ -1,0 +1,85 @@
+{
+  "document_type": "fraud_report",
+  "classifier_hints": [
+    "LexisNexis",
+    "CoreLogic",
+    "fraud report",
+    "SAFR",
+    "SafeRent",
+    "fraud detection",
+    "risk report",
+    "property fraud",
+    "identity fraud",
+    "occupancy fraud",
+    "mortgage fraud",
+    "flood zone determination"
+  ],
+  "fields": {
+    "subject_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Subject Name", "Borrower Name", "Name", "Applicant Name", "Subject"]
+    },
+    "provider_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Report Provider", "Provided By", "Source", "Vendor", "Report Source"]
+    },
+    "report_type": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Report Type", "Type", "Product Name", "Report Name"]
+    },
+    "report_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Report Number", "Reference Number", "Report ID", "Order Number"]
+    },
+    "report_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Report Date", "Date", "Date Ordered", "Date of Report"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "risk_score": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Risk Score", "Fraud Score", "Alert Score", "Risk Level"]
+    },
+    "overall_risk": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Overall Risk", "Risk Assessment", "Risk Rating", "Risk Result"]
+    },
+    "alerts_found": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Alerts", "Alerts Found", "Total Alerts", "Number of Alerts"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Address", "Subject Property", "Address", "Property"]
+    },
+    "ssn_validation": {
+      "type": "string",
+      "required": false,
+      "aliases": ["SSN Validation", "SSN Verification", "SSN Alert", "Social Security Alert"]
+    },
+    "identity_alert": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Identity Alert", "Identity Risk", "ID Alert", "Identity Verification"]
+    },
+    "property_alert": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Property Alert", "Property Risk", "Property Flipping Alert"]
+    },
+    "occupancy_alert": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Occupancy Alert", "Occupancy Risk", "Undisclosed Property Alert"]
+    }
+  }
+}

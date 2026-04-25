@@ -1,6 +1,9 @@
 import {
   ArrowLeftOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   CopyOutlined,
+  ExperimentOutlined,
   FileTextOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -10,9 +13,12 @@ import {
 import {
   Alert,
   Button,
+  Descriptions,
   Empty,
+  Select,
   Space,
   Spin,
+  Tag,
   Tabs,
   Tooltip,
   Typography,
@@ -25,6 +31,8 @@ import {
   getDocument,
   getFileContent,
   getOCR,
+  getSchemas,
+  postProcessDocument,
   reprocessOCR,
 } from "../services/documentService";
 
@@ -42,6 +50,13 @@ export default function Viewer() {
   const [extractedText, setExtractedText] = useState({});
   const [fileUrl, setFileUrl] = useState(null);
   const [error, setError] = useState(null);
+
+  // Extraction state
+  const [schemas, setSchemas] = useState({});
+  const [selectedSchema, setSelectedSchema] = useState(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractResult, setExtractResult] = useState(null);
+  const [extractError, setExtractError] = useState(null);
 
   // Load document info
   useEffect(() => {
@@ -67,6 +82,13 @@ export default function Viewer() {
 
     loadDocument();
   }, [id]);
+
+  // Load available schemas once
+  useEffect(() => {
+    getSchemas()
+      .then((data) => setSchemas(data))
+      .catch(() => {}); // non-critical — extraction just won't be available
+  }, []);
 
   // Load OCR text
   useEffect(() => {
@@ -103,6 +125,25 @@ export default function Viewer() {
       loadOCR();
     }
   }, [id, document]);
+
+  // Run extraction for this document
+  const handleExtract = async () => {
+    if (ocrStatus !== "completed") {
+      message.warning("OCR must complete before extracting");
+      return;
+    }
+    setExtracting(true);
+    setExtractResult(null);
+    setExtractError(null);
+    try {
+      const result = await postProcessDocument(id, selectedSchema || undefined);
+      setExtractResult(result);
+    } catch (e) {
+      setExtractError(e.message);
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   // Handle text extraction from viewer
   const handleTextExtracted = useCallback((text, pageNum) => {
@@ -322,22 +363,147 @@ export default function Viewer() {
                     ),
                   },
                   {
+                    key: "extract",
+                    label: (
+                      <span>
+                        <ExperimentOutlined style={{ marginRight: 4 }} />
+                        Extract
+                      </span>
+                    ),
+                    children: (
+                      <div className="extract-panel">
+                        {/* Schema selector + run */}
+                        <div className="extract-controls">
+                          <Select
+                            placeholder="Auto-detect schema"
+                            allowClear
+                            value={selectedSchema}
+                            onChange={setSelectedSchema}
+                            options={Object.keys(schemas).map((t) => ({
+                              value: t,
+                              label: t,
+                            }))}
+                            style={{ flex: 1 }}
+                            size="small"
+                          />
+                          <Button
+                            type="primary"
+                            size="small"
+                            icon={<ExperimentOutlined />}
+                            loading={extracting}
+                            onClick={handleExtract}
+                            disabled={ocrStatus !== "completed"}
+                          >
+                            Run
+                          </Button>
+                        </div>
+
+                        {ocrStatus !== "completed" && (
+                          <Alert
+                            type="info"
+                            message="Waiting for OCR to complete"
+                            showIcon
+                            style={{ marginTop: 8 }}
+                            banner
+                          />
+                        )}
+
+                        {extractError && (
+                          <Alert
+                            type="error"
+                            message={extractError}
+                            showIcon
+                            style={{ marginTop: 8 }}
+                          />
+                        )}
+
+                        {extractResult && (
+                          <div className="extract-result">
+                            <div className="extract-result-header">
+                              <Tag
+                                color={
+                                  extractResult.valid ? "success" : "warning"
+                                }
+                                icon={
+                                  extractResult.valid ? (
+                                    <CheckCircleOutlined />
+                                  ) : (
+                                    <CloseCircleOutlined />
+                                  )
+                                }
+                              >
+                                {extractResult.valid ? "Valid" : "Invalid"}
+                              </Tag>
+                              <Tag color="blue">{extractResult.document_type}</Tag>
+                            </div>
+
+                            {extractResult.errors?.length > 0 && (
+                              <Alert
+                                type="warning"
+                                style={{ marginBottom: 8, fontSize: 12 }}
+                                message={extractResult.errors.join(" · ")}
+                              />
+                            )}
+
+                            <Descriptions
+                              bordered
+                              size="small"
+                              column={1}
+                              className="extract-descriptions"
+                              items={Object.entries(
+                                extractResult.data || {}
+                              ).map(([k, v]) => ({
+                                key: k,
+                                label: (
+                                  <span className="extract-field-label">
+                                    {k}
+                                  </span>
+                                ),
+                                children:
+                                  v !== null && v !== undefined ? (
+                                    <span className="extract-field-value">
+                                      {String(v)}
+                                    </span>
+                                  ) : (
+                                    <span className="extract-field-empty">
+                                      —
+                                    </span>
+                                  ),
+                              }))}
+                            />
+                          </div>
+                        )}
+
+                        {!extractResult && !extractError && !extracting && (
+                          <Empty
+                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                            description="Select a schema and click Run"
+                            style={{ marginTop: 32 }}
+                          />
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
                     key: "extracted",
-                    label: "Extracted Text",
+                    label: "Page Text",
                     children:
                       Object.keys(extractedText).length > 0 ? (
                         <div>
                           {Object.entries(extractedText).map(([page, text]) => (
                             <div key={page} style={{ marginBottom: 16 }}>
-                              <Text type="secondary" style={{ fontSize: 12 }}>
+                              <Typography.Text
+                                type="secondary"
+                                style={{ fontSize: 12 }}
+                              >
                                 Page {page}
-                              </Text>
-                              <Paragraph
+                              </Typography.Text>
+                              <Typography.Paragraph
                                 ellipsis={{ rows: 5, expandable: true }}
                                 style={{ fontSize: 13 }}
                               >
                                 {text}
-                              </Paragraph>
+                              </Typography.Paragraph>
                             </div>
                           ))}
                         </div>

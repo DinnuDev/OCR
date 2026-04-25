@@ -1,7 +1,10 @@
 import {
   AppstoreOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  ExperimentOutlined,
   EyeOutlined,
   FileExcelOutlined,
   FileImageOutlined,
@@ -16,9 +19,12 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import {
+  Alert,
+  Badge,
   Button,
   Card,
   Col,
+  Descriptions,
   Dropdown,
   Empty,
   Input,
@@ -40,9 +46,13 @@ import {
   deleteDocument,
   getDocuments,
   getFileContent,
+  getSchemas,
+  postProcessDocument,
 } from "../services/documentService";
 
 const { Title, Text } = Typography;
+
+const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 const typeIcons = {
   pdf: <FilePdfOutlined style={{ color: "#ff4d4f" }} />,
@@ -71,6 +81,14 @@ export default function Documents() {
   const [selectedRows, setSelectedRows] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [schemas, setSchemas] = useState({});
+
+  // Extraction modal state
+  const [extractModal, setExtractModal] = useState({ open: false, doc: null });
+  const [selectedSchema, setSelectedSchema] = useState(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractResult, setExtractResult] = useState(null);
+  const [extractError, setExtractError] = useState(null);
 
   // Load documents on mount and provide refresh capability
   const loadDocuments = useCallback(async () => {
@@ -88,6 +106,40 @@ export default function Documents() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    getSchemas().then(setSchemas).catch(() => {});
+  }, []);
+
+  const handleOpenExtract = (doc, e) => {
+    if (e) e.stopPropagation();
+    if (doc.status !== "completed") {
+      message.warning("OCR must complete before extraction");
+      return;
+    }
+    setExtractModal({ open: true, doc });
+    setSelectedSchema(null);
+    setExtractResult(null);
+    setExtractError(null);
+  };
+
+  const handleRunExtract = async () => {
+    if (!extractModal.doc) return;
+    setExtracting(true);
+    setExtractResult(null);
+    setExtractError(null);
+    try {
+      const result = await postProcessDocument(
+        extractModal.doc.id,
+        selectedSchema || undefined
+      );
+      setExtractResult(result);
+    } catch (e) {
+      setExtractError(e.message);
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     return documents.filter((doc) => {
@@ -160,6 +212,13 @@ export default function Documents() {
       icon: <EyeOutlined />,
       label: "View",
       onClick: () => navigate(`/viewer/${record.id}`),
+    },
+    {
+      key: "extract",
+      icon: <ExperimentOutlined />,
+      label: "Extract Data",
+      disabled: record.status !== "completed",
+      onClick: () => handleOpenExtract(record),
     },
     {
       key: "download",
@@ -497,6 +556,22 @@ export default function Documents() {
                           }}
                         />
                       </Tooltip>,
+                      <Tooltip
+                        title={
+                          doc.status === "completed"
+                            ? "Extract Data"
+                            : "OCR not complete"
+                        }
+                        key="extract"
+                      >
+                        <ExperimentOutlined
+                          style={{
+                            color:
+                              doc.status === "completed" ? "#1677ff" : "#d9d9d9",
+                          }}
+                          onClick={(e) => handleOpenExtract(doc, e)}
+                        />
+                      </Tooltip>,
                       <Tooltip title="Download" key="download">
                         <DownloadOutlined
                           onClick={(e) => {
@@ -640,6 +715,20 @@ export default function Documents() {
                           }}
                         />
                       </Tooltip>
+                      <Tooltip
+                        title={
+                          doc.status === "completed"
+                            ? "Extract Data"
+                            : "OCR not complete"
+                        }
+                      >
+                        <Button
+                          type="text"
+                          icon={<ExperimentOutlined />}
+                          disabled={doc.status !== "completed"}
+                          onClick={(e) => handleOpenExtract(doc, e)}
+                        />
+                      </Tooltip>
                       <Tooltip title="Download">
                         <Button
                           type="text"
@@ -669,6 +758,158 @@ export default function Documents() {
           </div>
         )}
       </Card>
+
+      {/* ── Extraction Modal ── */}
+      <Modal
+        title={
+          <Space>
+            <ExperimentOutlined style={{ color: "#1677ff" }} />
+            <span>Extract Data</span>
+            {extractModal.doc && (
+              <Text type="secondary" style={{ fontSize: 13, fontWeight: 400 }}>
+                — {extractModal.doc.name}
+              </Text>
+            )}
+          </Space>
+        }
+        open={extractModal.open}
+        onCancel={() => setExtractModal({ open: false, doc: null })}
+        footer={
+          <Space style={{ width: "100%", justifyContent: "space-between" }}>
+            <div>
+              {extractResult && (
+                <Space size={6}>
+                  <Tag
+                    color={extractResult.valid ? "success" : "warning"}
+                    icon={
+                      extractResult.valid ? (
+                        <CheckCircleOutlined />
+                      ) : (
+                        <CloseCircleOutlined />
+                      )
+                    }
+                  >
+                    {extractResult.valid ? "Valid" : "Invalid"}
+                  </Tag>
+                  <Badge
+                    count={`${
+                      Object.values(extractResult.data || {}).filter(
+                        (v) => v !== null && v !== undefined
+                      ).length
+                    }/${
+                      Object.keys(extractResult.data || {}).length
+                    } fields`}
+                    style={{ backgroundColor: "#1677ff", fontSize: 11 }}
+                  />
+                </Space>
+              )}
+            </div>
+            <Space>
+              <Button onClick={() => setExtractModal({ open: false, doc: null })}>
+                Close
+              </Button>
+              <Button
+                type="primary"
+                icon={<ExperimentOutlined />}
+                loading={extracting}
+                onClick={handleRunExtract}
+              >
+                Run Extraction
+              </Button>
+            </Space>
+          </Space>
+        }
+        width={620}
+        destroyOnClose
+      >
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+            Schema (leave blank for auto-detect)
+          </Text>
+          <Select
+            showSearch
+            allowClear
+            placeholder="Auto-detect schema…"
+            value={selectedSchema}
+            onChange={setSelectedSchema}
+            options={Object.keys(schemas)
+              .sort()
+              .map((t) => ({ value: t, label: fmtSchema(t) }))}
+            style={{ width: "100%" }}
+            filterOption={(input, opt) =>
+              opt.label.toLowerCase().includes(input.toLowerCase())
+            }
+          />
+        </div>
+
+        {extractError && (
+          <Alert
+            type="error"
+            message={extractError}
+            showIcon
+            style={{ marginBottom: 12 }}
+          />
+        )}
+
+        {extractResult && (
+          <div>
+            <div style={{ marginBottom: 10 }}>
+              <Space size={6}>
+                <Text type="secondary" style={{ fontSize: 12 }}>Detected type:</Text>
+                <Tag color="blue">{fmtSchema(extractResult.document_type)}</Tag>
+              </Space>
+            </div>
+
+            {extractResult.errors?.length > 0 && (
+              <Alert
+                type="warning"
+                message={extractResult.errors.join(" \u00b7 ")}
+                style={{ marginBottom: 10, fontSize: 12 }}
+              />
+            )}
+
+            <Descriptions
+              bordered
+              size="small"
+              column={1}
+              style={{ maxHeight: 360, overflow: "auto" }}
+              items={Object.entries(extractResult.data || {}).map(([k, v]) => ({
+                key: k,
+                label: (
+                  <Text code style={{ fontSize: 12 }}>
+                    {k}
+                  </Text>
+                ),
+                children:
+                  v !== null && v !== undefined ? (
+                    <Text style={{ fontSize: 13 }}>{String(v)}</Text>
+                  ) : (
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      &mdash;
+                    </Text>
+                  ),
+              }))}
+            />
+          </div>
+        )}
+
+        {!extractResult && !extractError && !extracting && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Select a schema and click Run Extraction"
+            style={{ margin: "24px 0" }}
+          />
+        )}
+
+        {extracting && (
+          <div style={{ textAlign: "center", padding: "32px 0" }}>
+            <Space direction="vertical">
+              <ExperimentOutlined style={{ fontSize: 28, color: "#1677ff" }} />
+              <Text type="secondary">Running extraction…</Text>
+            </Space>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -1,0 +1,94 @@
+{
+  "document_type": "settlement_statement_alta",
+  "classifier_hints": [
+    "ALTA Settlement Statement",
+    "HUD-1",
+    "settlement statement",
+    "ALTA",
+    "American Land Title Association",
+    "settlement agent",
+    "summary of borrower's transaction",
+    "summary of seller's transaction",
+    "gross amount due",
+    "cash at settlement"
+  ],
+  "fields": {
+    "settlement_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Settlement Date", "Closing Date", "Date of Settlement", "Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "disbursement_date": {
+      "type": "date",
+      "required": false,
+      "aliases": ["Disbursement Date", "Funding Date", "Date Funded"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Property Location", "Property"]
+    },
+    "borrower_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Buyer", "Borrower", "Buyer/Borrower", "Purchaser", "Borrower Name"]
+    },
+    "seller_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Seller", "Seller Name"]
+    },
+    "lender_name": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Lender", "Lender Name", "Creditor"]
+    },
+    "settlement_agent": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Settlement Agent", "Closing Agent", "Title Agent", "Escrow Officer"]
+    },
+    "loan_amount": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Loan Amount", "New Loan", "Principal Amount of New Loan"]
+    },
+    "purchase_price": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Purchase Price", "Sale Price", "Contract Sales Price"]
+    },
+    "gross_amount_due_from_borrower": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Gross Amount Due from Borrower", "Gross Due from Buyer", "Due from Borrower"]
+    },
+    "total_credits_borrower": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Total Credits to Borrower", "Amounts Paid By Borrower", "Total Paid/Credits"]
+    },
+    "cash_from_borrower": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Cash from Borrower", "Cash to Close", "Due from Buyer", "Cash Due at Settlement"]
+    },
+    "gross_amount_due_to_seller": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Gross Amount Due to Seller", "Gross Amount Due Seller"]
+    },
+    "cash_to_seller": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Cash to Seller", "Net Proceeds to Seller", "Cash Due to Seller"]
+    },
+    "total_closing_costs": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Total Closing Costs", "Total Costs", "Closing Costs"]
+    }
+  }
+}

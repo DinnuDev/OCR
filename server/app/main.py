@@ -15,7 +15,7 @@ from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
 from .ocr import check_tesseract_installed, get_supported_languages
 from .storage import load_documents, save_documents
 from .tasks import run_ocr_background
-from .routes import documents, ocr, aus
+from .routes import documents, ocr, aus, postprocess
 
 app = FastAPI(
     title="OCR Document API",
@@ -34,6 +34,7 @@ app.add_middleware(
 app.include_router(documents.router)
 app.include_router(ocr.router)
 app.include_router(aus.router)
+app.include_router(postprocess.router)
 
 
 @app.on_event("startup")
@@ -41,23 +42,23 @@ async def startup_event():
     """Log Tesseract status and re-queue any documents stuck in 'processing'."""
     if check_tesseract_installed():
         langs = get_supported_languages()
-        print(f"✓ Tesseract ready — languages: {', '.join(langs)}")
+        print(f"[OK] Tesseract ready - languages: {', '.join(langs)}")
     else:
-        print("⚠ Tesseract not installed. See: https://github.com/UB-Mannheim/tesseract/wiki")
+        print("[WARN] Tesseract not installed. See: https://github.com/UB-Mannheim/tesseract/wiki")
 
     documents_data = load_documents()
     stuck = [d for d in documents_data.values() if d.get("status") == "processing"]
     if not stuck:
         return
 
-    print(f"↻ Recovering {len(stuck)} stuck document(s)...")
+    print(f"[INFO] Recovering {len(stuck)} stuck document(s)...")
     for doc in stuck:
         fp = Path(doc["file_path"])
         if fp.exists():
             threading.Thread(
                 target=run_ocr_background, args=(doc["id"], fp), daemon=True
             ).start()
-            print(f"  → Re-queued {doc['name']} ({doc['id']})")
+            print(f"  -> Re-queued {doc['name']} ({doc['id']})")
         else:
             doc["status"] = "failed"
             doc["error"] = "File missing after server restart"

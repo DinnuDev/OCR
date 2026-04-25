@@ -1,0 +1,91 @@
+{
+  "document_type": "tax_certificate",
+  "classifier_hints": [
+    "tax certificate",
+    "tax status",
+    "property tax",
+    "tax assessment",
+    "assessed value",
+    "tax authority",
+    "tax collector",
+    "parcel number",
+    "APN",
+    "ad valorem",
+    "county taxes",
+    "municipal taxes"
+  ],
+  "fields": {
+    "parcel_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Parcel Number", "APN", "Parcel ID", "Tax Parcel Number", "Parcel No", "PIN"]
+    },
+    "property_address": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Property Address", "Property Location", "Situs Address", "Address"]
+    },
+    "owner_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Owner", "Owner Name", "Property Owner", "Tax Owner", "Title Owner"]
+    },
+    "tax_year": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Tax Year", "Assessment Year", "Year"],
+      "pattern": "20\\d{2}"
+    },
+    "assessed_value": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Assessed Value", "Total Assessed Value", "Assessment", "Market Value"]
+    },
+    "land_value": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Land Value", "Land Assessment", "Land"]
+    },
+    "improvement_value": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Improvement Value", "Structure Value", "Improvement Assessment", "Improvements"]
+    },
+    "total_tax_due": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Total Tax Due", "Tax Due", "Taxes Due", "Amount Due", "Total Amount Due"]
+    },
+    "first_half_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["First Half", "First Installment", "1st Half Amount"]
+    },
+    "second_half_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Second Half", "Second Installment", "2nd Half Amount"]
+    },
+    "taxes_paid": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Taxes Paid", "Payment Status", "Paid Through", "Tax Status", "Status"]
+    },
+    "delinquent_amount": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Delinquent Amount", "Back Taxes", "Delinquent Taxes", "Past Due"]
+    },
+    "county": {
+      "type": "string",
+      "required": false,
+      "aliases": ["County", "County Name", "Jurisdiction"]
+    },
+    "certificate_date": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Date", "Certificate Date", "As of Date", "Report Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "document_type": "bank_statement",
+  "classifier_hints": [
+    "bank statement",
+    "account statement",
+    "statement of account",
+    "checking account",
+    "savings account",
+    "beginning balance",
+    "ending balance",
+    "deposits",
+    "withdrawals",
+    "account summary",
+    "monthly statement"
+  ],
+  "fields": {
+    "account_holder_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Account Holder", "Account Owner", "Customer Name", "Primary Owner", "Name"]
+    },
+    "bank_name": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Bank Name", "Financial Institution", "Bank", "Institution Name"]
+    },
+    "account_number": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Account Number", "Account No", "Account #", "Acct Number", "Acct No"]
+    },
+    "account_type": {
+      "type": "string",
+      "required": true,
+      "aliases": ["Account Type", "Type of Account", "Account", "Product"]
+    },
+    "statement_period_start": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Statement Period", "Period From", "From", "Statement From", "Begin Date"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "statement_period_end": {
+      "type": "date",
+      "required": true,
+      "aliases": ["Statement Period End", "Period To", "Through", "Statement Through", "End Date", "Ending"],
+      "pattern": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "beginning_balance": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Beginning Balance", "Opening Balance", "Balance Forward", "Prior Balance", "Starting Balance"]
+    },
+    "ending_balance": {
+      "type": "number",
+      "required": true,
+      "aliases": ["Ending Balance", "Closing Balance", "Current Balance", "Balance", "New Balance"]
+    },
+    "total_deposits": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Total Deposits", "Deposits", "Total Credits", "Credits", "Total Deposits/Credits"]
+    },
+    "total_withdrawals": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Total Withdrawals", "Withdrawals", "Total Debits", "Debits", "Total Withdrawals/Debits"]
+    },
+    "average_daily_balance": {
+      "type": "number",
+      "required": false,
+      "aliases": ["Average Daily Balance", "Average Balance", "Avg Daily Balance", "Avg Balance"]
+    },
+    "routing_number": {
+      "type": "string",
+      "required": false,
+      "aliases": ["Routing Number", "ABA Number", "Routing Transit Number", "RTN"],
+      "pattern": "\\d{9}"
+    }
+  }
+}
