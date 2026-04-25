@@ -6,7 +6,6 @@ import {
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
   UploadOutlined,
-  ApiOutlined,
 } from "@ant-design/icons";
 import { Breadcrumb, Button, Layout, Menu, Tooltip } from "antd";
 import { useEffect, useState } from "react";
@@ -19,7 +18,6 @@ const menuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "Dashboard" },
   { key: "/upload", icon: <UploadOutlined />, label: "Upload" },
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
-  { key: "/json-extractor", icon: <ApiOutlined />, label: "JSON Extractor" },
 ];
 
 const breadcrumbConfig = {
@@ -27,7 +25,6 @@ const breadcrumbConfig = {
   "/upload": { title: "Upload", icon: <UploadOutlined /> },
   "/documents": { title: "Documents", icon: <FileTextOutlined /> },
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
-  "/json-extractor": { title: "JSON Extractor", icon: <ApiOutlined /> },
 };
 
 export default function AppLayout() {

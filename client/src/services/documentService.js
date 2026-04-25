@@ -12,7 +12,7 @@ const API_BASE = "/api";
  */
 const _pollStatus = (id, onProgress) =>
   new Promise((resolve, reject) => {
-    const INTERVAL = 2000;
+    const INTERVAL = 800;
     const TIMEOUT = 300000; // 5-minute hard cap
     const start = Date.now();
     let pct = 55;
@@ -43,7 +43,8 @@ const _pollStatus = (id, onProgress) =>
       }
     };
 
-    setTimeout(tick, INTERVAL);
+    // Start immediately — no initial delay
+    tick();
   });
 
 export const uploadDocument = async (file, onProgress) => {
@@ -368,31 +369,6 @@ export const getDocumentStats = async () => {
   };
 };
 
-export const extractData = async (documentId, sections, lang = 'eng') => {
-  try {
-    const response = await fetch(`${API_BASE}/extract/${documentId}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        sections,
-        lang,
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Failed to extract data');
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Error extracting data:', error);
-    throw error;
-  }
-};
-
 export default {
   uploadDocument,
   getDocuments,
@@ -409,5 +385,4 @@ export default {
   getDocumentStats,
   saveAnnotations,
   loadAnnotations,
-  extractData,
 };

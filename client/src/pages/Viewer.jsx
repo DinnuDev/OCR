@@ -86,7 +86,7 @@ export default function Viewer() {
               setOcrStatus(pollRes.data.status);
               clearInterval(pollOCR);
             }
-          }, 2000);
+          }, 800);
 
           // Clear interval on unmount
           return () => clearInterval(pollOCR);
