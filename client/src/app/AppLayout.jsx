@@ -32,6 +32,7 @@ const breadcrumbConfig = {
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,6 +65,12 @@ export default function AppLayout() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [navigate]);
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
 
   const getBreadcrumbs = () => {
     const paths = location.pathname.split("/").filter(Boolean);
@@ -106,63 +113,58 @@ export default function AppLayout() {
   return (
     <Layout className="app-layout">
       <Sider
-        trigger={null}
         collapsible
         collapsed={collapsed}
+        onCollapse={setCollapsed}
         className="app-sider"
         theme="dark"
         width={220}
         breakpoint="lg"
-        collapsedWidth={window.innerWidth < 768 ? 0 : 80}
+        collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
-          if (broken && window.innerWidth < 768) {
-            setCollapsed(true);
-          }
+          setIsMobile(broken);
+          if (broken) setCollapsed(true);
         }}
       >
-        {/* Enhanced Logo */}
+        {/* Logo */}
         <div className="app-logo-enhanced">
           <div className="app-logo-icon">
             <FileTextOutlined />
           </div>
           {!collapsed && (
-            <div>
+            <div className="app-logo-text-wrap">
               <div className="app-logo-text">OCR System</div>
               <div className="app-version-badge">v1.0.0</div>
             </div>
           )}
         </div>
 
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          onClick={(e) => navigate(e.key)}
-          items={menuItems}
-          style={{ borderRight: "none", flex: 1 }}
-        />
+        {/* Nav Menu — scrollable middle area */}
+        <div className="sider-menu-wrapper">
+          <Menu
+            theme="dark"
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            onClick={(e) => navigate(e.key)}
+            items={menuItems}
+            style={{ borderRight: "none" }}
+          />
+        </div>
 
-        {/* Sidebar Footer - Health Status */}
-        {!collapsed && (
-          <div className="sider-footer">
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <CloudServerOutlined style={{ fontSize: 12 }} />
-              <span
-                className={`health-dot ${
-                  health?.status === "healthy"
-                    ? "online"
-                    : health === null
-                      ? "checking"
-                      : "offline"
-                }`}
-              />
+        {/* Health Footer */}
+        <div className="sider-footer">
+          <div className="sider-footer-inner">
+            <CloudServerOutlined style={{ fontSize: 12, flexShrink: 0 }} />
+            <span
+              className={`health-dot ${
+                health?.status === "healthy"
+                  ? "online"
+                  : health === null
+                    ? "checking"
+                    : "offline"
+              }`}
+            />
+            {!collapsed && (
               <span>
                 {health?.status === "healthy"
                   ? "Engine Online"
@@ -170,16 +172,16 @@ export default function AppLayout() {
                     ? "Checking..."
                     : "Engine Offline"}
               </span>
-            </div>
+            )}
           </div>
-        )}
+        </div>
       </Sider>
 
       <Layout
         className="app-layout-main"
         style={{ 
-          marginLeft: window.innerWidth >= 768 ? (collapsed ? 80 : 220) : 0, 
-          transition: "all 0.2s" 
+          marginLeft: isMobile ? 0 : collapsed ? 80 : 220,
+          transition: "margin-left 0.2s", 
         }}
       >
         <Header className="app-header">

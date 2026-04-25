@@ -6,8 +6,10 @@ import {
   EditOutlined,
   ExperimentOutlined,
   FileTextOutlined,
+  LeftOutlined,
   PlusOutlined,
   ReloadOutlined,
+  RightOutlined,
   SaveOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
@@ -443,7 +445,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
 
 // ── TestPanel ──────────────────────────────────────────────────────────────────
 
-function TestPanel({ schemaType }) {
+function TestPanel({ schemaType, panelOpen, onToggle }) {
   const [documents, setDocuments] = useState([]);
   const [docsLoading, setDocsLoading] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(null);
@@ -481,21 +483,26 @@ function TestPanel({ schemaType }) {
 
   return (
     <div className="test-panel">
-      <div className="test-panel-header">
-        <Space size={8}>
-          <ExperimentOutlined style={{ color: "#1677ff" }} />
-          <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>
-        </Space>
-        {schemaType && (
-          <div style={{ marginTop: 6 }}>
-            <Tag color="blue" style={{ whiteSpace: "normal", lineHeight: "18px" }}>
+      <div className="test-panel-header" onClick={onToggle}>
+        <Space size={8} style={{ flex: 1, minWidth: 0 }}>
+          <ExperimentOutlined style={{ color: panelOpen ? "#1677ff" : "#8c8c8c", flexShrink: 0 }} />
+          {panelOpen && <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>}
+          {panelOpen && schemaType && (
+            <Tag color="blue" style={{ fontSize: 11, margin: 0, flexShrink: 0 }}>
               {formatSchemaName(schemaType)}
             </Tag>
-          </div>
-        )}
+          )}
+        </Space>
+        <Button
+          type="text"
+          size="small"
+          icon={panelOpen ? <RightOutlined style={{ fontSize: 10 }} /> : <LeftOutlined style={{ fontSize: 10 }} />}
+          onClick={(e) => { e.stopPropagation(); onToggle(); }}
+          style={{ flexShrink: 0 }}
+        />
       </div>
 
-      <div className="test-panel-body">
+      {panelOpen && <div className="test-panel-body">
         <div className="test-panel-controls">
           <Select
             showSearch
@@ -590,7 +597,7 @@ function TestPanel({ schemaType }) {
             </Text>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -603,6 +610,8 @@ export default function SchemaBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(null);
   const [sidebarSearch, setSidebarSearch] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [testPanelOpen, setTestPanelOpen] = useState(true);
 
   const fetchSchemas = useCallback(async () => {
     setLoading(true);
@@ -697,77 +706,105 @@ export default function SchemaBuilderPage() {
 
       <div className="schema-builder-layout">
         {/* Left sidebar */}
-        <div className="schema-sidebar">
-          <div className="schema-sidebar-search">
-            <Input
-              prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
-              placeholder="Search schemas\u2026"
-              size="small"
-              value={sidebarSearch}
-              onChange={(e) => setSidebarSearch(e.target.value)}
-              allowClear
-            />
+        <div className={`schema-sidebar${sidebarCollapsed ? " collapsed" : ""}`}>
+          {/* Collapse toggle header */}
+          <div className="schema-sidebar-header">
+            <Tooltip
+              title={sidebarCollapsed ? "Expand schema list" : "Collapse schema list"}
+              placement="right"
+            >
+              <Button
+                type="text"
+                size="small"
+                icon={sidebarCollapsed ? <RightOutlined /> : <LeftOutlined />}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                className="schema-sidebar-toggle-btn"
+              />
+            </Tooltip>
+            {!sidebarCollapsed && (
+              <Text
+                type="secondary"
+                style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", userSelect: "none" }}
+              >
+                Schemas
+              </Text>
+            )}
           </div>
 
-          {loading ? (
-            <div className="schema-sidebar-loading">
-              <Spin size="small" />
-              <Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>Loading\u2026</Text>
-            </div>
-          ) : filteredTypes.length === 0 ? (
-            <div className="schema-sidebar-empty">
-              {allTypes.length === 0 ? (
-                <>
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={
-                      <Text type="secondary" style={{ fontSize: 12 }}>No schemas yet</Text>
-                    }
-                  />
-                  <Button
-                    type="dashed"
-                    size="small"
-                    icon={<PlusOutlined />}
-                    onClick={() => setSelected("__new__")}
-                    style={{ marginTop: 8 }}
-                  >
-                    Create first
-                  </Button>
-                </>
-              ) : (
-                <Text type="secondary" style={{ fontSize: 12 }}>No matches</Text>
-              )}
-            </div>
-          ) : (
-            <div className="schema-sidebar-list">
-              {filteredTypes.map((t) => {
-                const fc = Object.keys(schemas[t]?.fields || {}).length;
-                const isActive = selected === t;
-                return (
-                  <div
-                    key={t}
-                    className={`schema-sidebar-item${isActive ? " active" : ""}`}
-                    onClick={() => setSelected(t)}
-                    title={t}
-                  >
-                    <div className="schema-sidebar-item-name">
-                      <FileTextOutlined
-                        style={{
-                          fontSize: 13,
-                          color: isActive ? "#1677ff" : "#8c8c8c",
-                          flexShrink: 0,
-                          marginRight: 8,
-                        }}
+          {!sidebarCollapsed && (
+            <>
+              <div className="schema-sidebar-search">
+                <Input
+                  prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
+                  placeholder="Search schemas\u2026"
+                  size="small"
+                  value={sidebarSearch}
+                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  allowClear
+                />
+              </div>
+
+              {loading ? (
+                <div className="schema-sidebar-loading">
+                  <Spin size="small" />
+                  <Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>Loading\u2026</Text>
+                </div>
+              ) : filteredTypes.length === 0 ? (
+                <div className="schema-sidebar-empty">
+                  {allTypes.length === 0 ? (
+                    <>
+                      <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description={
+                          <Text type="secondary" style={{ fontSize: 12 }}>No schemas yet</Text>
+                        }
                       />
-                      <span className="schema-sidebar-label">
-                        {formatSchemaName(t)}
-                      </span>
-                    </div>
-                    <span className="schema-sidebar-count">{fc}</span>
-                  </div>
-                );
-              })}
-            </div>
+                      <Button
+                        type="dashed"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        onClick={() => setSelected("__new__")}
+                        style={{ marginTop: 8 }}
+                      >
+                        Create first
+                      </Button>
+                    </>
+                  ) : (
+                    <Text type="secondary" style={{ fontSize: 12 }}>No matches</Text>
+                  )}
+                </div>
+              ) : (
+                <div className="schema-sidebar-list">
+                  {filteredTypes.map((t) => {
+                    const fc = Object.keys(schemas[t]?.fields || {}).length;
+                    const isActive = selected === t;
+                    return (
+                      <div
+                        key={t}
+                        className={`schema-sidebar-item${isActive ? " active" : ""}`}
+                        onClick={() => setSelected(t)}
+                        title={t}
+                      >
+                        <div className="schema-sidebar-item-name">
+                          <FileTextOutlined
+                            style={{
+                              fontSize: 13,
+                              color: isActive ? "#1677ff" : "#8c8c8c",
+                              flexShrink: 0,
+                              marginRight: 8,
+                            }}
+                          />
+                          <span className="schema-sidebar-label">
+                            {formatSchemaName(t)}
+                          </span>
+                        </div>
+                        <span className="schema-sidebar-count">{fc}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -800,8 +837,12 @@ export default function SchemaBuilderPage() {
                 />
               </div>
               {selected !== "__new__" && (
-                <div className="schema-test-panel">
-                  <TestPanel schemaType={selected} />
+                <div className={`schema-test-panel${testPanelOpen ? "" : " collapsed"}`}>
+                  <TestPanel
+                    schemaType={selected}
+                    panelOpen={testPanelOpen}
+                    onToggle={() => setTestPanelOpen((o) => !o)}
+                  />
                 </div>
               )}
             </div>
