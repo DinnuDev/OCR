@@ -505,6 +505,139 @@ async def get_languages():
     return {"languages": [], "error": "Tesseract not installed"}
 
 
+# ── AUS Export Endpoint ───────────────────────────────────────────────────────
+
+@app.get("/documents/{doc_id}/export")
+async def export_document_for_aus(
+    doc_id: str,
+    x_api_key: Optional[str] = None,
+):
+    """
+    Export a processed document's extracted fields for the AUS pipeline.
+
+    The response payload is HMAC-SHA256 signed so the AUS can verify
+    authenticity.  Set the AUS_API_KEY and HMAC_SECRET environment
+    variables on this server to enable security.
+
+    The caller (AUS) should present X-API-Key in the query-string or
+    as a header; this endpoint checks AUS_API_KEY from the environment.
+    """
+    import hmac as _hmac
+    import hashlib
+    import json as _json
+
+    # Optional API-key guard (only enforced when AUS_API_KEY is set)
+    expected_key = os.getenv("AUS_API_KEY", "")
+    if expected_key and x_api_key != expected_key:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+    documents = load_documents()
+    if doc_id not in documents:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = documents[doc_id]
+
+    # OCR full text (if available)
+    result_path = RESULT_DIR / f"{doc_id}.txt"
+    ocr_preview = ""
+    if result_path.exists():
+        with open(result_path, "r", encoding="utf-8") as f:
+            ocr_preview = f.read()[:500]
+
+    # Extracted fields saved by the JSON Extractor (if used)
+    extracted_fields = doc.get("extracted_fields", {})
+
+    payload = {
+        "document_id": doc_id,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "filename": doc.get("name", ""),
+        "extracted_fields": extracted_fields,
+        "ocr_text_preview": ocr_preview,
+        "confidence": doc.get("ocr_confidence", 0.95),
+        "document_type": doc.get("type", "unknown"),
+    }
+
+    # HMAC-SHA256 signature for integrity verification
+    hmac_secret = os.getenv("HMAC_SECRET", "")
+    if hmac_secret:
+        payload_str = _json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        signature = _hmac.new(
+            hmac_secret.encode("utf-8"),
+            payload_str.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+    else:
+        signature = ""
+
+    return JSONResponse({"payload": payload, "signature": signature})
+
+
+@app.post("/documents/{doc_id}/push-to-aus")
+async def push_document_to_aus(doc_id: str):
+    """
+    Push a document's extracted data to the AUS intake endpoint.
+    Requires AUS_WEBHOOK_URL and HMAC_SECRET env vars to be set.
+    """
+    import httpx
+    import hmac as _hmac
+    import hashlib
+    import json as _json
+
+    aus_url = os.getenv("AUS_WEBHOOK_URL", "")
+    if not aus_url:
+        raise HTTPException(status_code=400, detail="AUS_WEBHOOK_URL environment variable not set")
+
+    # Re-use the export endpoint logic
+    documents = load_documents()
+    if doc_id not in documents:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    doc = documents[doc_id]
+    result_path = RESULT_DIR / f"{doc_id}.txt"
+    ocr_preview = ""
+    if result_path.exists():
+        with open(result_path, "r", encoding="utf-8") as f:
+            ocr_preview = f.read()[:500]
+
+    extracted_fields = doc.get("extracted_fields", {})
+    payload = {
+        "document_id": doc_id,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "filename": doc.get("name", ""),
+        "extracted_fields": extracted_fields,
+        "ocr_text_preview": ocr_preview,
+        "confidence": doc.get("ocr_confidence", 0.95),
+        "document_type": doc.get("type", "unknown"),
+    }
+
+    hmac_secret = os.getenv("HMAC_SECRET", "")
+    payload_str = _json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    signature = ""
+    if hmac_secret:
+        signature = _hmac.new(
+            hmac_secret.encode("utf-8"),
+            payload_str.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+    aus_api_key = os.getenv("AUS_API_KEY", "")
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{aus_url.rstrip('/')}/intake/ocr",
+                json={"payload": payload, "signature": signature},
+                headers={"X-API-Key": aus_api_key},
+            )
+        return {
+            "status": "pushed",
+            "aus_status": resp.status_code,
+            "aus_response": resp.json() if resp.headers.get("content-type","").startswith("application/json") else resp.text,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to push to AUS: {str(e)}")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
