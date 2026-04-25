@@ -1,17 +1,27 @@
 import {
   ApartmentOutlined,
+  BulbFilled,
+  BulbOutlined,
+  CheckCircleOutlined,
   CloudServerOutlined,
   DashboardOutlined,
   FileTextOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
+  SyncOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
-import { Breadcrumb, Button, Layout, Menu, Tooltip } from "antd";
+import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { checkHealth } from "../services/documentService";
+import { useTheme } from "../contexts/ThemeContext.jsx";
+import { checkHealth, getDocuments } from "../services/documentService";
+
+dayjs.extend(relativeTime);
+const { Text } = Typography;
 
 const { Header, Sider, Content } = Layout;
 
@@ -29,6 +39,99 @@ const breadcrumbConfig = {
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
 };
+
+function FloatingActions() {
+  const { isDark, toggleTheme } = useTheme();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeDocs, setActiveDocs] = useState([]);
+
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const docs = await getDocuments();
+        setActiveDocs(docs.filter((d) => d.status === "processing" || d.status === "pending"));
+      } catch {}
+    };
+    poll();
+    const interval = setInterval(poll, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const activeCount = activeDocs.length;
+
+  return (
+    <>
+      <div className="fab-group">
+        <Tooltip title={`Active Jobs${activeCount > 0 ? ` (${activeCount})` : " — None"}`} placement="left">
+          <Badge count={activeCount} offset={[-4, 4]} color="#1677ff">
+            <Button
+              className="fab-btn"
+              shape="circle"
+              size="large"
+              type={activeCount > 0 ? "primary" : "default"}
+              icon={<SyncOutlined spin={activeCount > 0} />}
+              onClick={() => setDrawerOpen(true)}
+            />
+          </Badge>
+        </Tooltip>
+        <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
+          <Button
+            className="fab-btn fab-theme-btn"
+            shape="circle"
+            size="large"
+            icon={isDark ? <BulbFilled /> : <BulbOutlined />}
+            onClick={toggleTheme}
+          />
+        </Tooltip>
+      </div>
+
+      <Drawer
+        title={
+          <Space>
+            <SyncOutlined spin={activeCount > 0} />
+            <span>Active Processing</span>
+            {activeCount > 0 && <Badge count={activeCount} color="#1677ff" />}
+          </Space>
+        }
+        placement="right"
+        width={380}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      >
+        {activeCount === 0 ? (
+          <div style={{ textAlign: "center", padding: "56px 0" }}>
+            <CheckCircleOutlined style={{ fontSize: 44, color: "#52c41a", display: "block", marginBottom: 14 }} />
+            <Text strong style={{ display: "block", marginBottom: 6 }}>All caught up!</Text>
+            <Text type="secondary" style={{ fontSize: 13 }}>No documents are currently being processed.</Text>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {activeDocs.map((doc) => (
+              <div key={doc.id} className="fab-progress-item">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+                    <Text strong style={{ display: "block", fontSize: 13 }} ellipsis>{doc.name}</Text>
+                    <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(doc.uploadedAt).fromNow()}</Text>
+                  </div>
+                  <Tag color={doc.status === "processing" ? "blue" : "orange"} style={{ flexShrink: 0, marginRight: 0 }}>
+                    {doc.status}
+                  </Tag>
+                </div>
+                <Progress
+                  percent={doc.status === "processing" ? 60 : 15}
+                  status="active"
+                  size="small"
+                  showInfo={false}
+                  strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </Drawer>
+    </>
+  );
+}
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -111,6 +214,7 @@ export default function AppLayout() {
       : `/${location.pathname.split("/")[1]}`;
 
   return (
+    <>
     <Layout className="app-layout">
       <Sider
         collapsible
@@ -223,5 +327,7 @@ export default function AppLayout() {
         </Content>
       </Layout>
     </Layout>
+    <FloatingActions />
+  </>
   );
 }

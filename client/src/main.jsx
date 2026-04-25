@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ConfigProvider } from "antd";
+import { ConfigProvider, theme as antdTheme } from "antd";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { pdfjs } from "react-pdf";
@@ -9,6 +9,7 @@ import { Provider } from "react-redux";
 import { RouterProvider } from "react-router-dom";
 import { PersistGate } from "redux-persist/integration/react";
 import { router } from "./app/router.jsx";
+import { ThemeProvider, useTheme } from "./contexts/ThemeContext.jsx";
 import "./index.css";
 import { persistor, store } from "./store/index.js";
 
@@ -24,40 +25,43 @@ const queryClient = new QueryClient({
   },
 });
 
-const theme = {
-  token: {
-    colorPrimary: "#2F54EB",
-    colorSuccess: "#52c41a",
-    colorWarning: "#faad14",
-    colorError: "#ff4d4f",
-    colorInfo: "#2F54EB",
-    fontFamily:
-      "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    fontSize: 14,
-    borderRadius: 8,
-    borderRadiusLG: 12,
-    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.06)",
-    boxShadowSecondary: "0 4px 16px rgba(0, 0, 0, 0.08)",
-  },
-  components: {
-    Card: {
-      borderRadiusLG: 12,
-    },
-    Layout: {
-      siderBg: "#001529",
-      headerBg: "#ffffff",
-    },
-  },
-};
+function ThemedApp() {
+  const { isDark } = useTheme();
+  return (
+    <ConfigProvider
+      theme={{
+        algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+        token: {
+          colorPrimary: "#2F54EB",
+          colorSuccess: "#52c41a",
+          colorWarning: "#faad14",
+          colorError: "#ff4d4f",
+          colorInfo: "#2F54EB",
+          fontFamily:
+            "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          fontSize: 14,
+          borderRadius: 8,
+          borderRadiusLG: 12,
+        },
+        components: {
+          Card: { borderRadiusLG: 12 },
+          Layout: { siderBg: "#0d1117" },
+        },
+      }}
+    >
+      <RouterProvider router={router} />
+    </ConfigProvider>
+  );
+}
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Provider store={store}>
       <PersistGate loading={null} persistor={persistor}>
         <QueryClientProvider client={queryClient}>
-          <ConfigProvider theme={theme}>
-            <RouterProvider router={router} />
-          </ConfigProvider>
+          <ThemeProvider>
+            <ThemedApp />
+          </ThemeProvider>
         </QueryClientProvider>
       </PersistGate>
     </Provider>
