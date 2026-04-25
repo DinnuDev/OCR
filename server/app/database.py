@@ -131,6 +131,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     totp_secret   TEXT,
     mfa_confirmed INTEGER NOT NULL DEFAULT 0,
+    preferences   TEXT NOT NULL DEFAULT '{}',
     created_at    TEXT NOT NULL
 );
 """
@@ -147,6 +148,12 @@ def init_db() -> None:
     print(f"[DB] Using {'SQLCipher (full-file AES-256)' if _SQLCIPHER else 'SQLite (column-level AES-256)'} at {DB_PATH}")
     with get_db() as conn:
         conn.executescript(_DDL)
+    # Add preferences column to existing DBs (idempotent)
+    with get_db() as conn:
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
+        except Exception:
+            pass  # column already exists
     _migrate_legacy_data()
 
 
@@ -277,6 +284,26 @@ def db_save_users(users: dict) -> None:
                 [username, u["password_hash"], totp_enc,
                  1 if u.get("mfa_confirmed") else 0, _now()],
             )
+
+def db_get_user_preferences(username: str) -> dict:
+    """Return the stored preferences dict for a user (empty dict if none)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT preferences FROM users WHERE username=?", [username]).fetchone()
+    if not row or not row["preferences"]:
+        return {}
+    try:
+        return json.loads(row["preferences"])
+    except Exception:
+        return {}
+
+
+def db_set_user_preferences(username: str, prefs: dict) -> None:
+    """Merge and persist user preferences."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE users SET preferences=? WHERE username=?",
+            [json.dumps(prefs), username],
+        )
 
 # ── Document CRUD ──────────────────────────────────────────────────────────────
 

@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-const ThemeContext = createContext({ isDark: true, toggleTheme: () => {} });
+const ThemeContext = createContext({ isDark: true, toggleTheme: () => {}, setTheme: () => {} });
 
 export function ThemeProvider({ children }) {
-  const [isDark, setIsDark] = useState(() => {
+  const [isDark, setIsDarkRaw] = useState(() => {
     try {
       const saved = localStorage.getItem("ocr-theme");
       return saved !== null ? saved === "dark" : true; // dark by default
@@ -12,8 +12,12 @@ export function ThemeProvider({ children }) {
     }
   });
 
+  const setTheme = useCallback((dark) => {
+    setIsDarkRaw(dark);
+    try { localStorage.setItem("ocr-theme", dark ? "dark" : "light"); } catch {}
+  }, []);
+
   useEffect(() => {
-    try { localStorage.setItem("ocr-theme", isDark ? "dark" : "light"); } catch {}
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
   }, [isDark]);
 
@@ -24,7 +28,7 @@ export function ThemeProvider({ children }) {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ isDark, toggleTheme: () => setIsDark((d) => !d) }}>
+    <ThemeContext.Provider value={{ isDark, toggleTheme: () => setTheme(!isDark), setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

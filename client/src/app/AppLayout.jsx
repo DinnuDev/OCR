@@ -22,6 +22,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
+import { getUserPreferences, setUserPreferences } from "../services/authService";
 import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
@@ -46,8 +47,20 @@ const breadcrumbConfig = {
 
 function FloatingActions() {
   const { isDark, toggleTheme } = useTheme();
+  const { token } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeDocs, setActiveDocs] = useState([]);
+
+  const handleToggleTheme = async () => {
+    toggleTheme();
+    if (token) {
+      try {
+        await setUserPreferences(token, { theme: isDark ? "light" : "dark" });
+      } catch {
+        // non-critical — theme still applied locally
+      }
+    }
+  };
 
   useEffect(() => {
     const poll = async () => {
@@ -84,7 +97,7 @@ function FloatingActions() {
             shape="circle"
             size="large"
             icon={isDark ? <BulbFilled /> : <BulbOutlined />}
-            onClick={toggleTheme}
+            onClick={handleToggleTheme}
           />
         </Tooltip>
       </div>
@@ -143,7 +156,19 @@ export default function AppLayout() {
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, token, signOut } = useAuth();
+  const { setTheme } = useTheme();
+
+  // Restore theme from DB once the user is authenticated
+  useEffect(() => {
+    if (!token) return;
+    getUserPreferences(token)
+      .then((prefs) => {
+        if (prefs?.theme) setTheme(prefs.theme === "dark");
+      })
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   // Poll health every 60 seconds
   useEffect(() => {

@@ -1,9 +1,9 @@
-import { LockOutlined, UserOutlined, SafetyOutlined } from "@ant-design/icons";
+import { LockOutlined, SafetyOutlined, UserOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Divider, Form, Input, Typography } from "antd";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { getAuthStatus, initialSetup, login } from "../services/authService";
+import { getAuthStatus, login } from "../services/authService";
 import "./Login.css";
 
 const { Title, Text } = Typography;
@@ -13,7 +13,7 @@ export default function Login() {
   const { token } = useAuth();
   const [form] = Form.useForm();
 
-  const [mode, setMode] = useState(null); // "login" | "setup" | null
+  const [configured, setConfigured] = useState(null); // null | true | false
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,27 +22,22 @@ export default function Login() {
     if (token) navigate("/", { replace: true });
   }, [token, navigate]);
 
-  // Detect first-run vs normal login
+  // Check whether the system is configured
   useEffect(() => {
     getAuthStatus()
-      .then(({ configured }) => setMode(configured ? "login" : "setup"))
-      .catch(() => setMode("login"));
+      .then(({ configured: c }) => setConfigured(c))
+      .catch(() => setConfigured(true));
   }, []);
 
   const handleSubmit = async ({ username, password }) => {
     setError("");
     setLoading(true);
     try {
-      if (mode === "setup") {
-        const { temp_token } = await initialSetup(username, password);
+      const { temp_token, step } = await login(username, password);
+      if (step === "mfa_setup") {
         navigate("/mfa-setup", { state: { tempToken: temp_token } });
       } else {
-        const { temp_token, step } = await login(username, password);
-        if (step === "mfa_setup") {
-          navigate("/mfa-setup", { state: { tempToken: temp_token } });
-        } else {
-          navigate("/mfa-verify", { state: { tempToken: temp_token } });
-        }
+        navigate("/mfa-verify", { state: { tempToken: temp_token } });
       }
     } catch (e) {
       setError(e.message || "Something went wrong.");
@@ -64,9 +59,7 @@ export default function Login() {
             OCR Engine
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            {mode === "setup"
-              ? "Create your admin account to get started"
-              : "Sign in to your account"}
+            Sign in to your account
           </Text>
         </div>
 
@@ -87,14 +80,11 @@ export default function Login() {
           layout="vertical"
           onFinish={handleSubmit}
           requiredMark={false}
-          disabled={mode === null}
+          disabled={configured === null}
         >
           <Form.Item
             name="username"
-            rules={[
-              { required: true, message: "Please enter your username" },
-              mode === "setup" && { min: 3, message: "At least 3 characters" },
-            ].filter(Boolean)}
+            rules={[{ required: true, message: "Please enter your username" }]}
           >
             <Input
               prefix={<UserOutlined />}
@@ -107,48 +97,17 @@ export default function Login() {
 
           <Form.Item
             name="password"
-            rules={[
-              { required: true, message: "Please enter your password" },
-              mode === "setup" && {
-                min: 8,
-                message: "Password must be at least 8 characters",
-              },
-            ].filter(Boolean)}
+            rules={[{ required: true, message: "Please enter your password" }]}
           >
             <Input.Password
               prefix={<LockOutlined />}
               placeholder="Password"
               size="large"
-              autoComplete={mode === "setup" ? "new-password" : "current-password"}
+              autoComplete="current-password"
             />
           </Form.Item>
 
-          {mode === "setup" && (
-            <Form.Item
-              name="confirmPassword"
-              dependencies={["password"]}
-              rules={[
-                { required: true, message: "Please confirm your password" },
-                ({ getFieldValue }) => ({
-                  validator(_, value) {
-                    if (!value || getFieldValue("password") === value) {
-                      return Promise.resolve();
-                    }
-                    return Promise.reject(new Error("Passwords do not match"));
-                  },
-                }),
-              ]}
-            >
-              <Input.Password
-                prefix={<LockOutlined />}
-                placeholder="Confirm Password"
-                size="large"
-                autoComplete="new-password"
-              />
-            </Form.Item>
-          )}
-
-          <Form.Item style={{ marginBottom: 0 }}>
+          <Form.Item style={{ marginBottom: 8 }}>
             <Button
               type="primary"
               htmlType="submit"
@@ -156,20 +115,21 @@ export default function Login() {
               block
               loading={loading}
             >
-              {mode === "setup" ? "Create Account" : "Sign In"}
+              Sign In
             </Button>
           </Form.Item>
         </Form>
 
-        {mode === "setup" && (
-          <div className="login-mfa-notice">
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              You will be asked to set up Microsoft Authenticator (or any TOTP
-              app) on the next step.
-            </Text>
-          </div>
-        )}
+        <Divider style={{ margin: "16px 0" }} />
+
+        <div className="login-footer">
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {configured === false ? "No account yet? " : "New installation? "}
+            <Link to="/register">Create account</Link>
+          </Text>
+        </div>
       </Card>
     </div>
   );
 }
+

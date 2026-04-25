@@ -116,3 +116,34 @@ export async function logout() {
     // ignore — client will clear token regardless
   }
 }
+
+/**
+ * Fetch the authenticated user's saved preferences.
+ * @param {string} token — access token
+ * @returns {{ theme: string }}
+ */
+export async function getUserPreferences(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/preferences`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+/**
+ * Save user preferences to the server.
+ * @param {string} token — access token
+ * @param {{ theme: string }} prefs
+ */
+export async function setUserPreferences(token, prefs) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/preferences`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(prefs),
+    })
+  );
+}

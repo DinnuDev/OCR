@@ -2,6 +2,7 @@ import { Spin } from "antd";
 import { Navigate, Outlet, createBrowserRouter } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import Login from "../pages/Login.jsx";
+import Register from "../pages/Register.jsx";
 import MFASetup from "../pages/MFASetup.jsx";
 import MFAVerify from "../pages/MFAVerify.jsx";
 import Dashboard from "../pages/Dashboard.jsx";
@@ -20,7 +21,8 @@ function AuthGuard() {
 }
 
 export const router = createBrowserRouter([
-  { path: "/login",      element: <Login /> },
+  { path: "/login",    element: <Login /> },
+  { path: "/register", element: <Register /> },
   { path: "/mfa-setup",  element: <MFASetup /> },
   { path: "/mfa-verify", element: <MFAVerify /> },
   {

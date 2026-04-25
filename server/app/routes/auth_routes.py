@@ -22,6 +22,7 @@ from ..auth import (
     verify_token,
     verify_totp,
 )
+from ..database import db_get_user_preferences, db_set_user_preferences
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -46,6 +47,10 @@ class MfaConfirmRequest(BaseModel):
 class MfaValidateRequest(BaseModel):
     code: str
     temp_token: str
+
+
+class PreferencesRequest(BaseModel):
+    theme: str = "dark"
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
@@ -195,3 +200,23 @@ async def me(request: Request):
 async def logout():
     """Stateless logout — client discards the token."""
     return {"message": "Logged out successfully."}
+
+
+@router.get("/me/preferences")
+async def get_preferences(request: Request):
+    """Return the authenticated user's saved preferences (e.g. theme)."""
+    payload = _bearer_token(request, "access")
+    prefs = db_get_user_preferences(payload["sub"])
+    return prefs if prefs else {"theme": "dark"}
+
+
+@router.put("/me/preferences")
+async def set_preferences(req: PreferencesRequest, request: Request):
+    """Save user preferences (theme, etc.) to the database."""
+    payload = _bearer_token(request, "access")
+    username = payload["sub"]
+    # Merge with existing preferences
+    existing = db_get_user_preferences(username)
+    existing["theme"] = req.theme
+    db_set_user_preferences(username, existing)
+    return existing
