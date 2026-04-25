@@ -185,6 +185,7 @@ function EngineStatusCard({ healthStatus, loading }) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [stats, setStats] = useState({
     total: 0, processed: 0, pending: 0, failed: 0,
     thisWeek: 0, successRate: 0, storageUsed: 0, byType: [],
@@ -195,6 +196,12 @@ export default function Dashboard() {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState([]);
   const [lastRefreshed, setLastRefreshed] = useState(null);
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -358,7 +365,7 @@ export default function Dashboard() {
             <Button type="primary" size="large" icon={<UploadOutlined />} className="dash-hero-btn-primary" onClick={() => setUploadModalOpen(true)}>Upload</Button>
             <Button size="large" icon={<FileTextOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/documents")}>Library</Button>
             <Button size="large" icon={<ApartmentOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/schemas")}>Schemas</Button>
-            <Button size="large" icon={<ReloadOutlined />} className="dash-hero-btn-ghost" onClick={loadData} loading={loading}>Refresh</Button>
+            <Button size="large" icon={<ReloadOutlined />} className="dash-hero-btn-ghost" onClick={loadData} loading={loading} title="Refresh" />
           </div>
         </div>
       </div>
@@ -417,6 +424,44 @@ export default function Dashboard() {
                 extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All \u2192</Button>}
               >
                 {loading ? <Skeleton active paragraph={{ rows: 6 }} /> : recentDocs.length > 0 ? (
+                  isMobile ? (
+                    <List
+                      dataSource={recentDocs}
+                      rowKey="id"
+                      split
+                      renderItem={(record) => {
+                        const cfg = FILE_TYPE_CONFIG[record.type] || { icon: <FileTextOutlined />, color: "#666" };
+                        return (
+                          <List.Item
+                            className="dash-recent-list-item"
+                            onClick={() => navigate(`/viewer/${record.id}`)}
+                            actions={[
+                              <Button key="v" type="text" size="small" icon={<EyeOutlined />}
+                                onClick={(e) => { e.stopPropagation(); navigate(`/viewer/${record.id}`); }} />
+                            ]}
+                          >
+                            <List.Item.Meta
+                              avatar={<span style={{ fontSize: 22, color: cfg.color }}>{cfg.icon}</span>}
+                              title={<Text strong ellipsis style={{ maxWidth: '100%' }}>{record.name}</Text>}
+                              description={
+                                <Space size={4} wrap>
+                                  {cfg.label && <Tag className={cfg.tagClass} style={{ margin: 0 }}>{cfg.label}</Tag>}
+                                  <Tag
+                                    icon={record.status === 'completed' ? <CheckCircleOutlined /> : record.status === 'failed' ? <CloseCircleOutlined /> : <ClockCircleOutlined />}
+                                    color={record.status === 'completed' ? 'success' : record.status === 'failed' ? 'error' : 'warning'}
+                                    style={{ margin: 0 }}
+                                  >
+                                    {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                                  </Tag>
+                                  <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(record.uploadedAt).fromNow()}</Text>
+                                </Space>
+                              }
+                            />
+                          </List.Item>
+                        );
+                      }}
+                    />
+                  ) : (
                   <Table
                     dataSource={recentDocs} columns={columns} rowKey="id"
                     pagination={false} size="small"
@@ -425,9 +470,10 @@ export default function Dashboard() {
                       onClick: () => navigate(`/viewer/${record.id}`),
                     })}
                   />
-                ) : (
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" style={{ padding: "32px 0" }} />
-                )}
+                )
+              ) : (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" style={{ padding: "32px 0" }} />
+              )}
               </Card>
             </Col>
 

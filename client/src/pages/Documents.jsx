@@ -315,14 +315,7 @@ export default function Documents() {
   if (documents.length === 0 && !loading) {
     return (
       <div>
-        <div
-          style={{
-            marginBottom: 24,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        <div className="page-header-row">
           <Title level={3} style={{ margin: 0 }}>
             Documents
           </Title>
@@ -346,14 +339,7 @@ export default function Documents() {
 
   return (
     <div>
-      <div
-        style={{
-          marginBottom: 24,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
+      <div className="page-header-row">
         <Title level={3} style={{ margin: 0 }}>
           Documents
         </Title>

@@ -23,6 +23,7 @@ import {
   Col,
   Descriptions,
   Divider,
+  Drawer,
   Empty,
   Form,
   Input,
@@ -191,7 +192,7 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
 
 // ── SchemaEditor ───────────────────────────────────────────────────────────────
 
-function SchemaEditor({ schema, onSave, onDelete, saving }) {
+function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   const [docType, setDocType] = useState(schema?.document_type || "");
   const [hints, setHints] = useState(schema?.classifier_hints || []);
   const [rows, setRows] = useState(fieldsToRows(schema?.fields));
@@ -362,6 +363,8 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
     },
   ];
 
+  const mobileColumns = [columns[0], columns[1], columns[4]];
+
   return (
     <div className="schema-editor">
 
@@ -450,10 +453,10 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
         <Table
           dataSource={rows}
           rowKey="name"
-          columns={columns}
+          columns={isMobile ? mobileColumns : columns}
           size="small"
           pagination={{ pageSize: 10, hideOnSinglePage: true, size: "small", showSizeChanger: false }}
-          scroll={{ y: scrollY }}
+          scroll={isMobile ? { y: 260, x: "max-content" } : { y: scrollY }}
           locale={{
             emptyText: (
               <Empty
@@ -526,7 +529,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
 
 // ── TestPanel ──────────────────────────────────────────────────────────────────
 
-function TestPanel({ schemaType, panelOpen, onToggle }) {
+function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
   const [documents, setDocuments] = useState([]);
   const [docsLoading, setDocsLoading] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(null);
@@ -564,26 +567,28 @@ function TestPanel({ schemaType, panelOpen, onToggle }) {
 
   return (
     <div className="test-panel">
-      <div className="test-panel-header" onClick={onToggle}>
-        <Space size={8} style={{ flex: 1, minWidth: 0 }}>
-          <ExperimentOutlined style={{ color: panelOpen ? "#1677ff" : "#8c8c8c", flexShrink: 0 }} />
-          {panelOpen && <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>}
-          {panelOpen && schemaType && (
-            <Tag color="blue" style={{ fontSize: 11, margin: 0, flexShrink: 0 }}>
-              {formatSchemaName(schemaType)}
-            </Tag>
-          )}
-        </Space>
-        <Button
-          type="text"
-          size="small"
-          icon={panelOpen ? <RightOutlined style={{ fontSize: 10 }} /> : <LeftOutlined style={{ fontSize: 10 }} />}
-          onClick={(e) => { e.stopPropagation(); onToggle(); }}
-          style={{ flexShrink: 0 }}
-        />
-      </div>
+      {!isMobile && (
+        <div className="test-panel-header" onClick={onToggle}>
+          <Space size={8} style={{ flex: 1, minWidth: 0 }}>
+            <ExperimentOutlined style={{ color: panelOpen ? "#1677ff" : "#8c8c8c", flexShrink: 0 }} />
+            {panelOpen && <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>}
+            {panelOpen && schemaType && (
+              <Tag color="blue" style={{ fontSize: 11, margin: 0, flexShrink: 0 }}>
+                {formatSchemaName(schemaType)}
+              </Tag>
+            )}
+          </Space>
+          <Button
+            type="text"
+            size="small"
+            icon={panelOpen ? <RightOutlined style={{ fontSize: 10 }} /> : <LeftOutlined style={{ fontSize: 10 }} />}
+            onClick={(e) => { e.stopPropagation(); onToggle(); }}
+            style={{ flexShrink: 0 }}
+          />
+        </div>
+      )}
 
-      {panelOpen && <div className="test-panel-body">
+      {(panelOpen || isMobile) && <div className="test-panel-body">
         <div className="test-panel-controls">
           <Select
             showSearch
@@ -694,6 +699,14 @@ export default function SchemaBuilderPage() {
   const [sidebarSearch, setSidebarSearch] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [testPanelOpen, setTestPanelOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+  const [testDrawerOpen, setTestDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
 
   const fetchSchemas = useCallback(async () => {
     setLoading(true);
@@ -768,6 +781,164 @@ export default function SchemaBuilderPage() {
       )
     : allTypes;
 
+  // ── Mobile layout (navigation pattern: list ↔ editor) ──────────────────────
+  if (isMobile) {
+    return (
+      <div className="schema-builder-page">
+        <div className="schema-builder-page-header">
+          <div className="sb-mobile-header-left">
+            <ApartmentOutlined style={{ fontSize: 18, color: "#1677ff", flexShrink: 0 }} />
+            <Text strong style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Schema Builder</Text>
+            {!loading && allTypes.length > 0 && (
+              <Tag color="blue" style={{ flexShrink: 0 }}>{allTypes.length}</Tag>
+            )}
+          </div>
+          <div className="sb-mobile-header-right">
+            <Button icon={<ReloadOutlined />} size="small" onClick={handleRefresh} loading={loading}>
+              Refresh
+            </Button>
+            <Button type="primary" icon={<PlusOutlined />} size="small" onClick={() => setSelected("__new__")}>
+              New
+            </Button>
+          </div>
+        </div>
+
+        {selected === null ? (
+          /* ── Schema list ─────────────────────────────────────────────── */
+          <div className="sb-mobile-list-wrap">
+            <div className="sb-mobile-search">
+              <Input
+                prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
+                placeholder="Search schemas\u2026"
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                allowClear
+              />
+            </div>
+            {loading ? (
+              <div className="sb-mobile-skeleton">
+                <Skeleton active paragraph={{ rows: 5 }} />
+              </div>
+            ) : filteredTypes.length === 0 ? (
+              <div className="sb-mobile-empty">
+                {allTypes.length === 0 ? (
+                  <>
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No schemas yet" />
+                    <Button
+                      type="primary"
+                      ghost
+                      icon={<PlusOutlined />}
+                      onClick={() => setSelected("__new__")}
+                      style={{ marginTop: 16 }}
+                    >
+                      Create first schema
+                    </Button>
+                  </>
+                ) : (
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matches" />
+                )}
+              </div>
+            ) : (
+              <div className="sb-mobile-list">
+                {filteredTypes.map((t) => {
+                  const fc = Object.keys(schemas[t]?.fields || {}).length;
+                  const reqCount = Object.values(schemas[t]?.fields || {}).filter((f) => f.required).length;
+                  return (
+                    <div
+                      key={t}
+                      className="sb-mobile-list-item"
+                      onClick={() => { setSwitching(true); setSelected(t); }}
+                    >
+                      <div className="sb-mobile-item-icon">
+                        <FileTextOutlined style={{ fontSize: 16, color: "#1677ff" }} />
+                      </div>
+                      <div className="sb-mobile-item-body">
+                        <Text strong style={{ fontSize: 14, display: "block" }}>{formatSchemaName(t)}</Text>
+                        <div className="sb-mobile-item-meta">
+                          <Tag color="blue" style={{ fontSize: 11, margin: 0 }}>
+                            {fc} field{fc !== 1 ? "s" : ""}
+                          </Tag>
+                          {reqCount > 0 && (
+                            <Tag color="red" style={{ fontSize: 11, margin: 0 }}>{reqCount} req</Tag>
+                          )}
+                        </div>
+                      </div>
+                      <RightOutlined style={{ fontSize: 11, color: "#bbb" }} />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* ── Schema editor ───────────────────────────────────────────── */
+          <div className="sb-mobile-editor-wrap">
+            <div className="sb-mobile-back-bar">
+              <Button
+                type="text"
+                size="small"
+                icon={<LeftOutlined />}
+                className="sb-mobile-back-btn"
+                onClick={() => { setSelected(null); setSwitching(false); }}
+              >
+                All Schemas
+              </Button>
+              {selected !== "__new__" && (
+                <Button
+                  size="small"
+                  icon={<ExperimentOutlined />}
+                  onClick={() => setTestDrawerOpen(true)}
+                >
+                  Test
+                </Button>
+              )}
+            </div>
+            {(switching || (loading && selected !== "__new__")) ? (
+              <div className="sb-mobile-skeleton">
+                <Skeleton active paragraph={{ rows: 8 }} />
+              </div>
+            ) : (
+              <SchemaEditor
+                key={selected}
+                schema={selected === "__new__" ? null : schemas[selected]}
+                onSave={handleSave}
+                onDelete={handleDelete}
+                saving={saving}
+                isMobile
+              />
+            )}
+          </div>
+        )}
+
+        {/* Test Extraction — bottom Drawer */}
+        {selected && selected !== "__new__" && (
+          <Drawer
+            title={
+              <Space>
+                <ExperimentOutlined style={{ color: "#1677ff" }} />
+                <span>Test Extraction</span>
+                <Tag color="blue" style={{ fontSize: 11 }}>{formatSchemaName(selected)}</Tag>
+              </Space>
+            }
+            placement="bottom"
+            height="75vh"
+            open={testDrawerOpen}
+            onClose={() => setTestDrawerOpen(false)}
+            styles={{ body: { padding: 0 } }}
+          >
+            <TestPanel
+              schemaType={selected}
+              panelOpen
+              onToggle={() => setTestDrawerOpen(false)}
+              isMobile
+            />
+          </Drawer>
+        )}
+      </div>
+    );
+  }
+
+  // ── Desktop layout ───────────────────────────────────────────────────────────
   return (
     <div className="schema-builder-page">
       {/* Page header */}

@@ -215,6 +215,10 @@ export default function AppLayout() {
 
   return (
     <>
+    <div
+      className={`sider-overlay${isMobile && !collapsed ? ' visible' : ''}`}
+      onClick={() => setCollapsed(true)}
+    />
     <Layout className="app-layout">
       <Sider
         collapsible
@@ -241,6 +245,15 @@ export default function AppLayout() {
               <div className="app-version-badge">v1.0.0</div>
             </div>
           )}
+          {/* Mobile close button — only visible when sider is open on mobile */}
+          {isMobile && !collapsed && (
+            <Button
+              type="text"
+              icon={<MenuFoldOutlined />}
+              onClick={() => setCollapsed(true)}
+              style={{ color: "rgba(255,255,255,0.65)", marginLeft: "auto", flexShrink: 0 }}
+            />
+          )}
         </div>
 
         {/* Nav Menu — scrollable middle area */}
@@ -249,7 +262,7 @@ export default function AppLayout() {
             theme="dark"
             mode="inline"
             selectedKeys={[selectedKey]}
-            onClick={(e) => navigate(e.key)}
+            onClick={(e) => { navigate(e.key); if (isMobile) setCollapsed(true); }}
             items={menuItems}
             style={{ borderRight: "none" }}
           />
@@ -285,7 +298,8 @@ export default function AppLayout() {
         className="app-layout-main"
         style={{ 
           marginLeft: isMobile ? 0 : collapsed ? 80 : 220,
-          transition: "margin-left 0.2s", 
+          transition: "margin-left 0.2s",
+          minWidth: 0,
         }}
       >
         <Header className="app-header">

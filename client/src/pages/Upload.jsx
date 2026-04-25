@@ -268,14 +268,7 @@ export default function UploadPage() {
             {queue.length > 0 && (
               <>
                 <Divider style={{ margin: '24px 0' }} />
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: 20,
-                  }}
-                >
+                <div className="page-header-row" style={{ marginBottom: 20 }}>
                   <Text strong style={{ fontSize: 15 }}>Upload Queue ({queue.length})</Text>
                   {completedFiles.length > 0 && (
                     <Button
