@@ -6,12 +6,14 @@ import {
   EditOutlined,
   ExperimentOutlined,
   FileTextOutlined,
+  KeyOutlined,
   LeftOutlined,
   PlusOutlined,
   ReloadOutlined,
   RightOutlined,
   SaveOutlined,
   SearchOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 import {
   Alert,
@@ -29,6 +31,7 @@ import {
   Popconfirm,
   Row,
   Select,
+  Skeleton,
   Space,
   Spin,
   Table,
@@ -193,20 +196,26 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
   const [hints, setHints] = useState(schema?.classifier_hints || []);
   const [rows, setRows] = useState(fieldsToRows(schema?.fields));
   const [fieldModal, setFieldModal] = useState({ open: false, row: null });
-  const [pageSize, setPageSize] = useState(8);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scrollY, setScrollY] = useState(300);
   const tableWrapRef = useRef(null);
   const isNew = !schema?.document_type;
   const isDirty = useRef(false);
 
-  // Compute how many table rows fit in the available vertical space
+  // Notify parent that editor is mounted (clears skeleton)
+  useEffect(() => {
+    // no-op: switching is now cleared by timeout in parent
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep tbody height fixed so pagination always shows at the bottom
   useEffect(() => {
     const el = tableWrapRef.current;
     if (!el) return;
     const compute = () => {
       const h = el.getBoundingClientRect().height;
-      // AntD small table: header ≈39px, row ≈38px, pagination bar ≈40px
-      const ps = Math.max(1, Math.floor((h - 39 - 40) / 38));
-      setPageSize(ps);
+      // AntD small table: sticky thead ≈39px, pagination bar ≈32px, 2px fudge
+      setScrollY(Math.max(60, h - 73));
     };
     compute();
     const obs = new ResizeObserver(compute);
@@ -339,126 +348,155 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
 
   return (
     <div className="schema-editor">
-      {/* Fixed top section: toolbar + metadata + fields header */}
-      <div className="schema-editor-fixed">
-        <div className="schema-editor-toolbar">
-          <div className="schema-editor-title">
-            <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
-            <Text strong style={{ fontSize: 15 }}>
-              {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
-            </Text>
-            {!isNew && (
-              <Space size={6}>
-                <Tag color="blue">{fieldCount} field{fieldCount !== 1 ? "s" : ""}</Tag>
-                {requiredCount > 0 && <Tag color="red">{requiredCount} required</Tag>}
-              </Space>
-            )}
-          </div>
-          <Space>
-            {!isNew && (
-              <Popconfirm
-                title={`Delete '${schema.document_type}'?`}
-                description="This schema file will be permanently removed."
-                onConfirm={() => onDelete(schema.document_type)}
-                okText="Delete"
-                okButtonProps={{ danger: true }}
-              >
-                <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
-              </Popconfirm>
-            )}
+
+      {/* ── Compact top bar ─────────────────────────────────────────────── */}
+      <div className="schema-editor-topbar">
+        <div className="schema-editor-title">
+          <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
+          <Text strong style={{ fontSize: 15 }}>
+            {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
+          </Text>
+          {!isNew && (
+            <div className="schema-topbar-meta">
+              <Tag color="blue" style={{ margin: 0 }}>
+                {fieldCount} field{fieldCount !== 1 ? "s" : ""}
+              </Tag>
+              {requiredCount > 0 && (
+                <Tag color="red" style={{ margin: 0 }}>{requiredCount} required</Tag>
+              )}
+              <Tooltip title="Classifier keywords used for auto-detection">
+                <Tag
+                  icon={<KeyOutlined />}
+                  color={hints.length ? "geekblue" : "default"}
+                  style={{ margin: 0, cursor: "pointer" }}
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  {hints.length} keyword{hints.length !== 1 ? "s" : ""}
+                </Tag>
+              </Tooltip>
+            </div>
+          )}
+        </div>
+
+        <Space size={6}>
+          <Tooltip title="Edit schema ID and classifier keywords">
             <Button
-              type="primary"
               size="small"
-              icon={<SaveOutlined />}
-              loading={saving}
-              onClick={handleSaveSchema}
+              icon={<SettingOutlined />}
+              onClick={() => setSettingsOpen(true)}
             >
-              Save Schema
+              Settings
             </Button>
-          </Space>
-        </div>
-
-        <Divider style={{ margin: "14px 0 18px" }} />
-
-        {/* Identity section */}
-        <div className="schema-section-box">
-          <Row gutter={20}>
-            <Col span={10}>
-              <div className="schema-section-label">Document Type ID</div>
-              <Input
-                value={docType}
-                onChange={(e) => { setDocType(e.target.value.toLowerCase().replace(/\s/g, "_")); markDirty(); }}
-                placeholder="e.g. purchase_order"
-                disabled={!isNew}
-                size="small"
-              />
-              <div className="schema-hint">Lowercase, underscores / hyphens, max 64 chars</div>
-            </Col>
-            <Col span={14}>
-              <div className="schema-section-label">
-                Classifier Keywords{" "}
-                <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>
-                  (auto-detection hints)
-                </Text>
-              </div>
-              <Select
-                mode="tags"
-                value={hints}
-                onChange={(v) => { setHints(v); markDirty(); }}
-                placeholder="Type a keyword and press Enter"
-                tokenSeparators={[","]}
-                size="small"
-                style={{ width: "100%" }}
-              />
-              <div className="schema-hint">Phrases that signal this document type in OCR text</div>
-            </Col>
-          </Row>
-        </div>
-
-        {/* Fields header row */}
-        <div className="schema-fields-header">
-          <Space size={8}>
-            <Text strong style={{ fontSize: 13 }}>Fields</Text>
-            <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
-            {requiredCount > 0 && (
-              <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
-            )}
-          </Space>
+          </Tooltip>
+          {!isNew && (
+            <Popconfirm
+              title={`Delete '${schema.document_type}'?`}
+              description="This schema file will be permanently removed."
+              onConfirm={() => onDelete(schema.document_type)}
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+            >
+              <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
+            </Popconfirm>
+          )}
           <Button
-            type="dashed"
+            type="primary"
             size="small"
-            icon={<PlusOutlined />}
-            onClick={() => setFieldModal({ open: true, row: null })}
+            icon={<SaveOutlined />}
+            loading={saving}
+            onClick={handleSaveSchema}
           >
-            Add Field
+            Save
           </Button>
-        </div>
+        </Space>
       </div>
 
-      {/* Flexible table section — fills remaining height, paginates based on space */}
+      {/* ── Fields header + table (fills all remaining height) ──────────── */}
+      <div className="schema-fields-header">
+        <Space size={8}>
+          <Text strong style={{ fontSize: 13 }}>Fields</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
+          {requiredCount > 0 && (
+            <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
+          )}
+        </Space>
+        <Button
+          type="dashed"
+          size="small"
+          icon={<PlusOutlined />}
+          onClick={() => setFieldModal({ open: true, row: null })}
+        >
+          Add Field
+        </Button>
+      </div>
+
       <div className="schema-editor-table-wrap" ref={tableWrapRef}>
         <Table
           dataSource={rows}
           rowKey="name"
           columns={columns}
           size="small"
-          pagination={
-            rows.length > pageSize
-              ? { pageSize, hideOnSinglePage: false, size: "small", showSizeChanger: false }
-              : false
-          }
-          scroll={{ x: 520 }}
+          pagination={{ pageSize: 10, hideOnSinglePage: true, size: "small", showSizeChanger: false }}
+          scroll={{ y: scrollY }}
           locale={{
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No fields yet — click Add Field above"
-                style={{ margin: "24px 0" }}
+                description="No fields yet — click Add Field to get started"
+                style={{ margin: "32px 0" }}
               />
             ),
           }}
         />
       </div>
+
+      {/* ── Schema Settings Modal ────────────────────────────────────────── */}
+      <Modal
+        title={
+          <Space size={8}>
+            <SettingOutlined style={{ color: "#1677ff" }} />
+            <span>Schema Settings</span>
+          </Space>
+        }
+        open={settingsOpen}
+        onCancel={() => setSettingsOpen(false)}
+        footer={[
+          <Button key="close" onClick={() => setSettingsOpen(false)}>Close</Button>,
+        ]}
+        width={520}
+        destroyOnHide
+      >
+        <div className="schema-settings-modal-body">
+          <div className="schema-section-label">Document Type ID</div>
+          <Input
+            value={docType}
+            onChange={(e) => { setDocType(e.target.value.toLowerCase().replace(/\s/g, "_")); markDirty(); }}
+            placeholder="e.g. purchase_order"
+            disabled={!isNew}
+            size="small"
+            style={{ marginBottom: 4 }}
+          />
+          <div className="schema-hint" style={{ marginBottom: 20 }}>
+            Lowercase, underscores / hyphens, max 64 chars
+          </div>
+
+          <div className="schema-section-label">
+            Classifier Keywords{" "}
+            <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>(auto-detection hints)</Text>
+          </div>
+          <Select
+            mode="tags"
+            value={hints}
+            onChange={(v) => { setHints(v); markDirty(); }}
+            placeholder="Type a keyword and press Enter"
+            tokenSeparators={[","]}
+            style={{ width: "100%" }}
+          />
+          <div className="schema-hint">
+            Phrases that signal this document type in OCR text
+          </div>
+        </div>
+      </Modal>
 
       <FieldEditorModal
         open={fieldModal.open}
@@ -636,15 +674,24 @@ export default function SchemaBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [switching, setSwitching] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [testPanelOpen, setTestPanelOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [testPanelOpen, setTestPanelOpen] = useState(false);
 
   const fetchSchemas = useCallback(async () => {
     setLoading(true);
     try {
       const data = await getSchemas();
       setSchemas(data);
+      // Auto-select first schema on initial load
+      setSelected((prev) => {
+        if (prev === null) {
+          const keys = Object.keys(data).sort();
+          return keys.length > 0 ? keys[0] : null;
+        }
+        return prev;
+      });
     } catch (e) {
       message.error("Failed to load schemas: " + e.message);
     } finally {
@@ -657,6 +704,13 @@ export default function SchemaBuilderPage() {
   useEffect(() => {
     reloadSchemas().catch(() => {}).then(() => fetchSchemas());
   }, [fetchSchemas]);
+
+  // Clear skeleton after selection — data is already in memory, just visual feedback
+  useEffect(() => {
+    if (!switching) return;
+    const t = setTimeout(() => setSwitching(false), 180);
+    return () => clearTimeout(t);
+  }, [switching]);
 
   const handleRefresh = async () => {
     setLoading(true);
@@ -809,7 +863,12 @@ export default function SchemaBuilderPage() {
                       <div
                         key={t}
                         className={`schema-sidebar-item${isActive ? " active" : ""}`}
-                        onClick={() => setSelected(t)}
+                        onClick={() => {
+                          if (!isActive) {
+                            setSwitching(true);
+                            setSelected(t);
+                          }
+                        }}
                         title={t}
                       >
                         <div className="schema-sidebar-item-name">
@@ -837,7 +896,12 @@ export default function SchemaBuilderPage() {
 
         {/* Right content */}
         <div className="schema-main">
-          {selected == null ? (
+          {loading && selected === null ? (
+            <div className="schema-editor-skeleton">
+              <Skeleton active paragraph={{ rows: 1 }} style={{ marginBottom: 12 }} />
+              <Skeleton active paragraph={{ rows: 8 }} />
+            </div>
+          ) : selected == null ? (
             <div className="schema-main-empty">
               <ApartmentOutlined style={{ fontSize: 52, color: "#e8e8e8" }} />
               <Text type="secondary" style={{ fontSize: 14 }}>
@@ -855,13 +919,20 @@ export default function SchemaBuilderPage() {
           ) : (
             <div className="schema-main-panels">
               <div className="schema-editor-panel">
-                <SchemaEditor
-                  key={selected}
-                  schema={selected === "__new__" ? null : schemas[selected]}
-                  onSave={handleSave}
-                  onDelete={handleDelete}
-                  saving={saving}
-                />
+                {(switching || (loading && selected !== "__new__")) ? (
+                  <div className="schema-editor-skeleton">
+                    <Skeleton active paragraph={{ rows: 1 }} style={{ marginBottom: 12 }} />
+                    <Skeleton active paragraph={{ rows: 8 }} />
+                  </div>
+                ) : (
+                  <SchemaEditor
+                    key={selected}
+                    schema={selected === "__new__" ? null : schemas[selected]}
+                    onSave={handleSave}
+                    onDelete={handleDelete}
+                    saving={saving}
+                  />
+                )}
               </div>
               {selected !== "__new__" && (
                 <div className={`schema-test-panel${testPanelOpen ? "" : " collapsed"}`}>
