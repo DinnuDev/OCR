@@ -193,8 +193,26 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
   const [hints, setHints] = useState(schema?.classifier_hints || []);
   const [rows, setRows] = useState(fieldsToRows(schema?.fields));
   const [fieldModal, setFieldModal] = useState({ open: false, row: null });
+  const [pageSize, setPageSize] = useState(8);
+  const tableWrapRef = useRef(null);
   const isNew = !schema?.document_type;
   const isDirty = useRef(false);
+
+  // Compute how many table rows fit in the available vertical space
+  useEffect(() => {
+    const el = tableWrapRef.current;
+    if (!el) return;
+    const compute = () => {
+      const h = el.getBoundingClientRect().height;
+      // AntD small table: header ≈39px, row ≈38px, pagination bar ≈40px
+      const ps = Math.max(1, Math.floor((h - 39 - 40) / 38));
+      setPageSize(ps);
+    };
+    compute();
+    const obs = new ResizeObserver(compute);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     setDocType(schema?.document_type || "");
@@ -321,117 +339,126 @@ function SchemaEditor({ schema, onSave, onDelete, saving }) {
 
   return (
     <div className="schema-editor">
-      {/* Header bar */}
-      <div className="schema-editor-toolbar">
-        <div className="schema-editor-title">
-          <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
-          <Text strong style={{ fontSize: 15 }}>
-            {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
-          </Text>
-          {!isNew && (
-            <Space size={6}>
-              <Tag color="blue">{fieldCount} field{fieldCount !== 1 ? "s" : ""}</Tag>
-              {requiredCount > 0 && <Tag color="red">{requiredCount} required</Tag>}
-            </Space>
-          )}
-        </div>
-        <Space>
-          {!isNew && (
-            <Popconfirm
-              title={`Delete '${schema.document_type}'?`}
-              description="This schema file will be permanently removed."
-              onConfirm={() => onDelete(schema.document_type)}
-              okText="Delete"
-              okButtonProps={{ danger: true }}
+      {/* Fixed top section: toolbar + metadata + fields header */}
+      <div className="schema-editor-fixed">
+        <div className="schema-editor-toolbar">
+          <div className="schema-editor-title">
+            <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
+            <Text strong style={{ fontSize: 15 }}>
+              {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
+            </Text>
+            {!isNew && (
+              <Space size={6}>
+                <Tag color="blue">{fieldCount} field{fieldCount !== 1 ? "s" : ""}</Tag>
+                {requiredCount > 0 && <Tag color="red">{requiredCount} required</Tag>}
+              </Space>
+            )}
+          </div>
+          <Space>
+            {!isNew && (
+              <Popconfirm
+                title={`Delete '${schema.document_type}'?`}
+                description="This schema file will be permanently removed."
+                onConfirm={() => onDelete(schema.document_type)}
+                okText="Delete"
+                okButtonProps={{ danger: true }}
+              >
+                <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
+              </Popconfirm>
+            )}
+            <Button
+              type="primary"
+              size="small"
+              icon={<SaveOutlined />}
+              loading={saving}
+              onClick={handleSaveSchema}
             >
-              <Button danger size="small" icon={<DeleteOutlined />}>Delete</Button>
-            </Popconfirm>
-          )}
+              Save Schema
+            </Button>
+          </Space>
+        </div>
+
+        <Divider style={{ margin: "14px 0 18px" }} />
+
+        {/* Identity section */}
+        <div className="schema-section-box">
+          <Row gutter={20}>
+            <Col span={10}>
+              <div className="schema-section-label">Document Type ID</div>
+              <Input
+                value={docType}
+                onChange={(e) => { setDocType(e.target.value.toLowerCase().replace(/\s/g, "_")); markDirty(); }}
+                placeholder="e.g. purchase_order"
+                disabled={!isNew}
+                size="small"
+              />
+              <div className="schema-hint">Lowercase, underscores / hyphens, max 64 chars</div>
+            </Col>
+            <Col span={14}>
+              <div className="schema-section-label">
+                Classifier Keywords{" "}
+                <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>
+                  (auto-detection hints)
+                </Text>
+              </div>
+              <Select
+                mode="tags"
+                value={hints}
+                onChange={(v) => { setHints(v); markDirty(); }}
+                placeholder="Type a keyword and press Enter"
+                tokenSeparators={[","]}
+                size="small"
+                style={{ width: "100%" }}
+              />
+              <div className="schema-hint">Phrases that signal this document type in OCR text</div>
+            </Col>
+          </Row>
+        </div>
+
+        {/* Fields header row */}
+        <div className="schema-fields-header">
+          <Space size={8}>
+            <Text strong style={{ fontSize: 13 }}>Fields</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
+            {requiredCount > 0 && (
+              <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
+            )}
+          </Space>
           <Button
-            type="primary"
+            type="dashed"
             size="small"
-            icon={<SaveOutlined />}
-            loading={saving}
-            onClick={handleSaveSchema}
+            icon={<PlusOutlined />}
+            onClick={() => setFieldModal({ open: true, row: null })}
           >
-            Save Schema
+            Add Field
           </Button>
-        </Space>
+        </div>
       </div>
 
-      <Divider style={{ margin: "14px 0 18px" }} />
-
-      {/* Identity section */}
-      <div className="schema-section-box">
-        <Row gutter={20}>
-          <Col span={10}>
-            <div className="schema-section-label">Document Type ID</div>
-            <Input
-              value={docType}
-              onChange={(e) => { setDocType(e.target.value.toLowerCase().replace(/\s/g, "_")); markDirty(); }}
-              placeholder="e.g. purchase_order"
-              disabled={!isNew}
-              size="small"
-            />
-            <div className="schema-hint">Lowercase, underscores / hyphens, max 64 chars</div>
-          </Col>
-          <Col span={14}>
-            <div className="schema-section-label">
-              Classifier Keywords{" "}
-              <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>
-                (auto-detection hints)
-              </Text>
-            </div>
-            <Select
-              mode="tags"
-              value={hints}
-              onChange={(v) => { setHints(v); markDirty(); }}
-              placeholder="Type a keyword and press Enter"
-              tokenSeparators={[","]}
-              size="small"
-              style={{ width: "100%" }}
-            />
-            <div className="schema-hint">Phrases that signal this document type in OCR text</div>
-          </Col>
-        </Row>
-      </div>
-
-      {/* Fields */}
-      <div className="schema-fields-header">
-        <Space size={8}>
-          <Text strong style={{ fontSize: 13 }}>Fields</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>({fieldCount})</Text>
-          {requiredCount > 0 && (
-            <Text type="secondary" style={{ fontSize: 11 }}>&middot; {requiredCount} required</Text>
-          )}
-        </Space>
-        <Button
-          type="dashed"
+      {/* Flexible table section — fills remaining height, paginates based on space */}
+      <div className="schema-editor-table-wrap" ref={tableWrapRef}>
+        <Table
+          dataSource={rows}
+          rowKey="name"
+          columns={columns}
           size="small"
-          icon={<PlusOutlined />}
-          onClick={() => setFieldModal({ open: true, row: null })}
-        >
-          Add Field
-        </Button>
+          pagination={
+            rows.length > pageSize
+              ? { pageSize, hideOnSinglePage: false, size: "small", showSizeChanger: false }
+              : false
+          }
+          scroll={{ x: 520 }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="No fields yet — click Add Field above"
+                style={{ margin: "24px 0" }}
+              />
+            ),
+          }}
+        />
       </div>
-
-      <Table
-        dataSource={rows}
-        rowKey="name"
-        columns={columns}
-        size="small"
-        pagination={false}
-        scroll={{ x: 520 }}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="No fields yet — click Add Field above"
-              style={{ margin: "24px 0" }}
-            />
-          ),
-        }}
-      />
 
       <FieldEditorModal
         open={fieldModal.open}

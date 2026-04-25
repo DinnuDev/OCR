@@ -9,6 +9,8 @@ import {
   FileWordOutlined,
   InboxOutlined,
   LoadingOutlined,
+  SyncOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import {
   Upload as AntUpload,
@@ -22,11 +24,22 @@ import {
   Row,
   Space,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { uploadDocument } from "../services/documentService";
+import {
+  pollDocumentStatus,
+  uploadDocument,
+} from "../services/documentService";
+import {
+  addFile,
+  markInterrupted,
+  removeFile,
+  updateFile,
+} from "../store/uploadSlice";
 
 const { Title, Text, Paragraph } = Typography;
 const { Dragger } = AntUpload;
@@ -56,58 +69,97 @@ const supportedFormats = [
 
 export default function UploadPage() {
   const navigate = useNavigate();
-  const [fileList, setFileList] = useState([]);
+  const dispatch = useDispatch();
+  const queue = useSelector((state) => state.upload.queue);
 
-  const processFile = useCallback(async (file) => {
-    const fileEntry = {
-      uid: file.uid || `${Date.now()}-${Math.random()}`,
-      name: file.name,
-      size: file.size,
-      status: "uploading",
-      percent: 0,
-      originFileObj: file,
-    };
+  // Capture the queue at mount time so the resume effect can iterate the
+  // persisted state without a stale-closure warning.
+  const queueAtMount = useRef(queue);
+  // Prevent double-polling in React StrictMode (effects run twice in dev).
+  const polledSet = useRef(new Set());
 
-    setFileList((prev) => [...prev, fileEntry]);
+  // ── On mount: recover from a previous session ──────────────────────────
+  useEffect(() => {
+    // Any entry stuck in "uploading" had its XHR killed by the refresh.
+    dispatch(markInterrupted());
 
-    try {
-      const result = await uploadDocument(file, (percent) => {
-        setFileList((prev) =>
-          prev.map((f) => (f.uid === fileEntry.uid ? { ...f, percent } : f)),
-        );
+    // Any entry in "processing" already has a server-side document ID —
+    // OCR was running but the tab was closed before it finished.
+    queueAtMount.current
+      .filter((f) => f.status === "processing" && f.documentId)
+      .forEach((f) => {
+        if (polledSet.current.has(f.uid)) return;
+        polledSet.current.add(f.uid);
+
+        message.info(`Resuming OCR for "${f.name}"…`, 3);
+
+        pollDocumentStatus(f.documentId, (pct) =>
+          dispatch(updateFile({ uid: f.uid, percent: pct }))
+        )
+          .then((result) => {
+            dispatch(
+              updateFile({
+                uid: f.uid,
+                status: "done",
+                percent: 100,
+                documentId: result.id,
+              })
+            );
+            message.success(`"${f.name}" processing complete`);
+          })
+          .catch((err) => {
+            dispatch(
+              updateFile({ uid: f.uid, status: "error", error: err.message })
+            );
+          });
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch]);
 
-      setFileList((prev) =>
-        prev.map((f) =>
-          f.uid === fileEntry.uid
-            ? { ...f, status: "done", percent: 100, documentId: result.id }
-            : f,
-        ),
+  // ── Upload a new file ───────────────────────────────────────────────────
+  const processFile = useCallback(
+    async (file) => {
+      const uid = file.uid || `${Date.now()}-${Math.random()}`;
+
+      // Add to persisted queue immediately (no File object — not serialisable)
+      dispatch(
+        addFile({ uid, name: file.name, size: file.size, status: "uploading", percent: 0 })
       );
 
-      message.success(`${file.name} uploaded and processed successfully`);
-    } catch (error) {
-      setFileList((prev) =>
-        prev.map((f) =>
-          f.uid === fileEntry.uid
-            ? { ...f, status: "error", percent: 0, error: error.message }
-            : f,
-        ),
-      );
-      message.error(`${file.name} upload failed: ${error.message}`);
-    }
-  }, []);
+      try {
+        const result = await uploadDocument(
+          file,
+          // onProgress: drives the progress bar throughout the whole lifecycle
+          (percent) => dispatch(updateFile({ uid, percent })),
+          // onFileCreated: called as soon as the server assigns a document ID.
+          // We persist it immediately so a refresh during OCR can be resumed.
+          (docId) =>
+            dispatch(updateFile({ uid, documentId: docId, status: "processing" }))
+        );
+
+        dispatch(
+          updateFile({ uid, status: "done", percent: 100, documentId: result.id })
+        );
+        message.success(`${file.name} uploaded and processed successfully`);
+      } catch (error) {
+        dispatch(
+          updateFile({ uid, status: "error", percent: 0, error: error.message })
+        );
+        message.error(`${file.name} upload failed: ${error.message}`);
+      }
+    },
+    [dispatch]
+  );
 
   const handleChange = (info) => {
     // Only handle new files being added via drag/select
     if (info.file.status === undefined) {
-      // New file added
       processFile(info.file);
     }
   };
 
-  const handleRemove = (file) => {
-    setFileList((prev) => prev.filter((f) => f.uid !== file.uid));
+  const handleRemove = (uid) => {
+    dispatch(removeFile(uid));
   };
 
   const uploadProps = {
@@ -129,10 +181,10 @@ export default function UploadPage() {
         message.error("File must be smaller than 50MB");
         return AntUpload.LIST_IGNORE;
       }
-      return false; // Prevent default upload
+      return false;
     },
     showUploadList: false,
-    customRequest: () => {}, // Override default behavior
+    customRequest: () => {},
   };
 
   const getFileIcon = (fileName) => {
@@ -163,15 +215,29 @@ export default function UploadPage() {
       case "uploading":
         return (
           <Tag icon={<LoadingOutlined spin />} color="processing">
-            Processing
+            Uploading
           </Tag>
+        );
+      case "processing":
+        return (
+          <Tag icon={<SyncOutlined spin />} color="processing">
+            OCR Running
+          </Tag>
+        );
+      case "interrupted":
+        return (
+          <Tooltip title="Upload was interrupted. Re-upload the file.">
+            <Tag icon={<WarningOutlined />} color="warning">
+              Interrupted
+            </Tag>
+          </Tooltip>
         );
       default:
         return <Tag>Pending</Tag>;
     }
   };
 
-  const completedFiles = fileList.filter((f) => f.status === "done");
+  const completedFiles = queue.filter((f) => f.status === "done");
 
   return (
     <div>
@@ -199,7 +265,7 @@ export default function UploadPage() {
               </p>
             </Dragger>
 
-            {fileList.length > 0 && (
+            {queue.length > 0 && (
               <>
                 <Divider style={{ margin: '24px 0' }} />
                 <div
@@ -210,7 +276,7 @@ export default function UploadPage() {
                     marginBottom: 20,
                   }}
                 >
-                  <Text strong style={{ fontSize: 15 }}>Upload Queue ({fileList.length})</Text>
+                  <Text strong style={{ fontSize: 15 }}>Upload Queue ({queue.length})</Text>
                   {completedFiles.length > 0 && (
                     <Button
                       type="primary"
@@ -222,7 +288,7 @@ export default function UploadPage() {
                   )}
                 </div>
                 <List
-                  dataSource={fileList}
+                  dataSource={queue}
                   renderItem={(file) => (
                     <List.Item
                       actions={[
@@ -241,7 +307,7 @@ export default function UploadPage() {
                           type="text"
                           danger
                           icon={<DeleteOutlined />}
-                          onClick={() => handleRemove(file)}
+                          onClick={() => handleRemove(file.uid)}
                         />,
                       ].filter(Boolean)}
                     >
@@ -260,8 +326,11 @@ export default function UploadPage() {
                             <Text type="secondary">
                               {(file.size / 1024 / 1024).toFixed(2)} MB
                             </Text>
-                            {file.status === "uploading" && (
+                            {(file.status === "uploading" || file.status === "processing") && (
                               <Progress percent={file.percent} size="small" />
+                            )}
+                            {file.status === "error" && file.error && (
+                              <Text type="danger" style={{ fontSize: 11 }}>{file.error}</Text>
                             )}
                           </Space>
                         }

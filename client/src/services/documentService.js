@@ -47,7 +47,7 @@ const _pollStatus = (id, onProgress) =>
     tick();
   });
 
-export const uploadDocument = async (file, onProgress) => {
+export const uploadDocument = async (file, onProgress, onFileCreated) => {
   const formData = new FormData();
   formData.append("file", file);
 
@@ -67,6 +67,8 @@ export const uploadDocument = async (file, onProgress) => {
         try {
           const result = JSON.parse(xhr.responseText);
           onProgress?.(52); // file received — OCR starting
+          // Notify caller so the document ID can be persisted before polling
+          onFileCreated?.(result.id);
           resolve(result);
         } catch {
           reject(new Error("Invalid response from server"));
@@ -102,6 +104,13 @@ export const uploadDocument = async (file, onProgress) => {
     url: `/viewer/${uploadResult.id}`,
   };
 };
+
+/**
+ * Resume OCR polling for a document that was already uploaded.
+ * Used to recover in-progress sessions after a page refresh.
+ */
+export const pollDocumentStatus = (id, onProgress) =>
+  _pollStatus(id, onProgress);
 
 /**
  * Get all documents from the server
