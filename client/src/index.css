@@ -48,7 +48,7 @@
   --transition-normal: 0.3s ease;
 
   /* Layout tokens */
-  --header-height: 64px;
+  --header-height: 80px;
   --sider-width: 220px;
   --sider-width-sm: 80px;
 
@@ -86,15 +86,22 @@
 }
 
 /* ── Base ── */
+html {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  height: 100%;
+  overflow: hidden;
   background-color: #f0f2f5;
 }
 
 #root {
-  min-height: 100vh;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* ── Scrollbars ── */
@@ -176,7 +183,7 @@ body {
   :root {
     --content-padding: 8px;
     --content-margin: 12px;
-    --header-height: 56px;
+    --header-height: 64px;
   }
 
   body {
@@ -202,7 +209,7 @@ body {
   :root {
     --content-padding: 8px;
     --content-margin: 8px;
-    --header-height: 50px;
+    --header-height: 56px;
   }
 }
 

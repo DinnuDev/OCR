@@ -51,6 +51,7 @@ import {
   setUserPreferences,
   updateMyProfile,
 } from "../services/authService";
+import SingularitySVG from "../assets/singularity.jsx";
 import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
@@ -609,7 +610,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, token, signOut, refreshUser } = useAuth();
-  const { setTheme } = useTheme();
+  const { isDark, setTheme } = useTheme();
   const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
   // Build sidebar menu items dynamically from RBAC-allowed routes
@@ -868,6 +869,12 @@ export default function AppLayout() {
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => saveCollapsed(!collapsed)}
+            />
+          </div>
+
+          <div className="app-header-logo">
+            <SingularitySVG
+              className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
             />
           </div>
 

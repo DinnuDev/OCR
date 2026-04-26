@@ -1,10 +1,14 @@
 /* ===== App Layout ===== */
 .app-layout {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .app-layout-main {
-  overflow-x: hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
 
 .app-sider {
@@ -54,6 +58,8 @@
 .app-header {
   background: #fff !important;
   padding: 0 var(--content-padding) !important;
+  height: var(--header-height, 80px) !important;
+  line-height: var(--header-height, 80px) !important;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,12 +69,56 @@
   z-index: 100;
 }
 
+.app-header-logo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  width: 70%;
+  height: calc(var(--header-height, 80px) - 16px);
+}
+
+.app-header-logo-svg {
+  width: 250%;
+  height: 100%;
+  display: block;
+}
+
+html[data-theme="dark"] .app-header-logo-svg {
+  filter: brightness(0) invert(1);
+}
+
+html[data-theme="dark"] .app-header-logo-svg .sg-bg {
+  fill: none;
+}
+
+@media (max-width: 768px) {
+  .app-header-logo {
+    width: 80%;
+    height: calc(var(--header-height, 64px) - 16px);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-header-logo {
+    width: 80%;
+    height: calc(var(--header-height, 56px) - 14px);
+  }
+}
+
 .app-content {
   margin: var(--content-margin);
   padding: var(--content-padding);
   background: transparent;
   border-radius: 0;
-  min-height: calc(100vh - var(--header-height) - var(--content-margin) * 2);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .app-breadcrumb-bar {
@@ -294,8 +344,8 @@ div:hover > .profile-avatar-overlay { opacity: 1 !important; }
   /* Header shrinks on mobile */
   .app-header {
     padding: 0 12px !important;
-    height: 56px !important;
-    line-height: 56px !important;
+    height: 64px !important;
+    line-height: 64px !important;
   }
 
   /* Content fills full width when sidebar is hidden */
@@ -515,8 +565,8 @@ html[data-theme="dark"] .fab-btn:hover {
   /* Header even more compact on very small screens */
   .app-header {
     padding: 0 10px !important;
-    height: 50px !important;
-    line-height: 50px !important;
+    height: 56px !important;
+    line-height: 56px !important;
   }
 
   .app-content {
