@@ -37,6 +37,7 @@ import {
   SortAscendingOutlined,
   AppstoreOutlined,
   BarsOutlined,
+  TableOutlined,
   ThunderboltFilled,
   ThunderboltOutlined,
   WarningFilled,
@@ -629,7 +630,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
     return 0;
   });
 
-  const viewMode = gridView || "grid";
+  const viewMode = gridView || "card";
 
   if (loading) {
     return (
@@ -646,29 +647,106 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
   }
 
   return (
-    <div className="rb-landing">
-      <div className={viewMode === "list" ? "rb-cards-list" : "rb-cards-grid"}>
-        {/* Add new rule CTA — always first */}
-        <div className="rb-dt-card rb-dt-card-new"
-          onClick={() => onAddRule(null)} role="button" tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}>
-          <div className="rb-dt-card-new-icon">
-            <PlusOutlined />
+    <div className={viewMode === "table" ? "rb-landing rb-landing--table" : "rb-landing"}>
+      {viewMode === "table" ? (
+        <div className="rb-cards-table">
+          <div className="rb-table-head">
+            <span className="rb-table-col-name">Document Type</span>
+            <span className="rb-table-col-rules">Rules</span>
+            <span className="rb-table-col-active">Active</span>
+            <span className="rb-table-col-inactive">Off</span>
+            <span className="rb-table-col-conditions">Conditions</span>
+            <span className="rb-table-col-decisions">Decisions</span>
+            <span className="rb-table-col-actions"></span>
           </div>
-          <div className="rb-dt-card-new-label">New Rule</div>
-          <div className="rb-dt-card-new-hint">Create from scratch</div>
+          <div className="rb-table-body">
+          <div
+            className="rb-table-row rb-table-row-new"
+            onClick={() => onAddRule(null)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}
+          >
+            <span className="rb-table-col-name"><PlusOutlined style={{ marginRight: 6 }} />New Rule</span>
+            <span className="rb-table-col-rules">—</span>
+            <span className="rb-table-col-active">—</span>
+            <span className="rb-table-col-inactive">—</span>
+            <span className="rb-table-col-conditions">—</span>
+            <span className="rb-table-col-decisions"></span>
+            <span className="rb-table-col-actions"></span>
+          </div>
+          {sorted.map((dt) => {
+            const dtRules = rulesByType(dt);
+            const activeCount   = dtRules.filter((r) => r.is_active).length;
+            const inactiveCount = dtRules.length - activeCount;
+            const totalConds    = dtRules.reduce((sum, r) => sum + countConditions(r.conditions), 0);
+            const breakdown = dtRules.reduce((acc, r) => {
+              const k = decisionKey(r.actions?.decision);
+              acc[k] = (acc[k] || 0) + 1;
+              return acc;
+            }, {});
+            const decisionPills = [
+              { key: "approve",       label: "Approve", color: "#52c41a" },
+              { key: "reject",        label: "Reject",  color: "#ff4d4f" },
+              { key: "flag",          label: "Flag",    color: "#faad14" },
+              { key: "manual_review", label: "Review",  color: "#fa8c16" },
+            ].filter((d) => breakdown[d.key] > 0);
+            return (
+              <div key={dt} className="rb-table-row" onClick={() => onSelect(dt)}>
+                <span className="rb-table-col-name">{dt}</span>
+                <span className="rb-table-col-rules">{dtRules.length}</span>
+                <span className="rb-table-col-active">{activeCount}</span>
+                <span className="rb-table-col-inactive" style={{ color: inactiveCount > 0 ? "#8c8c8c" : "transparent" }}>{inactiveCount || 0}</span>
+                <span className="rb-table-col-conditions" style={{ color: "var(--text-secondary, #888)" }}>{totalConds > 0 ? totalConds : "—"}</span>
+                <span className="rb-table-col-decisions">
+                  {decisionPills.length > 0 ? (
+                    <span className="rb-table-decisions">
+                      {decisionPills.map((d) => (
+                        <span key={d.key} className="rb-table-decision-pill">
+                          <span className="rb-table-decision-dot" style={{ background: d.color }} />
+                          {breakdown[d.key]} {d.label}
+                        </span>
+                      ))}
+                    </span>
+                  ) : <span style={{ color: "var(--text-secondary, #888)", fontSize: 12 }}>—</span>}
+                </span>
+                <span className="rb-table-col-actions" onClick={(e) => e.stopPropagation()}>
+                  <button className="rb-dt-card-add-btn" onClick={() => onAddRule(dt)}>
+                    <PlusOutlined /><span className="rb-dt-btn-label">Add rule</span>
+                  </button>
+                  <button className="rb-dt-card-del-btn" onClick={() => onSoftDelete(dt)}>
+                    <DeleteOutlined />
+                  </button>
+                </span>
+              </div>
+            );
+          })}
+          </div>
         </div>
-        {sorted.map((dt) => (
-          <DocTypeCard
-            key={dt}
-            docType={dt}
-            rules={rulesByType(dt)}
-            onClick={() => onSelect(dt)}
-            onAddRule={onAddRule}
-            onDelete={onSoftDelete}
-          />
-        ))}
-      </div>
+      ) : (
+        <div className={viewMode === "list" ? "rb-cards-list" : "rb-cards-grid"}>
+          {/* Add new rule CTA — always first */}
+          <div className="rb-dt-card rb-dt-card-new"
+            onClick={() => onAddRule(null)} role="button" tabIndex={0}
+            onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}>
+            <div className="rb-dt-card-new-icon">
+              <PlusOutlined />
+            </div>
+            <div className="rb-dt-card-new-label">New Rule</div>
+            <div className="rb-dt-card-new-hint">Create from scratch</div>
+          </div>
+          {sorted.map((dt) => (
+            <DocTypeCard
+              key={dt}
+              docType={dt}
+              rules={rulesByType(dt)}
+              onClick={() => onSelect(dt)}
+              onAddRule={onAddRule}
+              onDelete={onSoftDelete}
+            />
+          ))}
+        </div>
+      )}
 
       {/* ── Recycle bin ── */}
       {deletedRules && deletedRules.length > 0 && (
@@ -739,7 +817,7 @@ export default function RuleBuilder() {
   const [deletedRules, setDeletedRules] = useState([]);
   const [gridSearch, setGridSearch]   = useState("");
   const [gridSort, setGridSort]       = useState("name");
-  const [gridView, setGridView]       = useState("grid");
+  const [gridView, setGridView]       = useState("card");
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -969,9 +1047,16 @@ export default function RuleBuilder() {
             />
             <div className="rb-landing-view-toggle">
               <button
-                className={`rb-view-btn${gridView === "grid" ? " rb-view-btn-active" : ""}`}
-                onClick={() => setGridView("grid")}
-                title="Grid view"
+                className={`rb-view-btn${gridView === "table" ? " rb-view-btn-active" : ""}`}
+                onClick={() => setGridView("table")}
+                title="Table view"
+              >
+                <TableOutlined />
+              </button>
+              <button
+                className={`rb-view-btn${gridView === "card" ? " rb-view-btn-active" : ""}`}
+                onClick={() => setGridView("card")}
+                title="Card view"
               >
                 <AppstoreOutlined />
               </button>

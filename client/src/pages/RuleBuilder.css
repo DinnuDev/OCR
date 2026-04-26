@@ -1072,6 +1072,14 @@ html[data-theme="dark"] .rb-drawer-section {
   padding: 4px 2px 24px;
 }
 
+/* Table view — landing scrolls via table body, not outer wrapper */
+.rb-landing--table {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
 .rb-landing-header {
   display: flex;
   align-items: center;
@@ -1092,6 +1100,159 @@ html[data-theme="dark"] .rb-drawer-section {
   gap: 18px;
 }
 
+/* Table view */
+.rb-cards-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-primary, #e8e8e8);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rb-table-head {
+  display: grid;
+  grid-template-columns: 1fr 60px 60px 60px 80px 1fr 160px;
+  padding: 10px 16px;
+  background: var(--surface-section, #f5f5f5);
+  border-bottom: 1px solid var(--border-primary, #e8e8e8);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #888);
+  flex-shrink: 0;
+  min-width: 640px;
+}
+
+.rb-table-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.rb-table-row {
+  display: grid;
+  grid-template-columns: 1fr 60px 60px 60px 80px 1fr 160px;
+  padding: 11px 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-primary, #e8e8e8);
+  cursor: pointer;
+  transition: background 0.15s;
+  font-size: 13px;
+  color: var(--text-primary, #222);
+  min-width: 640px;
+}
+
+.rb-table-row:last-child {
+  border-bottom: none;
+}
+
+.rb-table-row:hover {
+  background: var(--surface-hover, rgba(47, 84, 235, 0.04));
+}
+
+.rb-table-row-new {
+  color: var(--text-secondary, #888);
+  cursor: pointer;
+}
+
+.rb-table-row-new:hover {
+  background: rgba(47, 84, 235, 0.04);
+  color: #2f54eb;
+}
+
+.rb-table-col-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-table-col-rules,
+.rb-table-col-active,
+.rb-table-col-inactive,
+.rb-table-col-conditions {
+  text-align: center;
+  color: var(--text-secondary, #888);
+  font-size: 13px;
+}
+
+.rb-table-col-active {
+  color: #52c41a;
+}
+
+.rb-table-col-decisions {
+  overflow: hidden;
+}
+
+.rb-table-decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rb-table-decision-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface-section, #f5f5f5);
+  color: var(--text-secondary, #555);
+  white-space: nowrap;
+}
+
+.rb-table-decision-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rb-table-col-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* Dark theme — table view */
+html[data-theme="dark"] .rb-cards-table {
+  border-color: #2e2e46;
+}
+
+html[data-theme="dark"] .rb-table-head {
+  background: #1a1a2e;
+  border-color: #2e2e46;
+}
+
+html[data-theme="dark"] .rb-table-row {
+  border-color: #2e2e46;
+  color: var(--text-primary, #e2e8f0);
+}
+
+html[data-theme="dark"] .rb-table-body {
+  scrollbar-color: #3a3a5c transparent;
+}
+
+html[data-theme="dark"] .rb-table-row:hover {
+  background: rgba(129, 140, 248, 0.06);
+}
+
+html[data-theme="dark"] .rb-table-row-new:hover {
+  color: #818cf8;
+}
+
+html[data-theme="dark"] .rb-table-decision-pill {
+  background: #1e1e36;
+  color: #a0a0b8;
+}
+
 /* List view */
 .rb-cards-list {
   display: flex;
@@ -1099,12 +1260,14 @@ html[data-theme="dark"] .rb-drawer-section {
   gap: 8px;
 }
 
+/* ── List row — single horizontal line on desktop ── */
 .rb-cards-list .rb-dt-card {
   min-height: unset;
   flex-direction: row;
   align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 12px 16px;
 }
 
 .rb-cards-list .rb-dt-card-header {
@@ -1112,14 +1275,28 @@ html[data-theme="dark"] .rb-drawer-section {
   min-width: 0;
 }
 
+/* Scale down the big stat numbers in row mode */
 .rb-cards-list .rb-dt-card-stats {
   flex-shrink: 0;
   margin: 0;
 }
 
+.rb-cards-list .rb-dt-card-stats .rb-dt-stat {
+  padding: 6px 10px;
+}
+
+.rb-cards-list .rb-dt-card-stats .rb-dt-stat-value {
+  font-size: 15px;
+}
+
+.rb-cards-list .rb-dt-card-stats .rb-dt-stat-label {
+  font-size: 9px;
+}
+
 .rb-cards-list .rb-dt-card-decisions {
   flex-shrink: 0;
   margin: 0;
+  max-width: 240px;
 }
 
 .rb-cards-list .rb-dt-card-footer {
@@ -1141,12 +1318,61 @@ html[data-theme="dark"] .rb-drawer-section {
   flex-direction: row;
   min-height: unset;
   justify-content: flex-start;
-  padding: 14px 20px;
+  padding: 12px 16px;
   gap: 12px;
 }
 
 .rb-cards-list .rb-dt-card-new-hint {
   display: none;
+}
+
+/* ── Responsive list row — wrap on small screens ── */
+@media (max-width: 640px) {
+  .rb-cards-list .rb-dt-card {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  /* Header row: icon + title take full width */
+  .rb-cards-list .rb-dt-card-header {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* Footer (actions) floats to right of header on same line using order */
+  .rb-cards-list .rb-dt-card-footer {
+    order: -1;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  /* Wrap header + footer as one top row using a sub-flex trick via order */
+  .rb-cards-list .rb-dt-card {
+    display: flex;
+  }
+
+  /* Stats row: full width below */
+  .rb-cards-list .rb-dt-card-stats {
+    flex: 0 0 auto;
+  }
+
+  /* Decisions: take remaining space */
+  .rb-cards-list .rb-dt-card-decisions {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  /* Hide view-link on mobile — whole card is tappable */
+  .rb-cards-list .rb-dt-card-view-link {
+    display: none;
+  }
+
+  /* New rule card: stays horizontal, compact */
+  .rb-cards-list .rb-dt-card-new {
+    padding: 10px 14px;
+  }
 }
 
 /* Landing toolbar */
@@ -1708,6 +1934,56 @@ html[data-theme="dark"] .rb-page .ant-typography {
     min-height: 360px;
   }
 
+  /* Landing table view — restore normal scroll on mobile */
+  .rb-landing--table {
+    overflow: visible;
+    display: block;
+    padding-bottom: 24px;
+  }
+
+  .rb-cards-table {
+    overflow-x: auto;
+    max-height: none;
+  }
+
+  .rb-table-body {
+    overflow: visible;
+  }
+
+  /* Table header sticky on mobile (within page scroll) */
+  .rb-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  /* Hide less-important columns on medium screens */
+  .rb-table-col-inactive,
+  .rb-table-col-conditions {
+    display: none;
+  }
+
+  .rb-table-head,
+  .rb-table-row {
+    grid-template-columns: 1fr 60px 60px 1fr 150px;
+    min-width: 480px;
+  }
+
+  /* Page header: controls wrap below title */
+  .rb-page-header {
+    align-items: flex-start;
+  }
+
+  .rb-page-header > .ant-space {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .rb-page-header > .ant-space .ant-input-affix-wrapper {
+    flex: 1;
+    min-width: 120px;
+  }
+
   /* Toolbar: search stretches full-width, buttons wrap */
   .rb-toolbar {
     padding: 10px 12px;
@@ -1761,6 +2037,9 @@ html[data-theme="dark"] .rb-page .ant-typography {
     font-size: 11px;
     padding: 2px 8px;
   }
+
+  /* Cards grid: 2 columns */
+  .rb-cards-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
 }
 
 /* ── Drawer full-width on small screens ─────────────────────── */
@@ -1816,6 +2095,25 @@ html[data-theme="dark"] .rb-page .ant-typography {
     flex-wrap: nowrap;
     padding-bottom: 2px;
   }
+
+  /* Table: also hide decisions on very small screens */
+  .rb-table-col-decisions {
+    display: none;
+  }
+
+  .rb-table-head,
+  .rb-table-row {
+    grid-template-columns: 1fr 60px 60px 130px;
+    min-width: 340px;
+  }
+
+  /* Page header: hide sort select, only keep search + view toggle + refresh */
+  .rb-page-header > .ant-space > .ant-space-item:nth-child(2) {
+    display: none;
+  }
+
+  /* Cards grid: single column */
+  .rb-cards-grid { grid-template-columns: 1fr; gap: 12px; }
 }
 
 /* ══════════════════════════════════════════════════════════════
