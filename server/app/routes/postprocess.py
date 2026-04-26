@@ -53,6 +53,7 @@ class ProcessTextRequest(BaseModel):
 class ProcessResult(BaseModel):
     document_type: str
     data: dict
+    candidates: dict = {}
     valid: bool
     errors: list
 

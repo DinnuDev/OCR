@@ -37,6 +37,7 @@ export default function UnifiedViewer({
   onTextSelected,
   ocrText = "",
   highlightText = null,
+  highlightVersion = 0,
   showThumbnails = true,
   showAnnotations = true,
 }) {
@@ -107,9 +108,13 @@ export default function UnifiedViewer({
 
   // Document loaded callback
   const handleDocumentLoad = useCallback(({ numPages, width, height }) => {
-    setLoading(false);
+    // Total-page notification arrives before dimensions (width/height = 0)
     if (numPages) setTotalPages(numPages);
-    if (width && height) setPageDimensions({ width, height });
+    // Clear loading only once we have actual page dimensions
+    if (width && height) {
+      setPageDimensions({ width, height });
+      setLoading(false);
+    }
   }, []);
 
   // Error callback
@@ -142,17 +147,44 @@ export default function UnifiedViewer({
     setShowSearch(false);
   }, []);
 
-  // Auto-navigate to the first page containing the highlighted value
+  // Auto-navigate to the first page containing the highlighted value.
+  // Depends on highlightVersion so re-clicking the same field always re-navigates
+  // even when highlightText hasn't changed (e.g. user scrolled away and clicked again).
   useEffect(() => {
     if (!highlightText?.trim()) return;
+
+    const navigateTo = (tc) => {
+      const lq = highlightText.toLowerCase();
+      const entry = Object.entries(tc).find(([, t]) =>
+        t.toLowerCase().includes(lq)
+      );
+      if (entry) setCurrentPage(Number(entry[0]));
+    };
+
     const tc = rendererRef.current?.getTextContent?.();
-    if (!tc || Object.keys(tc).length === 0) return;
-    const lq = highlightText.toLowerCase();
-    const entry = Object.entries(tc).find(([, text]) =>
-      text.toLowerCase().includes(lq)
-    );
-    if (entry) setCurrentPage(Number(entry[0]));
-  }, [highlightText]);
+    if (tc && Object.keys(tc).length > 0) {
+      navigateTo(tc);
+    } else {
+      // Text not yet extracted for any page — pull all pages then navigate
+      rendererRef.current?.extractAllText?.().then(() => {
+        // textContentRef is always current, so getTextContent() is fresh here
+        const tc2 = rendererRef.current?.getTextContent?.();
+        if (tc2 && Object.keys(tc2).length > 0) navigateTo(tc2);
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightText, highlightVersion]);
+
+  // After page change + highlight: scroll the highlight mark into view
+  useEffect(() => {
+    if (!highlightText?.trim()) return;
+    const timer = setTimeout(() => {
+      const mark = contentRef.current?.querySelector("mark.pdf-text-highlight");
+      if (mark) mark.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 400);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, highlightText, highlightVersion]);
 
   // Keyboard shortcuts
   useEffect(() => {

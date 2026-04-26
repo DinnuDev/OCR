@@ -11,16 +11,27 @@ const PdfRenderer = forwardRef(function PdfRenderer(
   const [pageHeight, setPageHeight] = useState(0);
   const [textContent, setTextContent] = useState({});
   const documentRef = useRef(null);
+  // Stable refs — always reflect latest state values inside async callbacks
+  const numPagesRef = useRef(null);
+  const textContentRef = useRef({});
 
-  const handleDocumentLoadSuccess = ({ numPages }) => {
-    setNumPages(numPages);
+  const handleDocumentLoadSuccess = ({ numPages: n }) => {
+    numPagesRef.current = n;
+    setNumPages(n);
+    // Notify parent of total page count immediately (before any page loads)
+    onLoad?.({ numPages: n, width: 0, height: 0 });
   };
 
   const handlePageLoadSuccess = (pageInfo) => {
     const { width, height } = pageInfo;
     setPageWidth(width);
     setPageHeight(height);
-    onLoad?.({ numPages, width, height });
+    // numPagesRef is always current — avoids stale-closure bug with state
+    onLoad?.({ numPages: numPagesRef.current ?? numPages, width, height });
+    // Auto-extract text so the Page Text tab populates automatically
+    if (documentRef.current) {
+      extractTextContent(documentRef.current, page);
+    }
   };
 
   const handleDocumentLoadError = (error) => {
@@ -34,6 +45,8 @@ const PdfRenderer = forwardRef(function PdfRenderer(
       const pdfPage = await pdfDocument.getPage(pageNum);
       const content = await pdfPage.getTextContent();
       const text = content.items.map((item) => item.str).join(" ");
+      // Keep ref in sync first (immediately available to callers)
+      textContentRef.current = { ...textContentRef.current, [pageNum]: text };
       setTextContent((prev) => ({ ...prev, [pageNum]: text }));
       onTextExtract?.(text, pageNum);
       return text;
@@ -79,11 +92,14 @@ const PdfRenderer = forwardRef(function PdfRenderer(
   // Expose methods via ref
   useImperativeHandle(ref, () => ({
     search,
-    getTextContent: () => textContent,
+    // Always return the ref value — never stale even during async extraction
+    getTextContent: () => textContentRef.current,
     extractAllText: async () => {
       if (!documentRef.current) return;
-      for (let i = 1; i <= numPages; i++) {
-        if (!textContent[i]) {
+      const n = numPagesRef.current;
+      if (!n) return;
+      for (let i = 1; i <= n; i++) {
+        if (!textContentRef.current[i]) {
           await extractTextContent(documentRef.current, i);
         }
       }

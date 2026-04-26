@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from .classifier import classify_document, register_keywords
 from .cleaner import clean_data
-from .extractor import extract_fields
+from .extractor import extract_fields, extract_fields_with_candidates
 from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
@@ -30,7 +30,7 @@ class ProcessResult:
         errors:        List of validation error messages (empty when valid).
     """
 
-    __slots__ = ("document_type", "data", "valid", "errors")
+    __slots__ = ("document_type", "data", "candidates", "valid", "errors")
 
     def __init__(
         self,
@@ -38,9 +38,11 @@ class ProcessResult:
         data: Dict[str, Any],
         valid: bool,
         errors: List[str],
+        candidates: Optional[Dict[str, List[str]]] = None,
     ) -> None:
         self.document_type = document_type
         self.data = data
+        self.candidates: Dict[str, List[str]] = candidates if candidates is not None else {}
         self.valid = valid
         self.errors = errors
 
@@ -48,6 +50,7 @@ class ProcessResult:
         return {
             "document_type": self.document_type,
             "data": self.data,
+            "candidates": self.candidates,
             "valid": self.valid,
             "errors": self.errors,
         }
@@ -130,10 +133,10 @@ class OCRProcessor:
         Returns:
             A :class:`ProcessResult`.
         """
-        raw_fields = extract_fields(text, schema)
+        raw_fields, raw_candidates = extract_fields_with_candidates(text, schema)
         cleaned = clean_data(raw_fields, schema)
         valid, errors = self._validator.validate(cleaned, schema)
-        return ProcessResult(doc_type, cleaned, valid, errors)
+        return ProcessResult(doc_type, cleaned, valid, errors, candidates=raw_candidates)
 
     def _try_all_schemas(self, text: str) -> ProcessResult:
         """

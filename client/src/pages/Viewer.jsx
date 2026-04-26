@@ -61,6 +61,11 @@ export default function Viewer() {
   const [extractError, setExtractError] = useState(null);
   // activeField: { key, value } — the extraction field whose value is highlighted in the doc
   const [activeField, setActiveField] = useState(null);
+  // Incrementing version — bumped on every field click so the viewer always re-navigates
+  // even when the same field (same highlightText value) is clicked after scrolling away.
+  const [highlightVersion, setHighlightVersion] = useState(0);
+  // Per-field candidate selection: key → chosen candidate string
+  const [fieldSelections, setFieldSelections] = useState({});
 
   // Load document info and fetch file as an authenticated blob URL
   useEffect(() => {
@@ -149,6 +154,16 @@ export default function Viewer() {
       loadOCR();
     }
   }, [id, document]);
+
+  // Sync per-field selections whenever a new extraction result arrives
+  useEffect(() => {
+    if (!extractResult) return;
+    const initial = {};
+    Object.entries(extractResult.data || {}).forEach(([k, v]) => {
+      if (v != null) initial[k] = String(v);
+    });
+    setFieldSelections(initial);
+  }, [extractResult]);
 
   // Run extraction for this document
   const handleExtract = async () => {
@@ -308,6 +323,7 @@ export default function Viewer() {
             onTextSelected={handleTextSelected}
             ocrText={ocrText}
             highlightText={activeField?.value ?? null}
+            highlightVersion={highlightVersion}
             showThumbnails={document.pages > 1}
             showAnnotations={true}
           />
@@ -491,40 +507,78 @@ export default function Viewer() {
                               className="extract-descriptions"
                               items={Object.entries(
                                 extractResult.data || {}
-                              ).map(([k, v]) => ({
-                                key: k,
-                                label: (
-                                  <Tooltip title="Click to highlight in document" placement="left">
-                                    <span
-                                      className={`extract-field-label${
-                                        activeField?.key === k ? " extract-field-active" : ""
-                                      }`}
-                                      onClick={() => {
-                                        const val = v != null ? String(v) : null;
-                                        setActiveField(
+                              ).map(([k, v]) => {
+                                const cands = extractResult.candidates?.[k] ?? [];
+                                const selected =
+                                  fieldSelections[k] ??
+                                  (v != null ? String(v) : null);
+                                return {
+                                  key: k,
+                                  label: (
+                                    <Tooltip
+                                      title="Click to highlight in document"
+                                      placement="left"
+                                    >
+                                      <span
+                                        className={`extract-field-label${
                                           activeField?.key === k
-                                            ? null
-                                            : val ? { key: k, value: val } : null
-                                        );
-                                      }}
-                                    >
-                                      {k}
-                                    </span>
-                                  </Tooltip>
-                                ),
-                                children:
-                                  v !== null && v !== undefined ? (
-                                    <span
-                                      className={`extract-field-value`}
-                                    >
-                                      {String(v)}
-                                    </span>
-                                  ) : (
-                                    <span className="extract-field-empty">
-                                      —
-                                    </span>
+                                            ? " extract-field-active"
+                                            : ""
+                                        }`}
+                                        onClick={() => {
+                                          const newField =
+                                            activeField?.key === k
+                                              ? null
+                                              : selected
+                                              ? { key: k, value: selected }
+                                              : null;
+                                          setActiveField(newField);
+                                          if (newField) {
+                                            setHighlightVersion((v) => v + 1);
+                                          }
+                                        }}
+                                      >
+                                        {k}
+                                      </span>
+                                    </Tooltip>
                                   ),
-                              }))}
+                                  children:
+                                    v !== null && v !== undefined ? (
+                                      cands.length > 1 ? (
+                                        <Select
+                                          size="small"
+                                          value={selected}
+                                          options={cands.map((c) => ({
+                                            value: c,
+                                            label: c,
+                                          }))}
+                                          onChange={(newVal) => {
+                                            setFieldSelections((prev) => ({
+                                              ...prev,
+                                              [k]: newVal,
+                                            }));
+                                            setActiveField({
+                                              key: k,
+                                              value: newVal,
+                                            });
+                                            setHighlightVersion((v) => v + 1);
+                                          }}
+                                          style={{ width: "100%" }}
+                                          className="candidate-select"
+                                          popupMatchSelectWidth={false}
+                                        />
+                                      ) : (
+                                        <span className="extract-field-value">
+                                          {selected ?? String(v)}
+                                        </span>
+                                      )
+                                    ) : (
+                                      <span className="extract-field-empty">
+                                        —
+                                      </span>
+                                    ),
+                                };
+                              })}
                             />
                           </div>
                         )}

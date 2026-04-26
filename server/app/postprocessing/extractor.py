@@ -129,3 +129,81 @@ def _clean_match(value: str) -> Optional[str]:
     # Collapse internal whitespace runs to single spaces
     value = re.sub(r"\s{2,}", " ", value).strip()
     return value if value else None
+
+
+# ── Multi-candidate extraction ─────────────────────────────────────────────────
+
+def extract_fields_with_candidates(
+    text: str, schema: dict
+) -> Tuple[Dict[str, Any], Dict[str, List[str]]]:
+    """
+    Like :func:`extract_fields` but also collects *every* candidate value found
+    for each field across all extraction strategies (no early return on first
+    match).
+
+    Args:
+        text:   Normalized OCR text.
+        schema: Parsed schema dictionary.
+
+    Returns:
+        Tuple of:
+
+        - ``data``       — best-match dict (same structure as
+          :func:`extract_fields`; first unique candidate, or ``None``).
+        - ``candidates`` — mapping of field name → ordered list of unique raw
+          candidate strings (may be empty).
+    """
+    fields: dict = schema.get("fields", {})
+    data: Dict[str, Any] = {}
+    candidates: Dict[str, List[str]] = {}
+
+    for field_name, spec in fields.items():
+        raw_cands = _collect_all_candidates(text, spec)
+        # Deduplicate preserving insertion order (case-insensitive key)
+        seen: set = set()
+        unique: List[str] = []
+        for c in raw_cands:
+            key = c.strip().lower()
+            if key and key not in seen:
+                seen.add(key)
+                unique.append(c.strip())
+        candidates[field_name] = unique
+        data[field_name] = unique[0] if unique else None
+
+    return data, candidates
+
+
+def _collect_all_candidates(text: str, spec: dict) -> List[str]:
+    """
+    Run every extraction strategy and collect *all* matches — no early return.
+
+    Args:
+        text: Normalized OCR text.
+        spec: Field specification dict from the schema.
+
+    Returns:
+        List of raw matched strings (may contain duplicates before dedup).
+    """
+    found: List[str] = []
+
+    # Strategy 1: custom regex — collect every non-overlapping match
+    custom_regex = spec.get("regex")
+    if custom_regex:
+        for m in re.finditer(custom_regex, text, re.IGNORECASE):
+            val = m.group(0).strip()
+            if val:
+                found.append(val)
+
+    # Strategy 2: ML NER — single best candidate (gracefully skipped if unavailable)
+    ml_val = ml_extract_field(text, spec)
+    if ml_val:
+        found.append(ml_val)
+
+    # Strategy 3: alias label-value patterns — collect all alias matches
+    aliases: List[str] = spec.get("aliases", [])
+    for alias in aliases:
+        val = _match_label_value(text, alias)
+        if val is not None:
+            found.append(val)
+
+    return found

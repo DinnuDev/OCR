@@ -261,6 +261,63 @@
 
 .extract-descriptions .ant-descriptions-item-content {
   word-break: break-word;
+  vertical-align: middle;
+}
+
+/* Candidate value dropdown inside extraction table */
+.candidate-select .ant-select-selector {
+  font-size: 12px !important;
+  min-height: 24px !important;
+  padding: 0 6px !important;
+}
+
+.candidate-select .ant-select-selection-item {
+  font-size: 12px;
+  line-height: 22px;
+}
+
+/* Multi-candidate indicator badge on field label */
+.extract-field-label-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.candidate-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(47, 84, 235, 0.15);
+  color: #2f54eb;
+  border-radius: 8px;
+  font-size: 10px;
+  padding: 0 5px;
+  height: 14px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+/* Page-change loading shimmer (replaces full overlay for quick transitions) */
+.page-loading-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #2f54eb 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1s infinite;
+  z-index: 20;
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
 }
 
 /* ===== Responsive ===== */
@@ -428,4 +485,15 @@ html[data-theme="dark"] .extract-field-value {
 
 html[data-theme="dark"] .extract-descriptions .ant-descriptions-item-label {
   background: #1a1a1a;
+}
+
+html[data-theme="dark"] .candidate-count-badge {
+  background: rgba(47, 84, 235, 0.25);
+  color: #69b1ff;
+}
+
+html[data-theme="dark"] .candidate-select .ant-select-selector {
+  background: #1e1e1e !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #e0e0e0 !important;
 }
