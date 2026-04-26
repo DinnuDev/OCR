@@ -139,3 +139,16 @@ export async function markAllNotificationsRead(token) {
     })
   );
 }
+
+export async function updateMyProfile(token, data) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/profile`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    })
+  );
+}

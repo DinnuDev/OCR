@@ -3,9 +3,11 @@ import {
   BellOutlined,
   BulbFilled,
   BulbOutlined,
+  CameraOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   CloudServerOutlined,
+  CrownOutlined,
   DashboardOutlined,
   DeleteOutlined,
   DeploymentUnitOutlined,
@@ -24,12 +26,13 @@ import {
   ReloadOutlined,
   SettingOutlined,
   SyncOutlined,
+  TeamOutlined,
   ThunderboltOutlined,
   UploadOutlined,
   UserOutlined,
   WarningFilled,
 } from "@ant-design/icons";
-import { Badge, Breadcrumb, Button, Divider, Drawer, Empty, Layout, Menu, Progress, Select, Space, Tag, Tooltip, Typography } from "antd";
+import { Avatar, Badge, Breadcrumb, Button, Divider, Drawer, Empty, Form, Input, Layout, Menu, message, Modal, Progress, Space, Tag, Tooltip, Typography, Upload } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { Component, useCallback, useEffect, useRef, useState } from "react";
@@ -46,11 +49,109 @@ import {
   getNotifications,
   getUserPreferences,
   setUserPreferences,
+  updateMyProfile,
 } from "../services/authService";
 import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
 const { Text, Title } = Typography;
+
+// ── Profile edit modal ─────────────────────────────────────────────────────
+function ProfileModal({ open, onClose, user, token, refreshUser }) {
+  const [form] = Form.useForm();
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      form.resetFields();
+      setAvatarPreview(user?.avatar_data || null);
+      form.setFieldsValue({ display_name: user?.display_name ?? "" });
+    }
+  }, [open, user, form]);
+
+  function handleAvatarFile(file) {
+    if (file.size > 600_000) { message.error?.("Image too large — max 600KB."); return false; }
+    const reader = new FileReader();
+    reader.onload = (e) => setAvatarPreview(e.target.result);
+    reader.readAsDataURL(file);
+    return false;
+  }
+
+  async function handleOk() {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    setSaving(true);
+    try {
+      await updateMyProfile(token, {
+        display_name: values.display_name ?? "",
+        avatar_data: avatarPreview ?? "",
+      });
+      await refreshUser();
+      onClose();
+    } catch (err) {
+      const { message: msg } = await import("antd");
+      msg.error(err.message || "Failed to save profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const displayLabel = user?.display_name || user?.username || "";
+  const initials = displayLabel.substring(0, 2).toUpperCase() || "?";
+  const PALETTE = ["#1677ff", "#52c41a", "#fa8c16", "#722ed1", "#13c2c2", "#eb2f96"];
+  let h = 0;
+  for (let i = 0; i < (user?.username || "").length; i++) h = (user.username.charCodeAt(i)) + ((h << 5) - h);
+  const bgColor = PALETTE[Math.abs(h) % PALETTE.length];
+
+  return (
+    <Modal
+      open={open}
+      title="Edit Profile"
+      onOk={handleOk}
+      onCancel={onClose}
+      confirmLoading={saving}
+      okText="Save"
+      destroyOnClose
+      width={400}
+    >
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "16px 0 8px" }}>
+        <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarFile}>
+          <Tooltip title="Upload photo">
+            <div style={{ position: "relative", display: "inline-block", cursor: "pointer" }}>
+              {avatarPreview
+                ? <Avatar size={72} src={avatarPreview} />
+                : <Avatar size={72} style={{ backgroundColor: bgColor, fontSize: 26, fontWeight: 700 }}>{initials}</Avatar>
+              }
+              <div style={{
+                position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(0,0,0,0.4)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                opacity: 0, transition: "opacity 0.2s", color: "#fff", fontSize: 18,
+              }}
+                className="profile-avatar-overlay"
+              >
+                <CameraOutlined />
+              </div>
+            </div>
+          </Tooltip>
+        </Upload>
+        {avatarPreview && (
+          <Button size="small" type="text" danger onClick={() => setAvatarPreview(null)}>
+            Remove photo
+          </Button>
+        )}
+      </div>
+      <Form form={form} layout="vertical">
+        <Form.Item name="display_name" label="Display Name" extra="Shown in the sidebar instead of your username.">
+          <Input prefix={<UserOutlined />} placeholder="Your display name" />
+        </Form.Item>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Signed in as <strong>{user?.username}</strong>
+        </Text>
+      </Form>
+    </Modal>
+  );
+}
 
 function ErrorFallback({ error, onReset }) {
   const navigate = useNavigate();
@@ -486,13 +587,14 @@ function FloatingActions() {
 
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, token, signOut } = useAuth();
+  const { user, token, signOut, refreshUser } = useAuth();
   const { setTheme } = useTheme();
-  const { allowedRoutes, roles, activeRole, switchRole } = useRBAC();
+  const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
   // Build sidebar menu items dynamically from RBAC-allowed routes
   const menuItems =
@@ -668,20 +770,25 @@ export default function AppLayout() {
               </span>
             )}
           </div>
+
           <div className="sider-user-row">
-            <UserOutlined className="u-sider-user-row" />
+            <Tooltip title={collapsed ? (user?.display_name || user?.username || "Profile") : "Edit profile"} placement="right">
+              <button
+                type="button"
+                className="sider-avatar sider-avatar--btn"
+                onClick={() => setProfileOpen(true)}
+                aria-label="Edit profile"
+              >
+                {user?.avatar_data
+                  ? <Avatar size={26} src={user.avatar_data} style={{ flexShrink: 0 }} />
+                  : <span className="sider-avatar-icon">
+                      {activeRole === "admin" ? <CrownOutlined /> : <UserOutlined />}
+                    </span>
+                }
+              </button>
+            </Tooltip>
             {!collapsed && (
-              <span className="sider-username">{user?.username ?? "—"}</span>
-            )}
-            {!collapsed && roles.length > 1 && (
-              <Select
-                size="small"
-                value={activeRole}
-                onChange={switchRole}
-                options={roles.map((r) => ({ value: r, label: r }))}
-                style={{ minWidth: 70, fontSize: 11 }}
-                className="sider-role-select"
-              />
+              <span className="sider-username">{user?.display_name || user?.username || "—"}</span>
             )}
             <Tooltip title="Sign out" placement="right">
               <Button
@@ -693,6 +800,35 @@ export default function AppLayout() {
               />
             </Tooltip>
           </div>
+
+          {roles.length > 1 && (
+            <div className="sider-role-switcher">
+              {roles.map((r) => {
+                const isActive = r === activeRole;
+                return (
+                  <Tooltip
+                    key={r}
+                    title={collapsed ? (r === "admin" ? "Admin mode" : "User mode") : undefined}
+                    placement="right"
+                  >
+                    <button
+                      type="button"
+                      className={`sider-role-pill sider-role-pill--${r}${isActive ? " active" : ""}`}
+                      onClick={() => !isActive && switchRole(r)}
+                      disabled={loadingRoutes}
+                      aria-pressed={isActive}
+                    >
+                      {r === "admin" ? <CrownOutlined /> : <TeamOutlined />}
+                      {!collapsed && <span>{r === "admin" ? "Admin" : "User"}</span>}
+                      {loadingRoutes && isActive && (
+                        <SyncOutlined spin style={{ fontSize: 9, marginLeft: 2 }} />
+                      )}
+                    </button>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          )}
         </div>
       </Sider>
 
@@ -742,6 +878,13 @@ export default function AppLayout() {
       </Layout>
     </Layout>
     <FloatingActions />
+    <ProfileModal
+      open={profileOpen}
+      onClose={() => setProfileOpen(false)}
+      user={user}
+      token={token}
+      refreshUser={refreshUser}
+    />
   </>
   );
 }

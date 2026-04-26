@@ -72,6 +72,12 @@ def _require_admin(request: Request) -> dict:
 class UserCreateRequest(BaseModel):
     username: str
     password: str
+    first_name: str = ""
+    last_name: str = ""
+    email: str = ""
+    phone: str = ""
+    display_name: str = ""
+    avatar_data: str = ""
     roles: List[str] = ["user"]
     permissions: List[str] = []
     is_active: bool = True
@@ -79,6 +85,12 @@ class UserCreateRequest(BaseModel):
 
 class UserUpdateRequest(BaseModel):
     password: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    display_name: Optional[str] = None
+    avatar_data: Optional[str] = None
     roles: Optional[List[str]] = None
     permissions: Optional[List[str]] = None
     is_active: Optional[bool] = None
@@ -90,20 +102,20 @@ class UserUpdateRequest(BaseModel):
 def get_allowed_routes(role: str = Query("user"), request: Request = None):
     """
     Return the list of routes available for the given role.
-    - Admins always get ALL_ROUTES + ADMIN_ROUTES regardless of the role query param.
-    - Users get routes matching their saved permissions (defaults to dashboard).
+    - If role=admin and caller is admin → ALL_ROUTES + ADMIN_ROUTES.
+    - Otherwise (role=user, or non-admin caller) → routes filtered by caller's permissions.
     """
     caller = _get_calling_user(request)
     caller_roles = caller.get("roles", ["user"])
 
-    # Admins see everything — no matter which "role" param was sent.
-    if "admin" in caller_roles:
+    # Admin viewing in admin mode → full routes
+    if role == "admin" and "admin" in caller_roles:
         return ALL_ROUTES + ADMIN_ROUTES
 
-    # Non-admin: filter by the user's saved page permissions.
+    # Admin simulating user mode, or a regular user → filter by saved permissions
     user_perms = set(caller.get("permissions") or [])
     if not user_perms:
-        user_perms = {"dashboard"}  # default minimum
+        user_perms = {"dashboard"}  # always at least dashboard
     return [r for r in ALL_ROUTES if r["key"] in user_perms]
 
 
@@ -134,6 +146,12 @@ def create_user(req: UserCreateRequest, request: Request):
         roles=req.roles,
         permissions=req.permissions,
         is_active=req.is_active,
+        first_name=req.first_name,
+        last_name=req.last_name,
+        email=req.email,
+        phone=req.phone,
+        display_name=req.display_name,
+        avatar_data=req.avatar_data,
     )
     return db_get_user_rbac(req.username)
 
@@ -158,6 +176,10 @@ def update_user(username: str, req: UserUpdateRequest, request: Request):
         updates["permissions"] = req.permissions
     if req.is_active is not None:
         updates["is_active"] = 1 if req.is_active else 0
+    for field in ("first_name", "last_name", "email", "phone", "display_name", "avatar_data"):
+        v = getattr(req, field, None)
+        if v is not None:
+            updates[field] = v
 
     if updates:
         db_update_user_rbac(username, **updates)

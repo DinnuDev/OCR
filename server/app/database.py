@@ -236,6 +236,12 @@ def init_db() -> None:
             "ALTER TABLE users ADD COLUMN roles TEXT NOT NULL DEFAULT '[\"user\"]'",
             "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
             "ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN avatar_data TEXT NOT NULL DEFAULT ''",
         ]:
             try:
                 conn.execute(col_sql)
@@ -951,13 +957,28 @@ def _row_to_user_rbac(row) -> dict:
         permissions = json.loads(row["permissions"]) if row["permissions"] else []
     except Exception:
         permissions = []
+
+    def _safe(col: str, default: str = "") -> str:
+        """Safely read a column that may not exist in older DBs."""
+        try:
+            v = row[col]
+            return v if v is not None else default
+        except (IndexError, KeyError):
+            return default
+
     return {
-        "username": row["username"],
-        "mfa_enabled": bool(row["mfa_confirmed"]),
-        "roles": roles,
-        "is_active": bool(row["is_active"]) if row["is_active"] is not None else True,
-        "permissions": permissions,
-        "created_at": row["created_at"] if "created_at" in row.keys() else "",
+        "username":     row["username"],
+        "display_name": _safe("display_name"),
+        "avatar_data":  _safe("avatar_data"),
+        "first_name":   _safe("first_name"),
+        "last_name":    _safe("last_name"),
+        "email":        _safe("email"),
+        "phone":        _safe("phone"),
+        "mfa_enabled":  bool(row["mfa_confirmed"]),
+        "roles":        roles,
+        "is_active":    bool(row["is_active"]) if row["is_active"] is not None else True,
+        "permissions":  permissions,
+        "created_at":   row["created_at"] if "created_at" in row.keys() else "",
     }
 
 
@@ -981,14 +1002,21 @@ def db_create_user_rbac(
     roles: list,
     permissions: list,
     is_active: bool = True,
+    first_name: str = "",
+    last_name: str = "",
+    email: str = "",
+    phone: str = "",
+    display_name: str = "",
+    avatar_data: str = "",
 ) -> None:
-    """Insert a new user with full RBAC fields."""
+    """Insert a new user with full RBAC + profile fields."""
     with get_db() as conn:
         conn.execute(
             """INSERT INTO users
                (username, password_hash, totp_secret, mfa_confirmed, preferences,
-                roles, permissions, is_active, created_at)
-               VALUES (?,?,NULL,0,'{}',?,?,?,?)
+                roles, permissions, is_active, first_name, last_name, email, phone,
+                display_name, avatar_data, created_at)
+               VALUES (?,?,NULL,0,'{}',?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(username) DO NOTHING""",
             [
                 username,
@@ -996,15 +1024,25 @@ def db_create_user_rbac(
                 json.dumps(roles),
                 json.dumps(permissions),
                 1 if is_active else 0,
+                first_name,
+                last_name,
+                email,
+                phone,
+                display_name,
+                avatar_data,
                 _now(),
             ],
         )
 
 
 def db_update_user_rbac(username: str, **fields) -> bool:
-    """Update RBAC-related fields. Allowed: roles, permissions, is_active, password_hash."""
+    """Update RBAC and profile fields.
+    Allowed: roles, permissions, is_active, password_hash, first_name, last_name, email, phone.
+    """
     _json_cols = {"roles", "permissions"}
-    _allowed   = {"roles", "permissions", "is_active", "password_hash"}
+    _allowed   = {"roles", "permissions", "is_active", "password_hash",
+                  "first_name", "last_name", "email", "phone",
+                  "display_name", "avatar_data"}
     updates = {k: v for k, v in fields.items() if k in _allowed}
     if not updates:
         return False

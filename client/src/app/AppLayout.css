@@ -152,11 +152,107 @@
   margin-top: 6px;
 }
 
+.sider-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.sider-avatar--btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  /* inherit shape from .sider-avatar */
+}
+.sider-avatar--btn:hover { opacity: 0.75; }
+.sider-avatar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+/* Profile modal avatar overlay hover */
+.profile-avatar-overlay:hover,
+div:hover > .profile-avatar-overlay { opacity: 1 !important; }
+
 .sider-username {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
   flex: 1;
+}
+
+/* ===== Role switcher pills ===== */
+.sider-role-switcher {
+  display: flex;
+  gap: 5px;
+  padding: 7px 10px 10px;
+}
+
+.sider-role-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  font-size: 11px;
+  font-family: inherit;
+  line-height: 1;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sider-role-pill:hover:not(:disabled):not(.active) {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sider-role-pill--admin.active {
+  border-color: rgba(255, 77, 79, 0.7);
+  background: rgba(255, 77, 79, 0.15);
+  color: #ff7875;
+}
+
+.sider-role-pill--user.active {
+  border-color: rgba(22, 119, 255, 0.7);
+  background: rgba(22, 119, 255, 0.15);
+  color: #4096ff;
+}
+
+.sider-role-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Collapsed — pills are icon-only, keep them square */
+.ant-layout-sider-collapsed .sider-role-switcher {
+  gap: 4px;
+  padding: 7px 8px 10px;
+}
+
+.ant-layout-sider-collapsed .sider-role-pill {
+  padding: 5px 0;
 }
 
 /* ===== Mobile Sidebar Overlay ===== */

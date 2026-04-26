@@ -189,12 +189,46 @@ async def me(request: Request):
         raise HTTPException(status_code=404, detail="User not found.")
     rbac = db_get_user_rbac(username) or {}
     return {
-        "username": username,
-        "mfa_enabled": bool(user.get("mfa_confirmed")),
-        "roles": rbac.get("roles", ["user"]),
-        "permissions": rbac.get("permissions", []),
-        "is_active": rbac.get("is_active", True),
+        "username":     username,
+        "display_name": rbac.get("display_name", ""),
+        "avatar_data":  rbac.get("avatar_data", ""),
+        "first_name":   rbac.get("first_name", ""),
+        "last_name":    rbac.get("last_name", ""),
+        "email":        rbac.get("email", ""),
+        "phone":        rbac.get("phone", ""),
+        "mfa_enabled":  bool(user.get("mfa_confirmed")),
+        "roles":        rbac.get("roles", ["user"]),
+        "permissions":  rbac.get("permissions", []),
+        "is_active":    rbac.get("is_active", True),
     }
+
+
+class ProfileUpdateRequest(BaseModel):
+    display_name: str | None = None
+    avatar_data: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
+@router.put("/profile")
+async def update_profile(req: ProfileUpdateRequest, request: Request):
+    """Let the logged-in user update their own display name and avatar."""
+    payload = _bearer_token(request, "access")
+    username = payload["sub"]
+    updates = {}
+    for field in ("display_name", "first_name", "last_name", "email", "phone"):
+        v = getattr(req, field, None)
+        if v is not None:
+            updates[field] = v
+    if req.avatar_data is not None:
+        if len(req.avatar_data) > 800_000:  # ~600KB base64 ≈ 450KB image
+            raise HTTPException(status_code=400, detail="Avatar image too large (max ~600KB).")
+        updates["avatar_data"] = req.avatar_data
+    if updates:
+        db_update_user_rbac(username, **updates)
+    return db_get_user_rbac(username)
 
 @router.post("/logout")
 async def logout():

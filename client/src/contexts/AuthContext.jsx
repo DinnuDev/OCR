@@ -46,8 +46,17 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    const stored = sessionStorage.getItem("auth_token");
+    if (!stored) return;
+    try {
+      const me = await getCurrentUser(stored);
+      setUser(me);
+    } catch {}
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, token, loading, signIn, signOut, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
