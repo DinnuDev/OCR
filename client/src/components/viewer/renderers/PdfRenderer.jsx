@@ -108,7 +108,7 @@ const PdfRenderer = forwardRef(function PdfRenderer(
       onLoadSuccess={handleDocumentLoadSuccess}
       onLoadError={handleDocumentLoadError}
       loading={
-        <div style={{ padding: 40, textAlign: "center" }}>
+        <div className="u-ui-22">
           <Spin size="large" tip="Loading PDF..." />
         </div>
       }
@@ -136,14 +136,7 @@ const PdfRenderer = forwardRef(function PdfRenderer(
         }
         loading={
           <div
-            style={{
-              width: pageWidth * scale || 600,
-              height: pageHeight * scale || 800,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#f5f5f5",
-            }}
+            className="u-ui-21" style={{ width: pageWidth * scale || 600, height: pageHeight * scale || 800 }}
           >
             <Spin />
           </div>

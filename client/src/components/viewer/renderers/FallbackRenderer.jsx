@@ -36,7 +36,7 @@ const FallbackRenderer = forwardRef(function FallbackRenderer(
 
   return (
     <Result
-      icon={<FileUnknownOutlined style={{ fontSize: 64, color: "#d9d9d9" }} />}
+      icon={<FileUnknownOutlined className="u-ui-11" />}
       title="Preview Not Available"
       subTitle={
         <div>

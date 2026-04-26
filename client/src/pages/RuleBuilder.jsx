@@ -144,23 +144,23 @@ function LeafRow({ cond, path, onChange, onRemove, fields }) {
   return (
     <div className="rb-leaf">
       <div className="rb-leaf-field">
-        <Select size="small" style={{ width: "100%" }} placeholder="Field"
+        <Select size="small" className="u-w-100pct" placeholder="Field"
           value={cond.field || undefined} onChange={(v) => update("field", v)}
           showSearch options={fields.map((f) => ({ label: f, value: f }))}
           allowClear popupMatchSelectWidth={false} />
       </div>
       <div className="rb-leaf-op">
-        <Select size="small" style={{ width: "100%" }} placeholder="Operator"
+        <Select size="small" className="u-w-100pct" placeholder="Operator"
           value={cond.operator || undefined} onChange={(v) => update("operator", v)}
           options={OPERATORS} popupMatchSelectWidth={false} />
       </div>
       <div className="rb-leaf-value">
-        <Input size="small" style={{ width: "100%" }} placeholder="Value"
+        <Input size="small" className="u-w-100pct" placeholder="Value"
           value={cond.value ?? ""} onChange={(e) => update("value", e.target.value)} />
       </div>
       <Tooltip title="Remove condition">
         <Button size="small" type="text" danger icon={<MinusCircleOutlined />}
-          onClick={() => onRemove(path)} style={{ flexShrink: 0 }} />
+          onClick={() => onRemove(path)} className="u-shrink-0" />
       </Tooltip>
     </div>
   );
@@ -196,7 +196,7 @@ function ConditionGroup({ cond, path, onChange, onRemove, fields, depth = 0 }) {
           <Radio.Button value="all">ALL</Radio.Button>
           <Radio.Button value="any">ANY</Radio.Button>
         </Radio.Group>
-        <span style={{ flex: 1, fontSize: 11, color: "var(--text-secondary, #aaa)" }}>
+        <span className="u-ui-90">
           {mode === "all" ? "all conditions must be true" : "at least one must be true"}
         </span>
         {depth > 0 && (
@@ -214,14 +214,14 @@ function ConditionGroup({ cond, path, onChange, onRemove, fields, depth = 0 }) {
           return <LeafRow key={i} cond={child} path={cp} onChange={changeChild} onRemove={removeChild} fields={fields} />;
         })}
         {children.length === 0 && (
-          <div style={{ textAlign: "center", padding: "8px 0", color: "var(--text-secondary, #aaa)", fontSize: 12 }}>
+          <div className="u-ui-89">
             No conditions yet  add one below
           </div>
         )}
       </div>
       <div className="rb-cond-group-footer">
-        <Button size="small" icon={<PlusOutlined />} onClick={addLeaf} style={{ fontSize: 12 }}>Add condition</Button>
-        <Button size="small" icon={<SisternodeOutlined />} onClick={addGroup} style={{ fontSize: 12 }}>Add group</Button>
+        <Button size="small" icon={<PlusOutlined />} onClick={addLeaf} className="u-fs-12">Add condition</Button>
+        <Button size="small" icon={<SisternodeOutlined />} onClick={addGroup} className="u-fs-12">Add group</Button>
       </div>
     </div>
   );
@@ -283,19 +283,19 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
       <div className="rb-drawer-section">
         <div className="rb-drawer-section-title">Rule details</div>
         <Form.Item name="name" label="Rule name"
-          rules={[{ required: true, message: "Enter a name" }]} style={{ marginBottom: 12 }}>
+          rules={[{ required: true, message: "Enter a name" }]} className="u-mb-12">
           <Input placeholder="e.g. Reject  Credit Score Below 580" />
         </Form.Item>
         <div className="rb-drawer-grid-3">
           <Form.Item name="document_type" label="Document type"
-            rules={[{ required: true, message: "Required" }]} style={{ marginBottom: 0 }}>
+            rules={[{ required: true, message: "Required" }]} className="u-mb-0">
             <Select placeholder="Select type"
               options={Object.keys(schemas).map((t) => ({ label: t, value: t }))} showSearch />
           </Form.Item>
-          <Form.Item name="priority" label="Priority" style={{ marginBottom: 0 }}>
-            <InputNumber min={0} max={9999} style={{ width: "100%" }} placeholder="100" />
+          <Form.Item name="priority" label="Priority" className="u-mb-0">
+            <InputNumber min={0} max={9999} className="u-w-100pct" placeholder="100" />
           </Form.Item>
-          <Form.Item name="is_active" label="Active" valuePropName="checked" style={{ marginBottom: 0 }}>
+          <Form.Item name="is_active" label="Active" valuePropName="checked" className="u-mb-0">
             <Switch />
           </Form.Item>
         </div>
@@ -303,15 +303,15 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
 
       <div className="rb-drawer-section">
         <div className="rb-drawer-section-title">Decision / outcome</div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div className="u-ui">
           <Form.Item name="decision" rules={[{ required: true, message: "Select a decision" }]}
-            style={{ marginBottom: 0, flex: "0 0 220px" }}>
+            className="u-ui-88">
             <Select placeholder="Select decision"
               options={DECISIONS.map((d) => ({
                 value: d.value,
                 label: (
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: d.color, display: "inline-block", flexShrink: 0 }} />
+                  <span className="u-ui-87">
+                    <span className="u-ui-86" style={{ background: d.color }} />
                     {d.label}
                   </span>
                 ),
@@ -322,10 +322,10 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
       </div>
 
       <div className="rb-drawer-section">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <div className="rb-drawer-section-title" style={{ marginBottom: 0 }}>Conditions</div>
+        <div className="u-rb-drawer-section">
+          <div className="rb-drawer-section-title" className="u-mb-0">Conditions</div>
           {fields.length === 0 && docType && (
-            <span style={{ fontSize: 11, color: "#fa8c16" }}>No schema fields for "{docType}"</span>
+            <span className="u-ui-85">No schema fields for "{docType}"</span>
           )}
         </div>
         <div className="rb-condition-tree">
@@ -337,7 +337,7 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
       <div className="rb-drawer-section">
         <Collapse ghost size="small" items={[{
           key: "json",
-          label: <span style={{ fontSize: 12, color: "var(--text-secondary, #888)" }}><CodeOutlined /> Condition JSON (preview)</span>,
+          label: <span className="u-ui-80"><CodeOutlined /> Condition JSON (preview)</span>,
           children: <pre className="rb-json-preview">{JSON.stringify(conditions, null, 2)}</pre>,
         }]} />
       </div>
@@ -387,17 +387,17 @@ function TestPanel({ schemas }) {
       <div className="rb-test-config">
         <div>
           <div className="rb-field-label">Document type</div>
-          <Select style={{ width: "100%" }} placeholder="Select type"
+          <Select className="u-w-100pct" placeholder="Select type"
             options={Object.keys(schemas).map((t) => ({ label: t, value: t }))}
             onChange={handleDocTypeChange} showSearch value={docType} />
         </div>
         <div>
           <div className="rb-field-label">Evaluation mode</div>
-          <Select style={{ width: "100%" }} value={mode} onChange={setMode} options={EVAL_MODES} />
+          <Select className="u-w-100pct" value={mode} onChange={setMode} options={EVAL_MODES} />
         </div>
         <div>
           <div className="rb-field-label">Conflict strategy</div>
-          <Select style={{ width: "100%" }} value={strategy} onChange={setStrategy}
+          <Select className="u-w-100pct" value={strategy} onChange={setStrategy}
             options={CONFLICT_STRATEGIES.map((s) => ({ label: s.label, value: s.value }))} />
         </div>
       </div>
@@ -405,7 +405,7 @@ function TestPanel({ schemas }) {
       <div>
         <div className="rb-field-label">
           Extracted fields (JSON)
-          {docType && <span style={{ marginLeft: 8, fontWeight: 400, color: "var(--text-secondary)" }}> edit values to test different scenarios</span>}
+          {docType && <span className="u-rb-field-label"> edit values to test different scenarios</span>}
         </div>
         <Input.TextArea rows={5} value={fieldsJson} onChange={(e) => setFieldsJson(e.target.value)}
           style={{ fontFamily: "'Fira Code', monospace", fontSize: 12 }}
@@ -413,7 +413,7 @@ function TestPanel({ schemas }) {
       </div>
 
       <Button type="primary" icon={loading ? <LoadingOutlined /> : <PlayCircleOutlined />}
-        loading={loading} onClick={run} disabled={!docType} size="large" style={{ alignSelf: "flex-start" }}>
+        loading={loading} onClick={run} disabled={!docType} size="large" className="u-align-self-flex-start">
         Run evaluation
       </Button>
 
@@ -427,25 +427,25 @@ function TestPanel({ schemas }) {
               <div className="rb-test-decision-value"><DecisionBadge decision={result.decision ?? "none"} /></div>
             </div>
             {result.winning_rule && (
-              <div style={{ marginLeft: 16 }}>
+              <div className="u-ml-16">
                 <div className="rb-test-decision-label">Winning rule</div>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{result.winning_rule}</div>
+                <div className="u-rb-test-decision-lab">{result.winning_rule}</div>
               </div>
             )}
-            <div style={{ marginLeft: "auto" }}>
-              <span style={{ fontSize: 12, color: "var(--text-secondary, #888)", background: "var(--surface-page, #f5f5f5)", padding: "3px 10px", borderRadius: 20, border: "1px solid var(--border-primary, #e8e8e8)" }}>
-                {result.rules_evaluated} evaluated Â· {result.matched_rule_count} matched
+            <div className="u-ml-auto">
+              <span className="u-ui-84">
+                {result.rules_evaluated} evaluated · {result.matched_rule_count} matched
               </span>
             </div>
           </div>
           {result.matched_rule_count > 0 && (
             <div className="rb-test-result-body">
-              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>Matched rules</div>
+              <div className="u-rb-test-result-body">Matched rules</div>
               {(result.matched_rules || []).filter((r) => r.matched).map((r) => (
                 <div key={r.rule_id} className={`rb-matched-rule${r.rule_id === result.winning_rule ? " winner" : ""}`}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="u-ui-61">
                     <div className="rb-matched-rule-name">
-                      {r.rule_id === result.winning_rule && <Tag color="success" style={{ marginRight: 6, fontSize: 10 }}>Winner</Tag>}
+                      {r.rule_id === result.winning_rule && <Tag color="success" className="u-rb-matched-rule-name">Winner</Tag>}
                       {r.rule_name || r.rule_id}
                     </div>
                     <div className="rb-trace-chips">
@@ -463,14 +463,14 @@ function TestPanel({ schemas }) {
               {result.conflict_resolution?.explanation?.length > 0 && (
                 <Collapse ghost size="small" items={[{
                   key: "exp",
-                  label: <span style={{ fontSize: 12 }}>Conflict resolution explanation</span>,
-                  children: <pre style={{ fontSize: 11, margin: 0, color: "var(--text-secondary)" }}>{JSON.stringify(result.conflict_resolution.explanation, null, 2)}</pre>,
+                  label: <span className="u-fs-12">Conflict resolution explanation</span>,
+                  children: <pre className="u-ui-83">{JSON.stringify(result.conflict_resolution.explanation, null, 2)}</pre>,
                 }]} />
               )}
             </div>
           )}
           {result.matched_rule_count === 0 && (
-            <div style={{ padding: "20px", textAlign: "center", color: "var(--text-secondary, #aaa)" }}>
+            <div className="u-ui-82">
               No rules matched for the provided field values.
             </div>
           )}
@@ -711,7 +711,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
             tabIndex={0}
             onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}
           >
-            <span className="rb-table-col-name"><PlusOutlined style={{ marginRight: 6 }} />New Rule</span>
+            <span className="rb-table-col-name"><PlusOutlined className="u-mr-6" />New Rule</span>
             <span className="rb-table-col-rules">—</span>
             <span className="rb-table-col-active">—</span>
             <span className="rb-table-col-inactive">—</span>
@@ -741,7 +741,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
                 <span className="rb-table-col-rules">{dtRules.length}</span>
                 <span className="rb-table-col-active">{activeCount}</span>
                 <span className="rb-table-col-inactive" style={{ color: inactiveCount > 0 ? "#8c8c8c" : "transparent" }}>{inactiveCount || 0}</span>
-                <span className="rb-table-col-conditions" style={{ color: "var(--text-secondary, #888)" }}>{totalConds > 0 ? totalConds : "—"}</span>
+                <span className="rb-table-col-conditions" className="u-c-var-text-secondary-888">{totalConds > 0 ? totalConds : "—"}</span>
                 <span className="rb-table-col-decisions">
                   {decisionPills.length > 0 ? (
                     <span className="rb-table-decisions">
@@ -752,7 +752,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
                         </span>
                       ))}
                     </span>
-                  ) : <span style={{ color: "var(--text-secondary, #888)", fontSize: 12 }}>—</span>}
+                  ) : <span className="u-ui-80">—</span>}
                 </span>
                 <span className="rb-table-col-actions" onClick={(e) => e.stopPropagation()}>
                   <button className="rb-dt-card-add-btn" onClick={() => onAddRule(dt)}>
@@ -964,7 +964,7 @@ export default function RuleBuilder() {
       key: "name",
       ellipsis: true,
       render: (name, record) => (
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div className="u-ui-77">
           <span className="rb-row-dot" style={{ background: accentColor(record.actions?.decision) }} />
           <span className="rb-rule-name-link" onClick={() => openEdit(record)}>{name}</span>
         </div>
@@ -976,7 +976,7 @@ export default function RuleBuilder() {
       dataIndex: "document_type",
       key: "document_type",
       width: 150,
-      render: (t) => <Tag style={{ margin: 0 }}>{t}</Tag>,
+      render: (t) => <Tag className="u-m-0">{t}</Tag>,
       filters: [...new Set(rules.map((r) => r.document_type))].map((t) => ({ text: t, value: t })),
       onFilter: (v, r) => r.document_type === v,
     }] : []),
@@ -987,7 +987,7 @@ export default function RuleBuilder() {
       width: 90,
       sorter: (a, b) => a.priority - b.priority,
       defaultSortOrder: "ascend",
-      render: (p) => <span style={{ fontFamily: "monospace", fontSize: 13, color: "var(--text-secondary, #888)" }}>P{p}</span>,
+      render: (p) => <span className="u-ui-81">P{p}</span>,
     },
     {
       title: "Decision",
@@ -1004,7 +1004,7 @@ export default function RuleBuilder() {
       width: 110,
       render: (_, record) => {
         const n = countConditions(record.conditions);
-        return <span style={{ fontSize: 12, color: "var(--text-secondary, #888)" }}>{n} condition{n !== 1 ? "s" : ""}</span>;
+        return <span className="u-ui-80">{n} condition{n !== 1 ? "s" : ""}</span>;
       },
     },
     {
@@ -1045,10 +1045,10 @@ export default function RuleBuilder() {
           <div className="rb-page-title-icon"><ThunderboltFilled /></div>
           <div>
             <Title level={4} style={{ margin: 0, lineHeight: 1.2 }}>Rule Engine</Title>
-            <div className="rb-stats-row" style={{ marginTop: 3 }}>
+            <div className="rb-stats-row" className="u-mt-3">
               <span className="rb-stat-chip total">{rules.length} rule{rules.length !== 1 ? "s" : ""}</span>
               <span className="rb-stat-chip active">
-                <CheckCircleFilled style={{ fontSize: 10 }} />{rules.filter(r => r.is_active).length} active
+                <CheckCircleFilled className="u-fs-10" />{rules.filter(r => r.is_active).length} active
               </span>
               {rules.filter(r => !r.is_active).length > 0 && (
                 <span className="rb-stat-chip inactive">{rules.filter(r => !r.is_active).length} disabled</span>
@@ -1063,12 +1063,12 @@ export default function RuleBuilder() {
         ) : (
           <Space align="center">
             <Input
-              prefix={<SearchOutlined style={{ color: "var(--text-secondary, #aaa)" }} />}
+              prefix={<SearchOutlined className="u-c-var-text-secondary-aaa" />}
               placeholder="Search types…"
               value={gridSearch}
               onChange={(e) => setGridSearch(e.target.value)}
               allowClear
-              style={{ width: 180 }}
+              className="u-w-180"
               size="small"
             />
             <Select
@@ -1077,7 +1077,7 @@ export default function RuleBuilder() {
               suffixIcon={<SortAscendingOutlined />}
               popupMatchSelectWidth={false}
               size="small"
-              style={{ width: 150 }}
+              className="u-w-150"
               options={[
                 { value: "name",   label: "Sort: Name" },
                 { value: "rules",  label: "Sort: Most rules" },
@@ -1115,7 +1115,7 @@ export default function RuleBuilder() {
       {isInTableView && (
         <div className="rb-breadcrumb">
           <button className="rb-breadcrumb-back" onClick={() => setSelectedDocType(undefined)}>
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0 }}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="u-shrink-0">
               <path d="M9 2L4 7L9 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
             Rule Sets
@@ -1150,7 +1150,7 @@ export default function RuleBuilder() {
           <div className="rb-rules-tab">
             <div className="rb-toolbar">
               <Input
-                prefix={<SearchOutlined style={{ color: "var(--text-secondary, #aaa)" }} />}
+                prefix={<SearchOutlined className="u-c-var-text-secondary-aaa" />}
                 placeholder={`Search in ${tableTitle}…`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1203,9 +1203,9 @@ export default function RuleBuilder() {
               locale={{
                 emptyText: (
                   <div className="rb-table-empty">
-                    <ThunderboltOutlined style={{ fontSize: 40, opacity: 0.2, marginBottom: 12 }} />
-                    <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>No rules for {tableTitle}</div>
-                    <div style={{ fontSize: 13, color: "var(--text-secondary, #888)", marginBottom: 16 }}>
+                    <ThunderboltOutlined className="u-rb-table-empty" />
+                    <div className="u-ui-79">No rules for {tableTitle}</div>
+                    <div className="u-ui-78">
                       Add your first rule to start automating decisions.
                     </div>
                     <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate(selectedDocType)}>
@@ -1221,18 +1221,13 @@ export default function RuleBuilder() {
 
       <Drawer
         title={
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{
-              width: 28, height: 28, borderRadius: 8,
-              background: "linear-gradient(135deg, #2f54eb 0%, #722ed1 100%)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#fff", fontSize: 13, flexShrink: 0,
-            }}>
+          <div className="u-ui-77">
+            <span className="u-ui-76">
               {editingRule ? <EditOutlined /> : <PlusOutlined />}
             </span>
             <span>{editingRule ? "Edit rule" : "Create new rule"}</span>
             {(editingRule?.document_type || drawerDocType) && (
-              <Tag style={{ marginLeft: 4, fontSize: 11 }}>
+              <Tag className="u-ui-75">
                 {editingRule?.document_type || drawerDocType}
               </Tag>
             )}
@@ -1246,7 +1241,7 @@ export default function RuleBuilder() {
         styles={{ body: { padding: 0, overflow: "auto" } }}
         footer={null}
       >
-        <div style={{ padding: "0 24px 24px" }}>
+        <div className="u-p-0-24px-24px">
           <RuleEditor
             rule={editingRule}
             defaultDocType={drawerDocType}

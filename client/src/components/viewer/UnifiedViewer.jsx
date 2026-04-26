@@ -1,6 +1,7 @@
 import { FileUnknownOutlined } from "@ant-design/icons";
 import { Empty, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
+import "./viewer.css";
 import AnnotationLayer from "./AnnotationLayer.jsx";
 import SearchPanel from "./SearchPanel.jsx";
 import TextSelectionLayer from "./TextSelectionLayer.jsx";
@@ -232,7 +233,7 @@ export default function UnifiedViewer({
       <div className="viewer-main">
         <Empty
           image={
-            <FileUnknownOutlined style={{ fontSize: 64, color: "#d9d9d9" }} />
+            <FileUnknownOutlined className="u-ui-11" />
           }
           description="No document selected"
         />
@@ -241,7 +242,7 @@ export default function UnifiedViewer({
   }
 
   return (
-    <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
+    <div className="u-ui-35">
 
       {thumbnailsVisible && totalPages > 1 && (
         <ThumbnailSidebar
@@ -254,10 +255,7 @@ export default function UnifiedViewer({
         />
       )}
 
-      <div
-        className="viewer-main"
-        style={{ flex: 1, display: "flex", flexDirection: "column" }}
-      >
+      <div className="viewer-main u-viewer-main">
         <ViewerToolbar
           scale={scale}
           currentPage={currentPage}
@@ -293,11 +291,8 @@ export default function UnifiedViewer({
 
           {!error && (
             <div
-              className="viewer-document"
-              style={{
-                transform: `rotate(${rotation}deg)`,
-                transition: "transform 0.3s ease",
-              }}
+              className="viewer-document u-transition-transform-0-3s-ease"
+              style={{ transform: `rotate(${rotation}deg)` }}
             >
               <Renderer
                 ref={rendererRef}

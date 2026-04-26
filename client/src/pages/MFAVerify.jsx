@@ -50,18 +50,18 @@ export default function MFAVerify() {
           <div className="mfa-logo">
             <MobileOutlined />
           </div>
-          <Title level={4} style={{ margin: 0 }}>
+          <Title level={4} className="u-m-0">
             Two-Factor Authentication
           </Title>
-          <Text type="secondary" style={{ fontSize: 13, textAlign: "center" }}>
+          <Text type="secondary" className="u-ui-71">
             OCR Engine
           </Text>
         </div>
 
-        <Divider style={{ margin: "16px 0" }} />
+        <Divider className="u-m-16px-0 />
 
         <div className="mfa-verify-step">
-          <Paragraph style={{ textAlign: "center", marginBottom: 20, color: "rgba(255,255,255,0.65)" }}>
+          <Paragraph className="u-mfa-verify-step-1">
             Open <strong>Microsoft Authenticator</strong> (or your TOTP app) and
             enter the 6-digit code shown for <em>OCR Engine</em>.
           </Paragraph>
@@ -72,7 +72,7 @@ export default function MFAVerify() {
               message={error}
               closable
               onClose={() => setError("")}
-              style={{ marginBottom: 16, width: "100%" }}
+              className="u-ui-74"
             />
           )}
 
@@ -83,20 +83,14 @@ export default function MFAVerify() {
             onPressEnter={handleVerify}
             size="large"
             maxLength={6}
-            style={{
-              textAlign: "center",
-              letterSpacing: 8,
-              fontSize: 28,
-              fontFamily: "monospace",
-              width: 200,
-            }}
+            className="u-ui-73"
             autoFocus
           />
 
           <Button
             type="primary"
             size="large"
-            style={{ marginTop: 20, minWidth: 200 }}
+            className="u-ui-72"
             onClick={handleVerify}
             loading={loading}
             disabled={code.length !== 6}
@@ -107,7 +101,7 @@ export default function MFAVerify() {
 
           <Button
             type="link"
-            style={{ marginTop: 8 }}
+            className="u-mt-8"
             onClick={() => navigate("/login", { replace: true })}
           >
             ← Back to Sign In

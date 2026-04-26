@@ -34,7 +34,7 @@ export default function ThumbnailSidebar({
     );
 
     const placeholders = containerRef.current.querySelectorAll(
-      ".thumbnail-placeholder",
+      ".thumbnail-placeholder,
     );
     placeholders.forEach((el) => observerRef.current.observe(el));
 
@@ -49,7 +49,7 @@ export default function ThumbnailSidebar({
     const container = containerRef.current;
     if (!container) return;
 
-    const activeThumb = container.querySelector(".thumbnail-item.active");
+    const activeThumb = container.querySelector(".thumbnail-item.active);
     if (activeThumb) {
       activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -86,14 +86,7 @@ export default function ThumbnailSidebar({
                     renderAnnotationLayer={false}
                     loading={
                       <div
-                        style={{
-                          width: 150,
-                          height: 200,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background: "#f5f5f5",
-                        }}
+                        className="u-thumbnail-placeholde"
                       >
                         <Spin size="small" />
                       </div>
@@ -101,16 +94,9 @@ export default function ThumbnailSidebar({
                   />
                 ) : (
                   <div
-                    className="thumbnail-placeholder"
+                    className="thumbnail-placeholder u-thumbnail-placeholde"
                     data-page={pageNum}
-                    style={{
-                      width: 150,
-                      height: 200,
-                      background: "#f5f5f5",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
+                    
                   >
                     <Spin size="small" />
                   </div>
@@ -137,17 +123,7 @@ export default function ThumbnailSidebar({
             onClick={() => handlePageClick(pageNum)}
           >
             <div
-              style={{
-                width: 150,
-                height: 100,
-                background: isActive ? "#e6f7ff" : "#f5f5f5",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 24,
-                fontWeight: "bold",
-                color: isActive ? "#1890ff" : "#999",
-              }}
+              className="u-ui-34" style={{ background: isActive ? "#e6f7ff" : "#f5f5f5", color: isActive ? "#1890ff" : "#999" }}
             >
               {pageNum}
             </div>

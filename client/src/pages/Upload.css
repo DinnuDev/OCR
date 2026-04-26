@@ -530,3 +530,49 @@ html[data-theme="dark"] .upload-limits-card {
 html[data-theme="dark"] .upload-limit-divider {
   background: rgba(89, 126, 247, 0.25);
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-fs-11 {
+  font-size: 11px;
+}
+
+.u-fs-12 {
+  font-size: 12px;
+}
+
+.u-fs-13 {
+  font-size: 13px;
+}
+
+.u-fs-18 {
+  font-size: 18px;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-mt-6 {
+  margin-top: 6px;
+}
+
+.u-ui-101 {
+  margin: 0px;
+  font-weight: 700;
+}
+
+.u-ui-4 {
+  font-size: 13px;
+  display: block;
+}
+
+.u-upload-limit-item {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.u-w-100pct {
+  width: 100%;
+}

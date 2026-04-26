@@ -239,3 +239,46 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 html[data-theme="dark"] .loading-overlay {
   background: rgba(0, 0, 0, 0.6);
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-m-16px-0 {
+  margin: 16px 0;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-mfa-verify-step-1 {
+  text-align: center;
+  margin-bottom: 20px;
+  color: rgba(255,255,255,0.65);
+}
+
+.u-mt-8 {
+  margin-top: 8px;
+}
+
+.u-ui-71 {
+  font-size: 13px;
+  text-align: center;
+}
+
+.u-ui-72 {
+  margin-top: 20px;
+  min-width: 200px;
+}
+
+.u-ui-73 {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 28px;
+  font-family: monospace;
+  width: 200px;
+}
+
+.u-ui-74 {
+  margin-bottom: 16px;
+  width: 100%;
+}

@@ -92,8 +92,8 @@ function OnboardingEmpty({ onUpload }) {
     <Card className="dash-onboarding-card">
       <div className="dash-onboarding-inner">
         <div className="dash-onboarding-icon"><RocketOutlined /></div>
-        <Title level={4} style={{ marginBottom: 8 }}>Get started with OCR Document System</Title>
-        <Text type="secondary" style={{ display: "block", maxWidth: 460, margin: "0 auto 36px" }}>
+        <Title level={4} className="u-mb-8">Get started with OCR Document System</Title>
+        <Text type="secondary" className="u-ui-51">
           Upload PDFs, images, or Office files and extract text instantly using Optical Character Recognition.
         </Text>
         <div className="dash-steps-row">
@@ -105,12 +105,12 @@ function OnboardingEmpty({ onUpload }) {
             <div key={step.num} className="dash-step">
               <div className="dash-step-num">{step.num}</div>
               <div className="dash-step-icon">{step.icon}</div>
-              <Text strong style={{ display: "block" }}>{step.title}</Text>
-              <Text type="secondary" style={{ fontSize: 12 }}>{step.desc}</Text>
+              <Text strong className="u-d-block">{step.title}</Text>
+              <Text type="secondary" className="u-fs-12">{step.desc}</Text>
             </div>
           ))}
         </div>
-        <Button type="primary" size="large" icon={<PlusOutlined />} style={{ marginTop: 36 }} onClick={onUpload}>
+        <Button type="primary" size="large" icon={<PlusOutlined />} className="u-mt-36" onClick={onUpload}>
           Upload Your First Document
         </Button>
       </div>
@@ -126,7 +126,7 @@ function EngineStatusCard({ healthStatus, loading }) {
   return (
     <Card
       className="dash-engine-card"
-      title={<Space size={8}><CloudServerOutlined style={{ color: "#2F54EB" }} /><span>OCR Engine</span></Space>}
+      title={<Space size={8}><CloudServerOutlined className="u-c-2F54EB" /><span>OCR Engine</span></Space>}
       size="small"
     >
       {loading ? <Skeleton active paragraph={{ rows: 4 }} /> : (
@@ -134,29 +134,29 @@ function EngineStatusCard({ healthStatus, loading }) {
           <div className="engine-row">
             <span className="engine-row-label">Server</span>
             <span className={`engine-row-val engine-row-${isOnline ? "ok" : "err"}`}>
-              <span className={`health-dot ${isOnline ? "online" : "offline"}`} style={{ marginRight: 5 }} />
+              <span className={`health-dot ${isOnline ? "online" : "offline"}`} className="u-mr-5" />
               {healthStatus === null ? "Checking\u2026" : isOnline ? "Online" : "Offline"}
             </span>
           </div>
           <div className="engine-row">
-            <span className="engine-row-label"><CodeOutlined style={{ marginRight: 4 }} />Tesseract</span>
+            <span className="engine-row-label"><CodeOutlined className="u-mr-4" />Tesseract</span>
             {tesseract?.installed
-              ? <Tag color="success" style={{ marginRight: 0 }}>Installed</Tag>
-              : <Tag color="error" style={{ marginRight: 0 }}>Not Found</Tag>}
+              ? <Tag color="success" className="u-mr-0">Installed</Tag>
+              : <Tag color="error" className="u-mr-0">Not Found</Tag>}
           </div>
           <div className="engine-row engine-row-langs">
-            <span className="engine-row-label"><GlobalOutlined style={{ marginRight: 4 }} />Languages</span>
+            <span className="engine-row-label"><GlobalOutlined className="u-mr-4" />Languages</span>
             <div className="engine-langs-wrap">
               {langs.length === 0 ? (
-                <Text type="secondary" style={{ fontSize: 12 }}>None</Text>
+                <Text type="secondary" className="u-fs-12">None</Text>
               ) : (
                 <>
                   {langs.slice(0, 5).map((l) => (
-                    <Tag key={l} style={{ fontSize: 11, margin: "2px 2px 2px 0" }}>{l}</Tag>
+                    <Tag key={l} className="u-ui-50">{l}</Tag>
                   ))}
                   {langs.length > 5 && (
                     <Tooltip title={langs.slice(5).join(", ")}>
-                      <Tag style={{ fontSize: 11, cursor: "pointer", margin: "2px 0" }}>+{langs.length - 5}</Tag>
+                      <Tag className="u-ui-49">+{langs.length - 5}</Tag>
                     </Tooltip>
                   )}
                 </>
@@ -165,10 +165,10 @@ function EngineStatusCard({ healthStatus, loading }) {
           </div>
           {healthStatus?.directories && (
             <div className="engine-row">
-              <span className="engine-row-label"><DatabaseOutlined style={{ marginRight: 4 }} />Storage</span>
+              <span className="engine-row-label"><DatabaseOutlined className="u-mr-4" />Storage</span>
               <Space size={4}>
-                <Tag color={healthStatus.directories.uploads ? "success" : "error"} style={{ marginRight: 0 }}>Uploads</Tag>
-                <Tag color={healthStatus.directories.results ? "success" : "error"} style={{ marginRight: 0 }}>Results</Tag>
+                <Tag color={healthStatus.directories.uploads ? "success" : "error"} className="u-mr-0">Uploads</Tag>
+                <Tag color={healthStatus.directories.results ? "success" : "error"} className="u-mr-0">Results</Tag>
               </Space>
             </div>
           )}
@@ -280,8 +280,8 @@ export default function Dashboard() {
           <Space size={10}>
             <span className="doc-table-icon" style={{ color: cfg.color }}>{cfg.icon}</span>
             <div>
-              <Text strong style={{ display: "block", lineHeight: 1.4 }}>{text}</Text>
-              <Text type="secondary" style={{ fontSize: 11 }}>{record.size}</Text>
+              <Text strong className="u-doc-table-icon">{text}</Text>
+              <Text type="secondary" className="u-fs-11">{record.size}</Text>
             </div>
           </Space>
         );
@@ -309,7 +309,7 @@ export default function Dashboard() {
       title: "Uploaded", dataIndex: "uploadedAt", key: "uploadedAt", width: 130,
       render: (date) => (
         <Tooltip title={dayjs(date).format("YYYY-MM-DD HH:mm")}>
-          <Text type="secondary" style={{ fontSize: 13 }}>{dayjs(date).fromNow()}</Text>
+          <Text type="secondary" className="u-fs-13">{dayjs(date).fromNow()}</Text>
         </Tooltip>
       ),
     },
@@ -333,13 +333,13 @@ export default function Dashboard() {
           <div className="dash-hero-left">
             <div className="dash-hero-pills">
               <span className={`dash-status-pill ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`}>
-                <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`} style={{ margin: 0 }} />
-                <CloudServerOutlined style={{ fontSize: 11 }} />
+                <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`} className="u-m-0" />
+                <CloudServerOutlined className="u-fs-11" />
                 {healthStatus === null ? "Checking\u2026" : isOnline ? "Engine Online" : "Engine Offline"}
               </span>
               {isOnline && healthStatus?.tesseract?.installed && (
                 <span className="dash-status-pill online dim">
-                  <ThunderboltOutlined style={{ fontSize: 11 }} />Tesseract Ready
+                  <ThunderboltOutlined className="u-fs-11" />Tesseract Ready
                 </span>
               )}
             </div>
@@ -366,7 +366,7 @@ export default function Dashboard() {
       </div>
 
       {healthIssues.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+        <div className="u-ui-48">
           {healthIssues.map((issue, i) => (
             <Alert key={i} type={issue.type} message={issue.msg}
               icon={issue.type === "error" ? <ExclamationCircleOutlined /> : <WarningOutlined />}
@@ -380,7 +380,7 @@ export default function Dashboard() {
       ) : (
         <>
 
-          <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+          <Row gutter={[16, 16]} className="u-mb-20">
             {STAT_CARDS.map((card) => {
               const Icon = card.icon;
               const value = stats[card.key];
@@ -390,15 +390,15 @@ export default function Dashboard() {
                     {loading ? <Skeleton active paragraph={false} /> : (
                       <div className="stat-card-v2-inner">
                         <div className="stat-icon-wrap" style={{ background: card.bg }}>
-                          <Icon style={{ color: card.accent, fontSize: 22 }} />
+                          <Icon className="u-fs-22" style={{ color: card.accent }} />
                         </div>
-                        <div style={{ flex: 1 }}>
+                        <div className="u-flex-1">
                           <div className="stat-num">{value}</div>
                           <div className="stat-label">{card.label}</div>
                         </div>
                         {card.key === "processed" && stats.total > 0 && (
                           <div className="stat-rate">
-                            <Text style={{ fontSize: 12, fontWeight: 700, color: card.accent }}>{stats.successRate}%</Text>
+                            <Text className="u-stat-rate" style={{ color: card.accent }}>{stats.successRate}%</Text>
                           </div>
                         )}
                       </div>
@@ -413,7 +413,7 @@ export default function Dashboard() {
             <Col xs={24} lg={16}>
               <Card
                 className="dash-table-card"
-                title={<Space><FileSearchOutlined style={{ color: "#2F54EB" }} /><span>Recent Documents</span></Space>}
+                title={<Space><FileSearchOutlined className="u-c-2F54EB" /><span>Recent Documents</span></Space>}
                 extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All</Button>}
               >
                 {loading ? <Skeleton active paragraph={{ rows: 6 }} /> : recentDocs.length > 0 ? (
@@ -434,19 +434,19 @@ export default function Dashboard() {
                             ]}
                           >
                             <List.Item.Meta
-                              avatar={<span style={{ fontSize: 22, color: cfg.color }}>{cfg.icon}</span>}
-                              title={<Text strong ellipsis style={{ maxWidth: '100%' }}>{record.name}</Text>}
+                              avatar={<span className="u-fs-22" style={{ color: cfg.color }}>{cfg.icon}</span>}
+                              title={<Text strong ellipsis className="u-maxw-100pct">{record.name}</Text>}
                               description={
                                 <Space size={4} wrap>
-                                  {cfg.label && <Tag className={cfg.tagClass} style={{ margin: 0 }}>{cfg.label}</Tag>}
+                                  {cfg.label && <Tag className={cfg.tagClass} className="u-m-0">{cfg.label}</Tag>}
                                   <Tag
                                     icon={record.status === 'completed' ? <CheckCircleOutlined /> : record.status === 'failed' ? <CloseCircleOutlined /> : <ClockCircleOutlined />}
                                     color={record.status === 'completed' ? 'success' : record.status === 'failed' ? 'error' : 'warning'}
-                                    style={{ margin: 0 }}
+                                    className="u-m-0"
                                   >
                                     {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
                                   </Tag>
-                                  <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(record.uploadedAt).fromNow()}</Text>
+                                  <Text type="secondary" className="u-fs-11">{dayjs(record.uploadedAt).fromNow()}</Text>
                                 </Space>
                               }
                             />
@@ -465,7 +465,7 @@ export default function Dashboard() {
                   />
                 )
               ) : (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" style={{ padding: "32px 0" }} />
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" className="u-p-32px-0" />
               )}
               </Card>
             </Col>
@@ -474,7 +474,7 @@ export default function Dashboard() {
               <EngineStatusCard healthStatus={healthStatus} loading={loading} />
               <div style={{ height: 16 }} />
               <Card
-                title={<Space><ThunderboltOutlined style={{ color: "#722ed1" }} /><span>Processing Overview</span></Space>}
+                title={<Space><ThunderboltOutlined className="u-c-722ed1" /><span>Processing Overview</span></Space>}
                 size="small"
               >
                 {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : (
@@ -484,47 +484,47 @@ export default function Dashboard() {
                         type="circle" percent={stats.successRate} size={88}
                         strokeColor={{ "0%": "#2F54EB", "100%": "#52c41a" }}
                         format={(pct) => (
-                          <div style={{ lineHeight: 1.2, textAlign: "center" }}>
-                            <div style={{ fontSize: 18, fontWeight: 700 }}>{pct}%</div>
-                            <div style={{ fontSize: 10, color: "#999" }}>Success</div>
+                          <div className="u-ui-47">
+                            <div className="u-ui-46">{pct}%</div>
+                            <div className="u-ui-45">Success</div>
                           </div>
                         )}
                       />
-                      <div style={{ marginTop: 8 }}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                      <div className="u-mt-8">
+                        <Text type="secondary" className="u-fs-12">
                           {stats.processed} of {stats.total} processed
-                          {stats.failed > 0 && <span style={{ color: "#ff4d4f" }}> ({stats.failed} failed)</span>}
+                          {stats.failed > 0 && <span className="u-c-ff4d4f"> ({stats.failed} failed)</span>}
                         </Text>
                       </div>
                     </div>
-                    <Divider style={{ margin: "14px 0" }} />
-                    <div style={{ marginBottom: 14 }}>
+                    <Divider className="u-m-14px-0" />
+                    <div className="u-mb-14">
                       <div className="overview-label-row">
-                        <Text style={{ fontSize: 13 }}>Storage Used</Text>
-                        <Text strong style={{ fontSize: 13 }}>{stats.storageUsed} MB</Text>
+                        <Text className="u-fs-13">Storage Used</Text>
+                        <Text strong className="u-fs-13">{stats.storageUsed} MB</Text>
                       </div>
                       <Progress
                         percent={Math.min((stats.storageUsed / 500) * 100, 100)} showInfo={false}
                         strokeColor={stats.storageUsed > 400 ? "#ff4d4f" : stats.storageUsed > 200 ? "#faad14" : "#52c41a"}
                         size="small"
                       />
-                      <Text type="secondary" style={{ fontSize: 11 }}>of ~500 MB local storage</Text>
+                      <Text type="secondary" className="u-fs-11">of ~500 MB local storage</Text>
                     </div>
-                    <Divider style={{ margin: "14px 0" }} />
+                    <Divider className="u-m-14px-0" />
                     <div>
                       <Text style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 8 }}>File Types</Text>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      <div className="u-ui-43">
                         {stats.byType.length > 0 ? (
                           stats.byType.map((item) => {
                             const cfg = FILE_TYPE_CONFIG[item.type] || { icon: <FileTextOutlined />, color: "#666", label: item.type.toUpperCase(), tagClass: "" };
                             return (
-                              <Tag key={item.type} className={cfg.tagClass} icon={cfg.icon} style={{ padding: "3px 8px", fontSize: 12 }}>
+                              <Tag key={item.type} className={cfg.tagClass} icon={cfg.icon} className="u-ui-42">
                                 {cfg.label} ({item.count})
                               </Tag>
                             );
                           })
                         ) : (
-                          <Text type="secondary" style={{ fontSize: 12 }}>No documents yet</Text>
+                          <Text type="secondary" className="u-fs-12">No documents yet</Text>
                         )}
                       </div>
                     </div>
@@ -564,9 +564,9 @@ export default function Dashboard() {
           onChange={(info) => { if (info.file.status === undefined) processFile(info.file); }}
           style={{ marginBottom: uploadFiles.length > 0 ? 16 : 0 }}
         >
-          <p style={{ fontSize: 36, color: "#2F54EB", marginBottom: 8 }}><InboxOutlined /></p>
-          <p style={{ fontSize: 15, fontWeight: 500 }}>Click or drag files here to upload</p>
-          <p style={{ color: "#999", fontSize: 13 }}>PDF, Images, Word, Excel \u2014 Max 50 MB per file</p>
+          <p className="u-ui-41"><InboxOutlined /></p>
+          <p className="u-ui-40">Click or drag files here to upload</p>
+          <p className="u-ui-39">PDF, Images, Word, Excel \u2014 Max 50 MB per file</p>
         </Upload.Dragger>
         {uploadFiles.length > 0 && (
           <List size="small" dataSource={uploadFiles} renderItem={(file) => (
@@ -575,13 +575,13 @@ export default function Dashboard() {
                 onClick={() => { navigate(`/viewer/${file.docId}`); setUploadModalOpen(false); setUploadFiles([]); }}>View</Button>
             ) : null}>
               <List.Item.Meta
-                avatar={file.status === "uploading" ? <LoadingOutlined spin style={{ fontSize: 18, color: "#2F54EB" }} />
-                  : file.status === "done" ? <CheckCircleOutlined style={{ fontSize: 18, color: "#52c41a" }} />
-                  : <CloseCircleOutlined style={{ fontSize: 18, color: "#ff4d4f" }} />}
-                title={<Text ellipsis style={{ maxWidth: 300 }}>{file.name}</Text>}
+                avatar={file.status === "uploading" ? <LoadingOutlined spin className="u-ui-38" />
+                  : file.status === "done" ? <CheckCircleOutlined className="u-ui-37" />
+                  : <CloseCircleOutlined className="u-ui-36" />}
+                title={<Text ellipsis className="u-maxw-300">{file.name}</Text>}
                 description={file.status === "uploading" ? <Progress percent={file.percent} size="small" />
-                  : file.status === "done" ? <Text type="success" style={{ fontSize: 12 }}>Completed</Text>
-                  : <Text type="danger" style={{ fontSize: 12 }}>Failed</Text>}
+                  : file.status === "done" ? <Text type="success" className="u-fs-12">Completed</Text>
+                  : <Text type="danger" className="u-fs-12">Failed</Text>}
               />
             </List.Item>
           )} />

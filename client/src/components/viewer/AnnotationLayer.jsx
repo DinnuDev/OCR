@@ -233,24 +233,14 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
 
   return (
     <div
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        pointerEvents: mode ? "auto" : "none",
-      }}
+      className="u-ui-10" style={{ pointerEvents: mode ? auto" : none" }}
     >
       <canvas ref={canvasRef} />
 
       {mode && (
         <div
-          className="annotation-toolbar"
-          style={{
-            position: "absolute",
-            bottom: 16,
-            left: "50%",
-            transform: "translateX(-50%)",
-          }}
+          className="annotation-toolbar u-annotation-toolbar"
+          
         >
           <Space size="small">
             <ColorPicker

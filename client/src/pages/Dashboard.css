@@ -557,3 +557,195 @@ html[data-theme="dark"] .quick-action-card:hover {
 html[data-theme="dark"] .engine-row-label {
   color: #666;
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-c-2F54EB {
+  color: #2F54EB;
+}
+
+.u-c-722ed1 {
+  color: #722ed1;
+}
+
+.u-c-ff4d4f {
+  color: #ff4d4f;
+}
+
+.u-d-block {
+  display: block;
+}
+
+.u-doc-table-icon {
+  display: block;
+  line-height: 1.4px;
+}
+
+.u-flex-1 {
+  flex: 1;
+}
+
+.u-fs-11 {
+  font-size: 11px;
+}
+
+.u-fs-12 {
+  font-size: 12px;
+}
+
+.u-fs-13 {
+  font-size: 13px;
+}
+
+.u-fs-22 {
+  font-size: 22px;
+}
+
+.u-h-16 {
+  height: 16px;
+}
+
+.u-m-14px-0 {
+  margin: 14px 0;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-maxw-100pct {
+  max-width: 100%;
+}
+
+.u-maxw-300 {
+  max-width: 300px;
+}
+
+.u-mb-14 {
+  margin-bottom: 14px;
+}
+
+.u-mb-20 {
+  margin-bottom: 20px;
+}
+
+.u-mb-8 {
+  margin-bottom: 8px;
+}
+
+.u-mr-0 {
+  margin-right: 0px;
+}
+
+.u-mr-4 {
+  margin-right: 4px;
+}
+
+.u-mr-5 {
+  margin-right: 5px;
+}
+
+.u-mt-36 {
+  margin-top: 36px;
+}
+
+.u-mt-8 {
+  margin-top: 8px;
+}
+
+.u-p-32px-0 {
+  padding: 32px 0;
+}
+
+.u-stat-rate {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.u-ui-36 {
+  font-size: 18px;
+  color: #ff4d4f;
+}
+
+.u-ui-37 {
+  font-size: 18px;
+  color: #52c41a;
+}
+
+.u-ui-38 {
+  font-size: 18px;
+  color: #2F54EB;
+}
+
+.u-ui-39 {
+  color: #999;
+  font-size: 13px;
+}
+
+.u-ui-40 {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.u-ui-41 {
+  font-size: 36px;
+  color: #2F54EB;
+  margin-bottom: 8px;
+}
+
+.u-ui-42 {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.u-ui-43 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.u-ui-44 {
+  font-size: 12px;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.u-ui-45 {
+  font-size: 10px;
+  color: #999;
+}
+
+.u-ui-46 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.u-ui-47 {
+  line-height: 1.2px;
+  text-align: center;
+}
+
+.u-ui-48 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.u-ui-49 {
+  font-size: 11px;
+  cursor: pointer;
+  margin: 2px 0;
+}
+
+.u-ui-50 {
+  font-size: 11px;
+  margin: 2px 2px 2px 0;
+}
+
+.u-ui-51 {
+  display: block;
+  max-width: 460px;
+  margin: 0 auto 36px;
+}

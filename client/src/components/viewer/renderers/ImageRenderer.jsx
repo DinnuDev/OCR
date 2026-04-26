@@ -75,11 +75,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
   return (
     <div
       ref={containerRef}
-      style={{
-        position: "relative",
-        overflow: "hidden",
-        cursor: scale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
-      }}
+      className="u-ui-14" style={{ cursor: scale > 1 ? (isDragging ? "grabbing" : "grab") : "default" }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -87,14 +83,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     >
       {isLoading && (
         <div
-          style={{
-            width: 600,
-            height: 400,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#f5f5f5",
-          }}
+          className="u-ui-13"
         >
           <Spin size="large" tip="Loading image..." />
         </div>
@@ -106,15 +95,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
           alt="Document"
           onLoad={handleImageLoad}
           onError={handleImageError}
-          style={{
-            display: isLoading ? "none" : "block",
-            maxWidth: "100%",
-            transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`,
-            transformOrigin: "top left",
-            transition: isDragging ? "none" : "transform 0.1s ease",
-            userSelect: "none",
-            pointerEvents: "none",
-          }}
+          className="u-ui-12" style={{ display: isLoading ? none" : block", transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`, transition: isDragging ? none" : transform 0.1s ease" }}
           draggable={false}
         />
       )}

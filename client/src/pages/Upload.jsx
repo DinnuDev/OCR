@@ -52,28 +52,28 @@ const { Dragger } = AntUpload;
 const supportedFormats = [
   {
     type: "PDF",
-    extensions: ".pdf",
+    extensions: ".pdf,
     color: "#ff4d4f",
     bg: "rgba(255,77,79,0.08)",
     icon: <FilePdfOutlined />,
   },
   {
     type: "Images",
-    extensions: ".png .jpg .jpeg .tiff",
+    extensions: ".png .jpg .jpeg .tiff,
     color: "#13c2c2",
     bg: "rgba(19,194,194,0.08)",
     icon: <FileImageOutlined />,
   },
   {
     type: "Word",
-    extensions: ".docx .doc",
+    extensions: ".docx .doc,
     color: "#1890ff",
     bg: "rgba(24,144,255,0.08)",
     icon: <FileWordOutlined />,
   },
   {
     type: "Excel",
-    extensions: ".xlsx .xls",
+    extensions: ".xlsx .xls,
     color: "#52c41a",
     bg: "rgba(82,196,26,0.08)",
     icon: <FileExcelOutlined />,
@@ -170,7 +170,7 @@ export default function UploadPage() {
   const uploadProps = {
     name: "file",
     multiple: true,
-    accept: ".pdf,.png,.jpg,.jpeg,.tiff,.tif,.docx,.doc,.xlsx,.xls",
+    accept: ".pdf,.png,.jpg,.jpeg,.tiff,.tif,.docx,.doc,.xlsx,.xls,
     fileList: [],
     onChange: handleChange,
     beforeUpload: (file) => {
@@ -224,7 +224,7 @@ export default function UploadPage() {
             <CloudUploadOutlined />
           </div>
           <div>
-            <Title level={3} style={{ margin: 0, fontWeight: 700 }}>Upload Documents</Title>
+            <Title level={3} className="u-ui-101">Upload Documents</Title>
             <Text type="secondary">Drop files to extract text with OCR — up to 50 MB each</Text>
           </div>
         </div>
@@ -240,7 +240,7 @@ export default function UploadPage() {
         )}
       </div>
 
-      <Card className="upload-drop-card" styles={{ body: { padding: "20px" } }}>
+      <Card className="upload-drop-card" styles={{ body: { padding: 20px" } }}>
         <Dragger {...uploadProps} className="upload-dragger">
           <div className="upload-dragger-inner">
             <div className="upload-dragger-icon-wrap">
@@ -252,7 +252,7 @@ export default function UploadPage() {
             </div>
             <div className="upload-format-chips">
               {supportedFormats.map((f) => (
-                <span key={f.type} className="upload-format-chip" style={{ color: f.color, background: f.bg, borderColor: f.color + "55" }}>
+                <span key={f.type} className="upload-format-chip" style={{ color: f.color, background: f.bg, borderColor: f.color + 55" }}>
                   {f.type}
                 </span>
               ))}
@@ -269,12 +269,12 @@ export default function UploadPage() {
               className="upload-queue-card"
               styles={{ body: { padding: 0 } }}
               title={
-                <div className="upload-queue-header">
+                <div className=upload-queue-header">
                   <Text strong>Queue</Text>
                   <div className="upload-queue-stats">
                     {processingCount > 0 && <Badge count={processingCount} color="#1677ff" />}
-                    {completedCount > 0 && <Tag color="success" style={{ margin: 0 }}>{completedCount} done</Tag>}
-                    {errorCount > 0 && <Tag color="error" style={{ margin: 0 }}>{errorCount} failed</Tag>}
+                    {completedCount > 0 && <Tag color="success" className="u-m-0">{completedCount} done</Tag>}
+                    {errorCount > 0 && <Tag color="error" className="u-m-0">{errorCount} failed</Tag>}
                   </div>
                 </div>
               }
@@ -318,11 +318,11 @@ export default function UploadPage() {
                           </div>
                         </div>
                         <div className="upload-queue-item-meta">
-                          <Text type="secondary" style={{ fontSize: 12 }}>
+                          <Text type="secondary" className="u-fs-12">
                             {(file.size / 1024 / 1024).toFixed(2)} MB
                           </Text>
                           {file.status === "error" && file.error && (
-                            <Text type="danger" style={{ fontSize: 12 }}>{file.error}</Text>
+                            <Text type="danger" className="u-fs-12">{file.error}</Text>
                           )}
                         </div>
                         {isActive && (
@@ -332,7 +332,7 @@ export default function UploadPage() {
                             status={barStatus}
                             showInfo={file.percent > 0}
                             strokeColor={file.status === "processing" ? "#722ed1" : "#1677ff"}
-                            style={{ marginTop: 6 }}
+                            className="u-mt-6"
                           />
                         )}
                       </div>
@@ -345,23 +345,23 @@ export default function UploadPage() {
         )}
 
         <Col xs={24} xl={queue.length > 0 ? 9 : 24}>
-          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <Space direction="vertical" size={16} className="u-w-100pct>
 
-            <Card className="upload-info-card" title="Supported Formats" styles={{ body: { padding: "8px 16px 16px" } }}>
+            <Card className="upload-info-card" title=Supported Formats" styles={{ body: { padding: 8px 16px 16px" } }}>
               <div className={`upload-formats-grid${queue.length === 0 ? " upload-formats-grid-wide" : ""}`}>
                 {supportedFormats.map((fmt) => (
-                  <div key={fmt.type} className="upload-format-card" style={{ borderColor: fmt.color + "44", background: fmt.bg }}>
+                  <div key={fmt.type} className="upload-format-card" style={{ borderColor: fmt.color + 44", background: fmt.bg }}>
                     <span className="upload-format-card-icon" style={{ color: fmt.color }}>{fmt.icon}</span>
                     <div>
-                      <Text strong style={{ fontSize: 13, display: "block" }}>{fmt.type}</Text>
-                      <Text type="secondary" style={{ fontSize: 11 }}>{fmt.extensions}</Text>
+                      <Text strong className="u-ui-4">{fmt.type}</Text>
+                      <Text type="secondary" className="u-fs-11">{fmt.extensions}</Text>
                     </div>
                   </div>
                 ))}
               </div>
             </Card>
 
-            <Card className="upload-info-card" title="Tips for Best Results" styles={{ body: { padding: "8px 16px 16px" } }}>
+            <Card className="upload-info-card" title=Tips for Best Results" styles={{ body: { padding: 8px 16px 16px" } }}>
               <div className={`upload-tips-list${queue.length === 0 ? " upload-tips-list-wide" : ""}`}>
                 {[
                   { icon: "🔍", text: "Use 300+ DPI resolution for sharp scans" },
@@ -371,27 +371,27 @@ export default function UploadPage() {
                 ].map(({ icon, text }) => (
                   <div key={text} className="upload-tip-item">
                     <span className="upload-tip-icon">{icon}</span>
-                    <Text style={{ fontSize: 13 }}>{text}</Text>
+                    <Text className="u-fs-13">{text}</Text>
                   </div>
                 ))}
               </div>
             </Card>
 
-            <Card className="upload-info-card upload-limits-card" styles={{ body: { padding: "12px 16px" } }}>
+            <Card className="upload-info-card upload-limits-card" styles={{ body: { padding: 12px 16px" } }}>
               <div className="upload-limits-row">
                 <div className="upload-limit-item">
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>Max file size</Text>
-                  <Text strong style={{ fontSize: 18 }}>50 MB</Text>
+                  <Text type="secondary" className="u-upload-limit-item">Max file size</Text>
+                  <Text strong className="u-fs-18">50 MB</Text>
                 </div>
                 <div className="upload-limit-divider" />
                 <div className="upload-limit-item">
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>Max batch</Text>
-                  <Text strong style={{ fontSize: 18 }}>Unlimited</Text>
+                  <Text type="secondary" className="u-upload-limit-item">Max batch</Text>
+                  <Text strong className="u-fs-18">Unlimited</Text>
                 </div>
                 <div className="upload-limit-divider" />
                 <div className="upload-limit-item">
-                  <Text type="secondary" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.5px" }}>Formats</Text>
-                  <Text strong style={{ fontSize: 18 }}>4 types</Text>
+                  <Text type="secondary" className="u-upload-limit-item">Formats</Text>
+                  <Text strong className="u-fs-18">4 types</Text>
                 </div>
               </div>
             </Card>

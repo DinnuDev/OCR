@@ -217,14 +217,8 @@ export default function Viewer() {
   if (loading) {
     return (
       <div
-        className="loading-overlay"
-        style={{
-          position: "relative",
-          minHeight: 400,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        className="loading-overlay u-loading-overlay"
+        
       >
         <Spin size="large" tip="Loading document..." />
       </div>
@@ -245,7 +239,7 @@ export default function Viewer() {
             </Text>
           </Space>
         }
-        style={{ marginTop: 100 }}
+        className="u-mt-100"
       >
         <Space>
           <Button onClick={() => navigate(-1)}>Go Back</Button>
@@ -259,27 +253,18 @@ export default function Viewer() {
 
   return (
     <div
-      style={{
-        height: "calc(100vh - 64px - 48px - 48px)",
-        display: "flex",
-        flexDirection: "column",
-      }}
+      className="u-ui-105"
     >
 
       <div
-        style={{
-          marginBottom: 16,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
+        className="u-ui-104"
       >
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
             Back
           </Button>
-          <Title level={4} style={{ margin: 0 }}>
-            <FileTextOutlined style={{ marginRight: 8 }} />
+          <Title level={4} className="u-m-0">
+            <FileTextOutlined className="u-mr-8" />
             {document.name}
           </Title>
         </Space>
@@ -298,7 +283,7 @@ export default function Viewer() {
         </Space>
       </div>
 
-      <div className="viewer-container" style={{ flex: 1 }}>
+      <div className="viewer-container u-flex-1" >
 
         {fileUrl ? (
           <UnifiedViewer
@@ -315,14 +300,7 @@ export default function Viewer() {
           />
         ) : (
           <div
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#f5f5f5",
-              borderRadius: 8,
-            }}
+            className="u-ui-103"
           >
             <Alert
               type="info"
@@ -368,7 +346,7 @@ export default function Viewer() {
                     key: "ocr",
                     label: "OCR Text",
                     children: ocrLoading ? (
-                      <div style={{ textAlign: "center", padding: 40 }}>
+                      <div className="u-ui-22">
                         <Spin tip="Processing OCR..." />
                       </div>
                     ) : ocrText ? (
@@ -392,7 +370,7 @@ export default function Viewer() {
                         description="OCR processing failed"
                       />
                     ) : ocrStatus === "processing" ? (
-                      <div style={{ textAlign: "center", padding: 40 }}>
+                      <div className="u-ui-22">
                         <Spin tip="Processing OCR..." />
                       </div>
                     ) : (
@@ -406,7 +384,7 @@ export default function Viewer() {
                     key: "extract",
                     label: (
                       <span>
-                        <ExperimentOutlined style={{ marginRight: 4 }} />
+                        <ExperimentOutlined className="u-mr-4" />
                         Extract
                       </span>
                     ),
@@ -423,8 +401,8 @@ export default function Viewer() {
                               value: t,
                               label: t,
                             }))}
-                            style={{ flex: 1 }}
-                            size="small"
+                            className="u-flex-1"
+                            size=small"
                           />
                           <Button
                             type="primary"
@@ -443,7 +421,7 @@ export default function Viewer() {
                             type="info"
                             message="Waiting for OCR to complete"
                             showIcon
-                            style={{ marginTop: 8 }}
+                            className="u-mt-8"
                             banner
                           />
                         )}
@@ -453,7 +431,7 @@ export default function Viewer() {
                             type="error"
                             message={extractError}
                             showIcon
-                            style={{ marginTop: 8 }}
+                            className="u-mt-8"
                           />
                         )}
 
@@ -480,7 +458,7 @@ export default function Viewer() {
                             {extractResult.errors?.length > 0 && (
                               <Alert
                                 type="warning"
-                                style={{ marginBottom: 8, fontSize: 12 }}
+                                className="u-ui-102"
                                 message={extractResult.errors.join(" · ")}
                               />
                             )}
@@ -548,8 +526,8 @@ export default function Viewer() {
                                             });
                                             setHighlightVersion((v) => v + 1);
                                           }}
-                                          style={{ width: "100%" }}
-                                          className="candidate-select"
+                                          className="u-w-100pct
+                                          className=candidate-select"
                                           popupMatchSelectWidth={false}
                                         />
                                       ) : (
@@ -572,7 +550,7 @@ export default function Viewer() {
                           <Empty
                             image={Empty.PRESENTED_IMAGE_SIMPLE}
                             description="Select a schema and click Run"
-                            style={{ marginTop: 32 }}
+                            className="u-mt-32"
                           />
                         )}
                       </div>
@@ -585,16 +563,16 @@ export default function Viewer() {
                       Object.keys(extractedText).length > 0 ? (
                         <div>
                           {Object.entries(extractedText).map(([page, text]) => (
-                            <div key={page} style={{ marginBottom: 16 }}>
+                            <div key={page} className="u-mb-16">
                               <Typography.Text
                                 type="secondary"
-                                style={{ fontSize: 12 }}
+                                className="u-fs-12"
                               >
                                 Page {page}
                               </Typography.Text>
                               <Typography.Paragraph
                                 ellipsis={{ rows: 5, expandable: true }}
-                                style={{ fontSize: 13 }}
+                                className="u-fs-13"
                               >
                                 {text}
                               </Typography.Paragraph>

@@ -53,15 +53,15 @@ export default function Login() {
           <div className="login-logo">
             <SafetyOutlined />
           </div>
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={3} className="u-m-0">
             OCR Engine
           </Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>
+          <Text type="secondary" className="u-fs-13">
             Sign in to your account
           </Text>
         </div>
 
-        <Divider style={{ margin: "16px 0" }} />
+        <Divider className="u-m-16px-0 />
 
         {error && (
           <Alert
@@ -69,7 +69,7 @@ export default function Login() {
             message={error}
             closable
             onClose={() => setError("")}
-            style={{ marginBottom: 16 }}
+            className="u-mb-16"
           />
         )}
 
@@ -105,7 +105,7 @@ export default function Login() {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 8 }}>
+          <Form.Item className="u-mb-8">
             <Button
               type="primary"
               htmlType="submit"
@@ -118,10 +118,10 @@ export default function Login() {
           </Form.Item>
         </Form>
 
-        <Divider style={{ margin: "16px 0" }} />
+        <Divider className="u-m-16px-0 />
 
         <div className="login-footer">
-          <Text type="secondary" style={{ fontSize: 13 }}>
+          <Text type="secondary" className="u-fs-13">
             {configured === false ? "No account yet? " : "New installation? "}
             <Link to="/register">Create account</Link>
           </Text>

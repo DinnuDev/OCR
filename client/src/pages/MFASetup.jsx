@@ -1,6 +1,6 @@
 import { MobileOutlined, SafetyOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Divider, Input, Spin, Steps, Typography, message } from "antd";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeSVG } from "qrcode.react;
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -77,22 +77,22 @@ export default function MFASetup() {
             <div className="mfa-logo">
               <SafetyOutlined />
             </div>
-            <Title level={4} style={{ margin: 0 }}>
+            <Title level={4} className="u-m-0">
               Set Up Authenticator
             </Title>
-            <Text type="secondary" style={{ fontSize: 13, textAlign: "center" }}>
+            <Text type="secondary" className="u-ui-71">
               Protect your account with two-factor authentication
             </Text>
           </div>
 
-          <Divider style={{ margin: "16px 0" }} />
+          <Divider className="u-m-16px-0 />
 
           <Steps
             size="small"
             current={step}
-            style={{ marginBottom: 24 }}
+            className="u-mb-24"
             items={[
-              { title: "Scan QR", icon: <MobileOutlined /> },
+              { title: Scan QR", icon: <MobileOutlined /> },
               { title: "Verify", icon: <SafetyOutlined /> },
             ]}
           />
@@ -103,7 +103,7 @@ export default function MFASetup() {
               message={error}
               closable
               onClose={() => setError("")}
-              style={{ marginBottom: 16 }}
+              className="u-mb-16"
             />
           )}
 
@@ -116,24 +116,24 @@ export default function MFASetup() {
                   <QRCodeSVG
                     value={qrUri}
                     size={200}
-                    style={{ background: "#fff", padding: 12, borderRadius: 12, display: "block" }}
+                    className="u-ui-70"
                   />
                 ) : (
                   <div className="mfa-qr-placeholder" />
                 )}
               </div>
 
-              <Paragraph style={{ textAlign: "center", fontSize: 13, marginBottom: 4 }}>
+              <Paragraph className="u-mfa-qr-placeholder">
                 Open <strong>Microsoft Authenticator</strong> (or any TOTP app),{" "}
                 tap <em>Add account → Other</em> and scan the QR code.
               </Paragraph>
 
               <div className="mfa-manual-entry">
-                <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+                <Text type="secondary" className="u-ui-56">
                   Can't scan? Enter this key manually:
                 </Text>
                 <div className="mfa-secret-row">
-                  <Text code copyable={{ onCopy: copySecret }} style={{ fontSize: 12, letterSpacing: 1 }}>
+                  <Text code copyable={{ onCopy: copySecret }} className="u-mfa-secret-row">
                     {secret || "Loading..."}
                   </Text>
                 </div>
@@ -143,7 +143,7 @@ export default function MFASetup() {
                 type="primary"
                 block
                 size="large"
-                style={{ marginTop: 20 }}
+                className="u-mt-20"
                 disabled={!qrUri}
                 onClick={() => setStep(1)}
               >
@@ -154,19 +154,19 @@ export default function MFASetup() {
 
           {step === 1 && (
             <div className="mfa-verify-step">
-              <Paragraph style={{ textAlign: "center", marginBottom: 20 }}>
+              <Paragraph className="u-mfa-verify-step">
                 Enter the <strong>6-digit code</strong> shown in your authenticator app to confirm setup.
               </Paragraph>
 
               <Input
-                className="mfa-code-input"
-                placeholder="000000"
+                className="mfa-code-input u-ui-69"
+                placeholder=000000"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 onPressEnter={handleVerify}
                 size="large"
                 maxLength={6}
-                style={{ textAlign: "center", letterSpacing: 8, fontSize: 24, fontFamily: "monospace" }}
+                
                 autoFocus
               />
 

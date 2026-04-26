@@ -169,7 +169,7 @@ export default function TextSelectionLayer({
 
   const popoverContent = (
     <Space direction="vertical" size="small">
-      <Text type="secondary" style={{ fontSize: 12 }}>
+      <Text type="secondary" className="u-fs-12">
         Selected area: {selection?.width?.toFixed(0)}x
         {selection?.height?.toFixed(0)}px
       </Text>
@@ -203,21 +203,11 @@ export default function TextSelectionLayer({
   return (
     <div
       ref={containerRef}
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: width || "100%",
-        height: height || "100%",
-        cursor:
-          mode === "select"
-            ? "crosshair"
-            : mode === "highlight"
-              ? "text"
-              : "default",
-        pointerEvents: mode ? "auto" : "none",
-        zIndex: 10,
-      }}
+      className="u-ui-33" style={{ width: width || 100%", height: height || 100%", cursor: mode === select"
+            ? crosshair"
+            : mode === highlight"
+              ? text"
+              : default", pointerEvents: mode ? auto" : none" }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -234,17 +224,7 @@ export default function TextSelectionLayer({
         .map((sel) => (
           <div
             key={sel.id}
-            style={{
-              position: "absolute",
-              left: sel.x,
-              top: sel.y,
-              width: sel.width,
-              height: sel.height,
-              backgroundColor: sel.color,
-              border: "1px solid rgba(255, 193, 7, 0.6)",
-              pointerEvents: "auto",
-              cursor: "pointer",
-            }}
+            className="u-ui-32" style={{ left: sel.x, top: sel.y, width: sel.width, height: sel.height, backgroundColor: sel.color }}
             onClick={(e) => {
               e.stopPropagation();
               if (window.confirm("Remove this highlight?")) {
@@ -257,18 +237,9 @@ export default function TextSelectionLayer({
 
       {selection && selection.width > 0 && selection.height > 0 && (
         <div
-          style={{
-            position: "absolute",
-            left: selection.x,
-            top: selection.y,
-            width: selection.width,
-            height: selection.height,
-            backgroundColor: isSelecting
-              ? "rgba(24, 144, 255, 0.2)"
-              : "rgba(24, 144, 255, 0.3)",
-            border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}`,
-            pointerEvents: "none",
-          }}
+          className="u-ui-31" style={{ left: selection.x, top: selection.y, width: selection.width, height: selection.height, backgroundColor: isSelecting
+              ? rgba(24, 144, 255, 0.2)"
+              : rgba(24, 144, 255, 0.3)", border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}` }}
         />
       )}
 
@@ -280,33 +251,14 @@ export default function TextSelectionLayer({
           trigger="click"
         >
           <div
-            style={{
-              position: "absolute",
-              left: popoverPosition.x - 5,
-              top: popoverPosition.y - 5,
-              width: 10,
-              height: 10,
-              cursor: "pointer",
-            }}
+            className="u-ui-30" style={{ left: popoverPosition.x - 5, top: popoverPosition.y - 5 }}
           />
         </Popover>
       )}
 
       {mode && (
         <div
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-            padding: "4px 8px",
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
-            color: "white",
-            borderRadius: 4,
-            fontSize: 12,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-          }}
+          className="u-ui-29"
         >
           {mode === "select" ? <SelectOutlined /> : <HighlightOutlined />}
           {mode === "select" ? "Select Area" : "Highlight Text"}
@@ -315,11 +267,7 @@ export default function TextSelectionLayer({
 
       {selections.length > 0 && (
         <div
-          style={{
-            position: "absolute",
-            bottom: 8,
-            right: 8,
-          }}
+          className="u-ui-28"
         >
           <Button size="small" danger onClick={clearAllHighlights}>
             Clear Highlights ({selections.length})

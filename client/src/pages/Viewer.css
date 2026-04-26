@@ -497,3 +497,89 @@ html[data-theme="dark"] .candidate-select .ant-select-selector {
   border-color: rgba(255, 255, 255, 0.15) !important;
   color: #e0e0e0 !important;
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-flex-1 {
+  flex: 1;
+}
+
+.u-fs-12 {
+  font-size: 12px;
+}
+
+.u-fs-13 {
+  font-size: 13px;
+}
+
+.u-loading-overlay {
+  position: relative;
+  min-height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-mb-16 {
+  margin-bottom: 16px;
+}
+
+.u-mr-4 {
+  margin-right: 4px;
+}
+
+.u-mr-8 {
+  margin-right: 8px;
+}
+
+.u-mt-100 {
+  margin-top: 100px;
+}
+
+.u-mt-32 {
+  margin-top: 32px;
+}
+
+.u-mt-8 {
+  margin-top: 8px;
+}
+
+.u-ui-102 {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.u-ui-103 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  border-radius: 8px;
+}
+
+.u-ui-104 {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.u-ui-105 {
+  height: calc(100vh - 64px - 48px - 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+.u-ui-22 {
+  text-align: center;
+  padding: 40px;
+}
+
+.u-w-100pct {
+  width: 100%;
+}

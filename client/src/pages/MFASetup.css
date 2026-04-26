@@ -106,3 +106,66 @@
   margin-top: 20px;
   justify-content: center;
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-m-16px-0 {
+  margin: 16px 0;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-mb-16 {
+  margin-bottom: 16px;
+}
+
+.u-mb-24 {
+  margin-bottom: 24px;
+}
+
+.u-mfa-qr-placeholder {
+  text-align: center;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.u-mfa-secret-row {
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.u-mfa-verify-step {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.u-mt-20 {
+  margin-top: 20px;
+}
+
+.u-ui-56 {
+  font-size: 12px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.u-ui-69 {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 24px;
+  font-family: monospace;
+}
+
+.u-ui-70 {
+  background: #fff;
+  padding: 12px;
+  border-radius: 12px;
+  display: block;
+}
+
+.u-ui-71 {
+  font-size: 13px;
+  text-align: center;
+}

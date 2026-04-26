@@ -102,14 +102,7 @@ const TiffRenderer = forwardRef(function TiffRenderer(
   if (loading) {
     return (
       <div
-        style={{
-          width: 600,
-          height: 800,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#f5f5f5",
-        }}
+        className="u-ui-20"
       >
         <Spin size="large" tip="Loading TIFF..." />
       </div>
@@ -120,29 +113,23 @@ const TiffRenderer = forwardRef(function TiffRenderer(
     return (
       <Empty
         description={`Failed to load TIFF: ${error}`}
-        style={{ padding: 40 }}
+        className="u-p-40"
       />
     );
   }
 
   if (!pages.length || !pages[page - 1]) {
-    return <Empty description="No pages available" style={{ padding: 40 }} />;
+    return <Empty description="No pages available" className="u-p-40" />;
   }
 
   const currentPage = pages[page - 1];
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="u-pos-relative>
       <img
         src={currentPage.dataUrl}
         alt={`TIFF Page ${page}`}
-        style={{
-          display: "block",
-          maxWidth: "100%",
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-          transition: "transform 0.1s ease",
-        }}
+        className="u-ui-23" style={{ transform: `scale(${scale})` }}
       />
     </div>
   );

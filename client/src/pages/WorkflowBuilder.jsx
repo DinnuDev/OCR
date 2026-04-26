@@ -58,6 +58,10 @@ import {
 } from "../services/documentService";
 import "./WorkflowBuilder.css";
 
+/** Read a CSS custom property defined in WorkflowBuilder.css at runtime. */
+const cssVar = (name) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
 const { Title, Text } = Typography;
 const { Option } = Select;
 const { TabPane } = Tabs;
@@ -70,27 +74,27 @@ const GSE_SET = new Set(Object.values(GSE_NAMES));
 const isGse   = (wf) => Boolean(wf && GSE_SET.has(wf.name));
 
 const GSE_META = {
-  [GSE_NAMES.freddie]: { code: "FHLMC", color: "#c0392b", label: "Freddie Mac", sub: "Home Possible Â· LPA" },
-  [GSE_NAMES.fannie]:  { code: "FNMA",  color: "#1565c0", label: "Fannie Mae",  sub: "HomeReady Â· DU" },
+  [GSE_NAMES.freddie]: { code: "FHLMC", color: cssVar("--wfb-gse-freddie"), label: "Freddie Mac", sub: "Home Possible · LPA" },
+  [GSE_NAMES.fannie]:  { code: "FNMA",  color: cssVar("--wfb-gse-fannie"),  label: "Fannie Mae",  sub: "HomeReady · DU" },
 };
 
 const NODE_TYPES_META = {
-  rule:          { label: "Rule",     color: "#1677ff", icon: <ThunderboltOutlined /> },
-  decision:      { label: "Decision", color: "#722ed1", icon: <ApartmentOutlined /> },
-  action:        { label: "Action",   color: "#52c41a", icon: <CaretRightOutlined /> },
-  human:         { label: "Human",    color: "#fa8c16", icon: <ClockCircleOutlined /> },
-  end:           { label: "End",      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
-  doc_type_eval: { label: "Doc Eval", color: "#0958d9", icon: <ExclamationCircleOutlined /> },
+  rule:          { label: "Rule",     color: cssVar("--wfb-node-rule"),     icon: <ThunderboltOutlined /> },
+  decision:      { label: "Decision", color: cssVar("--wfb-node-decision"), icon: <ApartmentOutlined /> },
+  action:        { label: "Action",   color: cssVar("--wfb-node-action"),   icon: <CaretRightOutlined /> },
+  human:         { label: "Human",    color: cssVar("--wfb-node-human"),    icon: <ClockCircleOutlined /> },
+  end:           { label: "End",      color: cssVar("--wfb-node-end"),      icon: <CheckCircleOutlined /> },
+  doc_type_eval: { label: "Doc Eval", color: cssVar("--wfb-node-doc-eval"), icon: <ExclamationCircleOutlined /> },
 };
 
 const DECISION_CONFIG = {
-  approved:              { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED" },
-  approved_after_review: { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED (UW)" },
-  declined:              { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED" },
-  declined_after_review: { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED (UW)" },
-  manual_review:         { color: "#fa8c16", bg: "#fff7e6", border: "#ffd591", label: "MANUAL REVIEW" },
-  flag:                  { color: "#faad14", bg: "#fffbe6", border: "#ffe58f", label: "FLAGGED" },
-  pending:               { color: "#1677ff", bg: "#e6f4ff", border: "#91caff", label: "PENDING UW" },
+  approved:              { color: cssVar("--wfb-verdict-approved"),  bg: cssVar("--wfb-verdict-approved-bg"),  border: cssVar("--wfb-verdict-approved-border"),  label: "APPROVED" },
+  approved_after_review: { color: cssVar("--wfb-verdict-approved"),  bg: cssVar("--wfb-verdict-approved-bg"),  border: cssVar("--wfb-verdict-approved-border"),  label: "APPROVED (UW)" },
+  declined:              { color: cssVar("--wfb-verdict-declined"),  bg: cssVar("--wfb-verdict-declined-bg"),  border: cssVar("--wfb-verdict-declined-border"),  label: "DECLINED" },
+  declined_after_review: { color: cssVar("--wfb-verdict-declined"),  bg: cssVar("--wfb-verdict-declined-bg"),  border: cssVar("--wfb-verdict-declined-border"),  label: "DECLINED (UW)" },
+  manual_review:         { color: cssVar("--wfb-verdict-review"),    bg: cssVar("--wfb-verdict-review-bg"),    border: cssVar("--wfb-verdict-review-border"),    label: "MANUAL REVIEW" },
+  flag:                  { color: cssVar("--wfb-verdict-flag"),      bg: cssVar("--wfb-verdict-flag-bg"),      border: cssVar("--wfb-verdict-flag-border"),      label: "FLAGGED" },
+  pending:               { color: cssVar("--wfb-verdict-pending"),   bg: cssVar("--wfb-verdict-pending-bg"),   border: cssVar("--wfb-verdict-pending-border"),   label: "PENDING UW" },
 };
 
 const RULE_DECISION_COLOR = {
@@ -106,9 +110,9 @@ function UnderwritingResultDisplay({ result }) {
     return (
       <>
         <div className="wfb-exec-status">
-          <CheckCircleOutlined style={{ color: "#52c41a" }} />
+          <CheckCircleOutlined className="u-c-52c41a" />
           <Text strong> {result.status || "completed"}</Text>
-          {result.final_result && <Tag color="blue" style={{ marginLeft: 8 }}>{result.final_result}</Tag>}
+          {result.final_result && <Tag color="blue" className="u-ml-8">{result.final_result}</Tag>}
         </div>
         <pre className="wfb-exec-trace">{JSON.stringify(result.trace, null, 2)}</pre>
       </>
@@ -116,7 +120,7 @@ function UnderwritingResultDisplay({ result }) {
   }
 
   const finalResult = result.final_result || "pending";
-  const cfg = DECISION_CONFIG[finalResult] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: finalResult.toUpperCase() };
+  const cfg = DECISION_CONFIG[finalResult] || { color: cssVar("--wfb-verdict-default"), bg: cssVar("--wfb-verdict-default-bg"), border: cssVar("--wfb-verdict-default-border"), label: finalResult.toUpperCase() };
   const docEntries = (result.trace || []).filter((t) => t.type === "doc_type_eval");
 
   return (
@@ -128,7 +132,7 @@ function UnderwritingResultDisplay({ result }) {
 
       <div className="wfb-uw-docs-label">Document Evaluation</div>
       {docEntries.map((entry, i) => {
-        const dcfg = DECISION_CONFIG[entry.result] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: (entry.result || "?").toUpperCase() };
+        const dcfg = DECISION_CONFIG[entry.result] || { color: cssVar("--wfb-verdict-default"), bg: cssVar("--wfb-verdict-default-bg"), border: cssVar("--wfb-verdict-default-border"), label: (entry.result || "?").toUpperCase() };
         const ruleDecisions = entry.rule_decisions || {};
         const matchedRules = entry.matched_rules || [];
         return (
@@ -136,14 +140,14 @@ function UnderwritingResultDisplay({ result }) {
             <div className="wfb-uw-doc-header">
               <span className="wfb-uw-doc-type">{entry.document_type || entry.node}</span>
               <span className="wfb-uw-doc-label">{entry.node}</span>
-              <Tag color={dcfg.color} style={{ marginLeft: "auto" }}>{dcfg.label}</Tag>
+              <Tag color={dcfg.color} className="u-ml-auto">{dcfg.label}</Tag>
             </div>
-            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated Â· {matchedRules.length} matched</div>
+            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated · {matchedRules.length} matched</div>
             {matchedRules.length > 0 && (
               <div className="wfb-uw-rules-list">
                 {matchedRules.map((ruleName, ri) => (
                   <div key={ri} className="wfb-uw-rule-item">
-                    <Tag color={RULE_DECISION_COLOR[ruleDecisions[ruleName]] || "default"} style={{ fontSize: 10 }}>
+                    <Tag color={RULE_DECISION_COLOR[ruleDecisions[ruleName]] || "default"} className="u-fs-10">
                       {ruleDecisions[ruleName] || "?"}
                     </Tag>
                     <span className="wfb-uw-rule-name">{ruleName}</span>
@@ -159,7 +163,7 @@ function UnderwritingResultDisplay({ result }) {
         <Button size="small" type="link" onClick={() => Modal.info({
           title: "Full Execution Trace",
           width: 700,
-          content: <pre style={{ fontSize: 11, maxHeight: 500, overflow: "auto" }}>{JSON.stringify(result.trace, null, 2)}</pre>,
+          content: <pre className="u-ui-113">{JSON.stringify(result.trace, null, 2)}</pre>,
         })}>
           View full trace
         </Button>
@@ -570,7 +574,7 @@ export default function WorkflowBuilder() {
         <Button size="small" onClick={() => Modal.info({
           title: "Execution Trace",
           width: 700,
-          content: <pre style={{ fontSize: 11, maxHeight: 500, overflow: "auto" }}>{JSON.stringify(row.execution_trace, null, 2)}</pre>,
+          content: <pre className="u-ui-113">{JSON.stringify(row.execution_trace, null, 2)}</pre>,
         })}>View</Button>
       ),
     },
@@ -610,11 +614,11 @@ export default function WorkflowBuilder() {
                   <div className="wfb-gse-sub">{meta.sub}</div>
                 </div>
                 {wf && (
-                  <Tag color={wf.is_active ? "green" : "default"} style={{ fontSize: 10, flexShrink: 0, marginLeft: "auto" }}>
+                  <Tag color={wf.is_active ? "green" : "default"} className="u-ui-112">
                     {wf.is_active ? "on" : "off"}
                   </Tag>
                 )}
-                {!wf && <Spin size="small" style={{ marginLeft: "auto" }} />}
+                {!wf && <Spin size="small" className="u-ml-auto" />}
               </div>
             );
           })
@@ -626,13 +630,13 @@ export default function WorkflowBuilder() {
           <Button
             size="small" type="text" icon={<PlusOutlined />}
             onClick={openCreateForm}
-            style={{ marginLeft: "auto", padding: "0 6px" }}
+            className="u-ui-111"
           />
         </div>
 
         <div className="wfb-wf-list">
           {loadingList ? (
-            <Spin style={{ margin: "16px auto", display: "block" }} />
+            <Spin className="u-wfb-wf-list" />
           ) : customWorkflows.length === 0 ? (
             <div className="wfb-empty">No custom workflows</div>
           ) : (
@@ -644,10 +648,10 @@ export default function WorkflowBuilder() {
               >
                 <div className="wfb-wf-item-name">{wf.name}</div>
                 <div className="wfb-wf-item-meta">
-                  <Tag color={wf.is_active ? "green" : "default"} style={{ fontSize: 10 }}>
+                  <Tag color={wf.is_active ? "green" : "default"} className="u-fs-10">
                     {wf.is_active ? "active" : "inactive"}
                   </Tag>
-                  {wf.document_type && <Tag style={{ fontSize: 10 }}>{wf.document_type}</Tag>}
+                  {wf.document_type && <Tag className="u-fs-10">{wf.document_type}</Tag>}
                 </div>
                 <div className="wfb-wf-item-actions">
                   <Button size="small" type="text" icon={<EditOutlined />}
@@ -671,21 +675,21 @@ export default function WorkflowBuilder() {
           className="wfb-section-head wfb-section-bin"
           onClick={() => setBinOpen((o) => !o)}
         >
-          <DeleteOutlined style={{ fontSize: 11, color: "#bbb" }} />
+          <DeleteOutlined className="u-ui-92" />
           <span className="wfb-section-head-title">Recycle Bin</span>
           {deletedWorkflows.length > 0 && (
-            <Tag style={{ fontSize: 9, lineHeight: "14px", marginLeft: 4 }}>{deletedWorkflows.length}</Tag>
+            <Tag className="u-wfb-section-head-tit">{deletedWorkflows.length}</Tag>
           )}
-          <span style={{ marginLeft: "auto", color: "#ccc", fontSize: 11 }}>{binOpen ? "▴" : "▾"}</span>
+          <span className="u-ui-110">{binOpen ? "▴" : "▾"}</span>
         </div>
         {binOpen && (
           <div className="wfb-bin-list">
             {deletedWorkflows.length === 0 ? (
-              <div className="wfb-empty" style={{ padding: "10px 14px" }}>Empty</div>
+              <div className="wfb-empty" className="u-p-10px-14px">Empty</div>
             ) : (
               <>
-                <div style={{ display: "flex", justifyContent: "flex-end", padding: "4px 14px 0" }}>
-                  <Button size="small" type="link" danger onClick={emptyBin} style={{ fontSize: 11, padding: 0 }}>
+                <div className="u-ui-109">
+                  <Button size="small" type="link" danger onClick={emptyBin} className="u-ui-108">
                     Empty bin
                   </Button>
                 </div>
@@ -709,7 +713,7 @@ export default function WorkflowBuilder() {
       <div className="wfb-main">
         {!activeWf ? (
           <div className="wfb-no-selection">
-            <ApartmentOutlined style={{ fontSize: 52, opacity: 0.15 }} />
+            <ApartmentOutlined className="u-wfb-no-selection" />
             <div className="wfb-no-selection-title">No Workflow Selected</div>
             <div className="wfb-no-selection-sub">Choose a GSE evaluation pipeline or a custom workflow from the sidebar</div>
           </div>
@@ -729,15 +733,15 @@ export default function WorkflowBuilder() {
                     {activeGseMeta.code}
                   </div>
                 )}
-                <Title level={5} style={{ margin: 0 }}>{activeWf.name}</Title>
+                <Title level={5} className="u-m-0">{activeWf.name}</Title>
                 <Tag color={activeWf.is_active ? "green" : "default"}>
                   {activeWf.is_active ? "active" : "inactive"}
                 </Tag>
               </div>
               <div className="wfb-toolbar-right">
-                <Text type="secondary" style={{ fontSize: 12 }}>Start:</Text>
+                <Text type="secondary" className="u-fs-12">Start:</Text>
                 <Select
-                  size="small" style={{ width: 180 }}
+                  size="small" className="u-w-180"
                   value={startNode || undefined}
                   placeholder="Set start node"
                   onChange={(v) => {
@@ -751,7 +755,7 @@ export default function WorkflowBuilder() {
                   ))}
                 </Select>
                 {isGse(activeWf) ? (
-                  <Tag icon={<LockOutlined />} color="default" style={{ marginLeft: 4 }}>Read-only</Tag>
+                  <Tag icon={<LockOutlined />} color="default" className="u-ml-4">Read-only</Tag>
                 ) : (
                   <Button size="small" icon={<SaveOutlined />} type="primary" onClick={saveWorkflow}>Save</Button>
                 )}
@@ -765,7 +769,7 @@ export default function WorkflowBuilder() {
               className="wfb-tabs"
               tabBarExtraContent={
                 activeTab === "canvas" && !isGse(activeWf) && (
-                  <Space size={4} style={{ paddingRight: 8 }}>
+                  <Space size={4} className="u-pr-8">
                     {Object.entries(NODE_TYPES_META).map(([type, meta]) => (
                       <Button key={type} size="small"
                         style={{ borderColor: meta.color, color: meta.color }}
@@ -790,9 +794,9 @@ export default function WorkflowBuilder() {
                     <Background />
                     <Controls />
                     <MiniMap
-                      nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || "#999"}
+                      nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || cssVar("--wfb-node-fallback")}
                       maskColor="rgba(120,120,120,0.15)"
-                      style={{ border: "1px solid var(--border-color,#e8e8e8)", borderRadius: 6 }}
+                      className="u-ui-107"
                     />
                   </ReactFlow>
                 </div>
@@ -845,7 +849,7 @@ export default function WorkflowBuilder() {
         title={`Edit Node â€” ${editingNode?.id || ""}`}
         open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
         footer={
-          <Space style={{ float: "right" }}>
+          <Space className="u-fl-right">
             <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
             <Button type="primary" onClick={saveNodeEdit}>Apply</Button>
           </Space>
@@ -880,7 +884,7 @@ export default function WorkflowBuilder() {
                     <Form.Item label="Condition (JSON)" name="condition"
                       rules={[{ validator: (_, v) => { try { JSON.parse(v); return Promise.resolve(); } catch { return Promise.reject("Invalid JSON"); } } }]}
                     >
-                      <Input.TextArea rows={6} style={{ fontFamily: "monospace", fontSize: 12 }} />
+                      <Input.TextArea rows={6} className="u-ui-106" />
                     </Form.Item>
                   )}
                   {t === "action" && (
@@ -914,7 +918,7 @@ export default function WorkflowBuilder() {
         open={wfFormOpen} onOk={submitWfForm} onCancel={() => setWfFormOpen(false)}
         okText={editingWf ? "Update" : "Create"}
       >
-        <Form form={wfForm} layout="vertical" style={{ marginTop: 16 }}>
+        <Form form={wfForm} layout="vertical" className="u-mt-16">
           <Form.Item label="Name" name="name" rules={[{ required: true, message: "Enter a name" }]}>
             <Input />
           </Form.Item>

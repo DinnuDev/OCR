@@ -56,14 +56,14 @@ const { Title, Text } = Typography;
 const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 const typeIcons = {
-  pdf: <FilePdfOutlined style={{ color: "#ff4d4f" }} />,
-  tiff: <FileImageOutlined style={{ color: "#722ed1" }} />,
-  png: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  jpg: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  jpeg: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  docx: <FileWordOutlined style={{ color: "#1890ff" }} />,
-  xlsx: <FileExcelOutlined style={{ color: "#52c41a" }} />,
-  default: <FileTextOutlined style={{ color: "#666" }} />,
+  pdf: <FilePdfOutlined className="u-c-ff4d4f />,
+  tiff: <FileImageOutlined className="u-c-722ed1 />,
+  png: <FileImageOutlined className="u-c-13c2c2 />,
+  jpg: <FileImageOutlined className="u-c-13c2c2 />,
+  jpeg: <FileImageOutlined className="u-c-13c2c2 />,
+  docx: <FileWordOutlined className="u-c-1890ff />,
+  xlsx: <FileExcelOutlined className="u-c-52c41a />,
+  default: <FileTextOutlined className="u-c-666 />,
 };
 
 const statusColors = {
@@ -248,7 +248,7 @@ export default function Documents() {
           {typeIcons[record.type] || typeIcons.default}
           <Text
             strong
-            style={{ cursor: "pointer" }}
+            className="u-cursor-pointer
             onClick={() => navigate(`/viewer/${record.id}`)}
           >
             {text}
@@ -317,7 +317,7 @@ export default function Documents() {
     return (
       <div>
         <div className="page-header-row">
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={3} className="u-m-0">
             Documents
           </Title>
           <Button type="primary" onClick={() => navigate("/upload")}>
@@ -341,7 +341,7 @@ export default function Documents() {
   return (
     <div>
       <div className="page-header-row">
-        <Title level={3} style={{ margin: 0 }}>
+        <Title level={3} className="u-m-0">
           Documents
         </Title>
         <Space>
@@ -364,7 +364,7 @@ export default function Documents() {
       </div>
 
       <Card>
-        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Row gutter={[16, 16]} className="u-mb-16">
           <Col xs={24} sm={12} md={8}>
             <Input
               placeholder="Search documents..."
@@ -376,10 +376,10 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              style={{ width: "100%" }}
+              className="u-w-100pct
               value={typeFilter}
               onChange={setTypeFilter}
-              placeholder="Type"
+              placeholder=Type"
               suffixIcon={<FilterOutlined />}
             >
               <Select.Option value="all">All Types</Select.Option>
@@ -392,10 +392,10 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              style={{ width: "100%" }}
+              className="u-w-100pct
               value={statusFilter}
               onChange={setStatusFilter}
-              placeholder="Status"
+              placeholder=Status"
             >
               <Select.Option value="all">All Status</Select.Option>
               <Select.Option value="completed">Completed</Select.Option>
@@ -408,7 +408,7 @@ export default function Documents() {
             xs={24}
             sm={24}
             md={8}
-            style={{ display: "flex", justifyContent: "flex-end" }}
+            className="u-ui-68"
           >
             <Segmented
               options={[
@@ -439,7 +439,7 @@ export default function Documents() {
             className="document-table"
             dataSource={filteredDocuments}
             columns={columns}
-            rowKey="id"
+            rowKey=id"
             rowSelection={rowSelection}
             loading={loading}
             pagination={{
@@ -469,16 +469,7 @@ export default function Documents() {
                     onClick={() => navigate(`/viewer/${doc.id}`)}
                     cover={
                       <div
-                        style={{
-                          height: 180,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background:
-                            "linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%)",
-                          overflow: "hidden",
-                          position: "relative",
-                        }}
+                        className="u-ui-67"
                       >
                         {doc.preview &&
                         ["png", "jpg", "jpeg", "gif", "webp"].includes(
@@ -487,11 +478,7 @@ export default function Documents() {
                           <img
                             src={doc.preview}
                             alt={doc.name}
-                            style={{
-                              maxWidth: "100%",
-                              maxHeight: "100%",
-                              objectFit: "contain",
-                            }}
+                            className="u-ui-66"
                             onError={(e) => {
                               e.target.style.display = "none";
                               e.target.nextSibling.style.display = "flex";
@@ -499,34 +486,21 @@ export default function Documents() {
                           />
                         ) : null}
                         <div
-                          style={{
-                            display:
-                              doc.preview &&
-                              ["png", "jpg", "jpeg", "gif", "webp"].includes(
+                          className="u-ui-65" style={{ display: doc.preview &&
+                              [png", jpg", jpeg", gif", webp"].includes(
                                 doc.type,
                               )
-                                ? "none"
-                                : "flex",
-                            fontSize: 64,
-                            color: "#8c8c8c",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            gap: 8,
-                          }}
+                                ? none"
+                                : flex" }}
                         >
                           {typeIcons[doc.type] || typeIcons.default}
-                          <Text type="secondary" style={{ fontSize: 12 }}>
+                          <Text type="secondary" className="u-fs-12">
                             {doc.type.toUpperCase()}
                           </Text>
                         </div>
                         <Tag
                           color={statusColors[doc.status]}
-                          style={{
-                            position: "absolute",
-                            top: 8,
-                            right: 8,
-                            margin: 0,
-                          }}
+                          className="u-ui-64"
                         >
                           {doc.status}
                         </Tag>
@@ -571,7 +545,7 @@ export default function Documents() {
                             e.stopPropagation();
                             handleDelete(doc.id);
                           }}
-                          style={{ color: "#ff4d4f" }}
+                          className="u-c-ff4d4f
                         />
                       </Tooltip>,
                     ]}
@@ -580,7 +554,7 @@ export default function Documents() {
                       title={
                         <Text
                           ellipsis={{ tooltip: doc.name }}
-                          style={{ fontSize: 14 }}
+                          className="u-fs-14"
                         >
                           {doc.name}
                         </Text>
@@ -589,9 +563,9 @@ export default function Documents() {
                         <Space
                           direction="vertical"
                           size={2}
-                          style={{ width: "100%" }}
+                          className="u-w-100pct
                         >
-                          <Text type="secondary" style={{ fontSize: 12 }}>
+                          <Text type="secondary" className="u-fs-12">
                             {doc.size} •{" "}
                             {new Date(doc.uploadedAt).toLocaleDateString()}
                           </Text>
@@ -615,25 +589,15 @@ export default function Documents() {
                   key={doc.id}
                   size="small"
                   hoverable
-                  style={{ marginBottom: 8 }}
+                  className="u-mb-8"
                   onClick={() => navigate(`/viewer/${doc.id}`)}
                 >
                   <div
-                    style={{ display: "flex", alignItems: "center", gap: 16 }}
+                    className="u-app-header"
                   >
 
                     <div
-                      style={{
-                        width: 60,
-                        height: 60,
-                        flexShrink: 0,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        background: "#f5f5f5",
-                        borderRadius: 4,
-                        overflow: "hidden",
-                      }}
+                      className="u-ui-63"
                     >
                       {doc.preview &&
                       ["png", "jpg", "jpeg", "gif", "webp"].includes(
@@ -642,44 +606,40 @@ export default function Documents() {
                         <img
                           src={doc.preview}
                           alt={doc.name}
-                          style={{
-                            maxWidth: "100%",
-                            maxHeight: "100%",
-                            objectFit: "cover",
-                          }}
+                          className="u-ui-62"
                           onError={(e) => {
                             e.target.style.display = "none";
                             e.target.parentElement.innerHTML = `<span style="font-size: 24px">${doc.type === "pdf" ? "📄" : "📁"}</span>`;
                           }}
                         />
                       ) : (
-                        <span style={{ fontSize: 28 }}>
+                        <span className="u-fs-28">
                           {typeIcons[doc.type] || typeIcons.default}
                         </span>
                       )}
                     </div>
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="u-ui-61">
                       <Text
                         strong
                         ellipsis
-                        style={{ display: "block", marginBottom: 4 }}
+                        className="u-ui-60"
                       >
                         {doc.name}
                       </Text>
                       <Space size={16}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {doc.type.toUpperCase()}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {doc.size}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {new Date(doc.uploadedAt).toLocaleDateString()}
                         </Text>
                         <Tag
                           color={statusColors[doc.status]}
-                          style={{ margin: 0 }}
+                          className="u-m-0"
                         >
                           {doc.status}
                         </Tag>
@@ -744,10 +704,10 @@ export default function Documents() {
       <Modal
         title={
           <Space>
-            <ExperimentOutlined style={{ color: "#1677ff" }} />
+            <ExperimentOutlined className="u-c-1677ff />
             <span>Extract Data</span>
             {extractModal.doc && (
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 400 }}>
+              <Text type="secondary" className="u-ui-59">
                 — {extractModal.doc.name}
               </Text>
             )}
@@ -756,7 +716,7 @@ export default function Documents() {
         open={extractModal.open}
         onCancel={() => setExtractModal({ open: false, doc: null })}
         footer={
-          <Space style={{ width: "100%", justifyContent: "space-between" }}>
+          <Space className="u-ui-58">
             <div>
               {extractResult && (
                 <Space size={6}>
@@ -780,7 +740,7 @@ export default function Documents() {
                     }/${
                       Object.keys(extractResult.data || {}).length
                     } fields`}
-                    style={{ backgroundColor: "#1677ff", fontSize: 11 }}
+                    className="u-ui-57"
                   />
                 </Space>
               )}
@@ -803,8 +763,8 @@ export default function Documents() {
         width={620}
         destroyOnClose
       >
-        <div style={{ marginBottom: 12 }}>
-          <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
+        <div className="u-mb-12">
+          <Text type="secondary" className="u-ui-56">
             Schema (leave blank for auto-detect)
           </Text>
           <Select
@@ -816,7 +776,7 @@ export default function Documents() {
             options={Object.keys(schemas)
               .sort()
               .map((t) => ({ value: t, label: fmtSchema(t) }))}
-            style={{ width: "100%" }}
+            className="u-w-100pct
             filterOption={(input, opt) =>
               opt.label.toLowerCase().includes(input.toLowerCase())
             }
@@ -828,15 +788,15 @@ export default function Documents() {
             type="error"
             message={extractError}
             showIcon
-            style={{ marginBottom: 12 }}
+            className="u-mb-12"
           />
         )}
 
         {extractResult && (
           <div>
-            <div style={{ marginBottom: 10 }}>
+            <div className="u-mb-10">
               <Space size={6}>
-                <Text type="secondary" style={{ fontSize: 12 }}>Detected type:</Text>
+                <Text type="secondary" className="u-fs-12">Detected type:</Text>
                 <Tag color="blue">{fmtSchema(extractResult.document_type)}</Tag>
               </Space>
             </div>
@@ -845,7 +805,7 @@ export default function Documents() {
               <Alert
                 type="warning"
                 message={extractResult.errors.join(" \u00b7 ")}
-                style={{ marginBottom: 10, fontSize: 12 }}
+                className="u-ui-55"
               />
             )}
 
@@ -853,19 +813,19 @@ export default function Documents() {
               bordered
               size="small"
               column={1}
-              style={{ maxHeight: 360, overflow: "auto" }}
+              className="u-ui-54"
               items={Object.entries(extractResult.data || {}).map(([k, v]) => ({
                 key: k,
                 label: (
-                  <Text code style={{ fontSize: 12 }}>
+                  <Text code className="u-fs-12">
                     {k}
                   </Text>
                 ),
                 children:
                   v !== null && v !== undefined ? (
-                    <Text style={{ fontSize: 13 }}>{String(v)}</Text>
+                    <Text className="u-fs-13">{String(v)}</Text>
                   ) : (
-                    <Text type="secondary" style={{ fontSize: 12 }}>
+                    <Text type="secondary" className="u-fs-12">
                       &mdash;
                     </Text>
                   ),
@@ -878,14 +838,14 @@ export default function Documents() {
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="Select a schema and click Run Extraction"
-            style={{ margin: "24px 0" }}
+            className="u-m-24px-0
           />
         )}
 
         {extracting && (
-          <div style={{ textAlign: "center", padding: "32px 0" }}>
+          <div className="u-ui-53">
             <Space direction="vertical">
-              <ExperimentOutlined style={{ fontSize: 28, color: "#1677ff" }} />
+              <ExperimentOutlined className="u-ui-52" />
               <Text type="secondary">Running extraction…</Text>
             </Space>
           </div>

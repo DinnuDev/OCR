@@ -474,3 +474,115 @@ html[data-theme="dark"] .app-error-stack pre {
   justify-content: center;
   flex-wrap: wrap;
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.u-app-layout-main {
+  transition: margin-left 0.2s;
+  min-width: 0px;
+}
+
+.u-bdr-none {
+  border-right: none;
+}
+
+.u-fab-progress-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.u-fs-11 {
+  font-size: 11px;
+}
+
+.u-fs-12 {
+  font-size: 12px;
+}
+
+.u-fs-13 {
+  font-size: 13px;
+}
+
+.u-mr-4 {
+  margin-right: 4px;
+}
+
+.u-mt-4 {
+  margin-top: 4px;
+}
+
+.u-sider-footer {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.u-sider-user-row {
+  font-size: 12px;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.u-ui {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.u-ui-1 {
+  color: rgba(255,255,255,0.45);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.u-ui-2 {
+  color: rgba(255,255,255,0.65);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.u-ui-3 {
+  flex-shrink: 0;
+  margin-right: 0px;
+}
+
+.u-ui-4 {
+  display: block;
+  font-size: 13px;
+}
+
+.u-ui-5 {
+  flex: 1;
+  min-width: 0px;
+  margin-right: 10px;
+}
+
+.u-ui-6 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.u-ui-7 {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.u-ui-8 {
+  font-size: 44px;
+  color: #52c41a;
+  display: block;
+  margin-bottom: 14px;
+}
+
+.u-ui-9 {
+  text-align: center;
+  padding: 56px 0;
+}

@@ -149,9 +149,9 @@ export default function ViewerToolbar({
             onChange={handlePageInputChange}
             onBlur={handlePageInputBlur}
             onKeyDown={handlePageInputKeyDown}
-            style={{ width: 50 }}
+            className="u-w-50"
           />
-          <span style={{ color: "#666" }}>/ {totalPages}</span>
+          <span className="u-c-666>/ {totalPages}</span>
         </Space>
 
         <Tooltip title="Next page (→)">
@@ -180,7 +180,7 @@ export default function ViewerToolbar({
           step={0.05}
           value={scale}
           onChange={onScaleChange}
-          style={{ width: 100 }}
+          className="u-w-100"
           tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
         />
 
@@ -203,7 +203,7 @@ export default function ViewerToolbar({
           }}
           trigger={["click"]}
         >
-          <Button size="small" style={{ minWidth: 60 }}>
+          <Button size="small" className="u-minw-60">
             {Math.round(scale * 100)}%
           </Button>
         </Dropdown>

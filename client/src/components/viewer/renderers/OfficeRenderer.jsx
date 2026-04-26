@@ -91,14 +91,7 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
   if (loading) {
     return (
       <div
-        style={{
-          width: 600,
-          height: 800,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#f5f5f5",
-        }}
+        className="u-ui-20"
       >
         <Spin size="large" tip="Loading document..." />
       </div>
@@ -118,15 +111,7 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
   if (content.type === "html") {
     return (
       <div
-        style={{
-          background: "#fff",
-          padding: 40,
-          maxWidth: 800,
-          margin: "0 auto",
-          transform: `scale(${scale})`,
-          transformOrigin: "top center",
-          transition: "transform 0.1s ease",
-        }}
+        className="u-ui-19" style={{ transform: `scale(${scale})` }}
       >
         <div
           dangerouslySetInnerHTML={{ __html: content.data }}
@@ -137,7 +122,7 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
           }}
         />
         {content.messages?.length > 0 && (
-          <div style={{ marginTop: 20, color: "#faad14", fontSize: 12 }}>
+          <div className="u-ui-18">
             Note: Some formatting may not be preserved in the preview.
           </div>
         )}
@@ -147,11 +132,11 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
 
   if (content.type === "unsupported") {
     const icons = {
-      xlsx: <FileExcelOutlined style={{ fontSize: 64, color: "#52c41a" }} />,
-      xls: <FileExcelOutlined style={{ fontSize: 64, color: "#52c41a" }} />,
-      pptx: <FilePptOutlined style={{ fontSize: 64, color: "#ff7a45" }} />,
-      ppt: <FilePptOutlined style={{ fontSize: 64, color: "#ff7a45" }} />,
-      default: <FileWordOutlined style={{ fontSize: 64, color: "#1890ff" }} />,
+      xlsx: <FileExcelOutlined className="u-ui-17" />,
+      xls: <FileExcelOutlined className="u-ui-17" />,
+      pptx: <FilePptOutlined className="u-ui-16" />,
+      ppt: <FilePptOutlined className="u-ui-16" />,
+      default: <FileWordOutlined className="u-ui-15" />,
     };
 
     return (

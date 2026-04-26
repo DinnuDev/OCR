@@ -119,7 +119,7 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
       destroyOnClose
       okButtonProps={{ icon: <SaveOutlined /> }}
     >
-      <Form form={form} layout="vertical" initialValues={EMPTY_FIELD} style={{ paddingTop: 8 }}>
+      <Form form={form} layout="vertical" initialValues={EMPTY_FIELD} className="u-pt-8">
         <Row gutter={12}>
           <Col span={14}>
             <Form.Item
@@ -143,7 +143,7 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
         <Form.Item name="required" valuePropName="checked">
           <Checkbox>
             <Text strong>Required field</Text>{" "}
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <Text type="secondary" className="u-fs-12">
               — validation fails if missing
             </Text>
           </Checkbox>
@@ -157,7 +157,7 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
             mode="tags"
             placeholder="Type an alias and press Enter"
             tokenSeparators={[","]}
-            style={{ width: "100%" }}
+            className="u-w-100pct
           />
         </Form.Item>
         <Row gutter={12}>
@@ -277,10 +277,10 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       width: 170,
       render: (v, row) => (
         <Space size={4}>
-          <Text code style={{ fontSize: 12 }}>{v}</Text>
+          <Text code className="u-fs-12">{v}</Text>
           {row.required && (
             <Tooltip title="Required">
-              <span style={{ color: "#ff4d4f", fontSize: 12, fontWeight: 700 }}>*</span>
+              <span className="u-ui-100">*</span>
             </Tooltip>
           )}
         </Space>
@@ -291,7 +291,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       dataIndex: "type",
       width: 80,
       render: (v) => (
-        <Tag color={TYPE_COLOR[v] || "default"} style={{ fontSize: 11 }}>{v}</Tag>
+        <Tag color={TYPE_COLOR[v] || "default"} className="u-fs-11">{v}</Tag>
       ),
     },
     {
@@ -301,14 +301,14 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       render: (aliases = []) => (
         <Space wrap size={3}>
           {aliases.slice(0, 2).map((a) => (
-            <Tag key={a} style={{ fontSize: 11, margin: 0 }}>{a}</Tag>
+            <Tag key={a} className="u-ui-93">{a}</Tag>
           ))}
           {aliases.length > 2 && (
             <Tooltip title={aliases.slice(2).join(", ")}>
-              <Tag style={{ fontSize: 11, margin: 0, cursor: "pointer" }}>+{aliases.length - 2}</Tag>
+              <Tag className="u-ui-99">+{aliases.length - 2}</Tag>
             </Tooltip>
           )}
-          {!aliases.length && <Text type="secondary" style={{ fontSize: 11 }}>&mdash;</Text>}
+          {!aliases.length && <Text type="secondary" className="u-fs-11">&mdash;</Text>}
         </Space>
       ),
     },
@@ -319,12 +319,12 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       render: (v) =>
         v ? (
           <Tooltip title={v}>
-            <Text code style={{ fontSize: 11 }}>
+            <Text code className="u-fs-11">
               {v.length > 14 ? v.slice(0, 14) + "…" : v}
             </Text>
           </Tooltip>
         ) : (
-          <Text type="secondary" style={{ fontSize: 11 }}>&mdash;</Text>
+          <Text type="secondary" className="u-fs-11">&mdash;</Text>
         ),
     },
     {
@@ -359,23 +359,23 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
 
       <div className="schema-editor-topbar">
         <div className="schema-editor-title">
-          <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
-          <Text strong style={{ fontSize: 15 }}>
+          <FileTextOutlined className="u-sb-mobile-item-icon" />
+          <Text strong className="u-fs-15">
             {isNew ? "New Schema" : formatSchemaName(schema.document_type)}
           </Text>
           {!isNew && (
             <div className="schema-topbar-meta">
-              <Tag color="blue" style={{ margin: 0 }}>
+              <Tag color="blue" className="u-m-0">
                 {fieldCount} field{fieldCount !== 1 ? "s" : ""}
               </Tag>
               {requiredCount > 0 && (
-                <Tag color="red" style={{ margin: 0 }}>{requiredCount} required</Tag>
+                <Tag color="red" className="u-m-0">{requiredCount} required</Tag>
               )}
               <Tooltip title="Classifier keywords used for auto-detection">
                 <Tag
                   icon={<KeyOutlined />}
                   color={hints.length ? "geekblue" : "default"}
-                  style={{ margin: 0, cursor: "pointer" }}
+                  className="u-ui-98"
                   onClick={() => setSettingsOpen(true)}
                 >
                   {hints.length} keyword{hints.length !== 1 ? "s" : ""}
@@ -439,7 +439,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description="No fields yet — click Add Field to get started"
-                style={{ margin: "32px 0" }}
+                className="u-m-32px-0
               />
             ),
           }}
@@ -449,7 +449,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       <Modal
         title={
           <Space size={8}>
-            <SettingOutlined style={{ color: "#1677ff" }} />
+            <SettingOutlined className="u-c-1677ff />
             <span>Schema Settings</span>
           </Space>
         }
@@ -469,15 +469,15 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
             placeholder="e.g. purchase_order"
             disabled={!isNew}
             size="small"
-            style={{ marginBottom: 4 }}
+            className="u-mb-4"
           />
-          <div className="schema-hint" style={{ marginBottom: 20 }}>
+          <div className="schema-hint u-mb-20" >
             Lowercase, underscores / hyphens, max 64 chars
           </div>
 
           <div className="schema-section-label">
             Classifier Keywords{" "}
-            <Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>(auto-detection hints)</Text>
+            <Text type="secondary" className="u-schema-section-label">(auto-detection hints)</Text>
           </div>
           <Select
             mode="tags"
@@ -485,7 +485,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
             onChange={(v) => { setHints(v); markDirty(); }}
             placeholder="Type a keyword and press Enter"
             tokenSeparators={[","]}
-            style={{ width: "100%" }}
+            className="u-w-100pct
           />
           <div className="schema-hint">
             Phrases that signal this document type in OCR text
@@ -543,11 +543,11 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
     <div className="test-panel">
       {!isMobile && (
         <div className="test-panel-header" onClick={onToggle}>
-          <Space size={8} style={{ flex: 1, minWidth: 0 }}>
-            <ExperimentOutlined style={{ color: panelOpen ? "#1677ff" : "#8c8c8c", flexShrink: 0 }} />
-            {panelOpen && <Text strong style={{ fontSize: 13 }}>Test Extraction</Text>}
+          <Space size={8} className="u-ui-61">
+            <ExperimentOutlined className="u-shrink-0" style={{ color: panelOpen ? "#1677ff" : "#8c8c8c" }} />
+            {panelOpen && <Text strong className="u-fs-13">Test Extraction</Text>}
             {panelOpen && schemaType && (
-              <Tag color="blue" style={{ fontSize: 11, margin: 0, flexShrink: 0 }}>
+              <Tag color="blue" className="u-ui-97">
                 {formatSchemaName(schemaType)}
               </Tag>
             )}
@@ -555,9 +555,9 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
           <Button
             type="text"
             size="small"
-            icon={panelOpen ? <RightOutlined style={{ fontSize: 10 }} /> : <LeftOutlined style={{ fontSize: 10 }} />}
+            icon={panelOpen ? <RightOutlined className="u-fs-10" /> : <LeftOutlined className="u-fs-10" />}
             onClick={(e) => { e.stopPropagation(); onToggle(); }}
-            style={{ flexShrink: 0 }}
+            className="u-shrink-0"
           />
         </div>
       )}
@@ -576,14 +576,14 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
             options={documents.map((d) => ({ value: d.id, label: d.name }))}
             value={selectedDoc}
             onChange={setSelectedDoc}
-            style={{ width: "100%" }}
-            size="small"
+            className="u-w-100pct
+            size=small"
             loading={docsLoading}
             filterOption={(input, opt) =>
               opt.label.toLowerCase().includes(input.toLowerCase())
             }
             notFoundContent={
-              <Text type="secondary" style={{ fontSize: 12 }}>No completed documents</Text>
+              <Text type="secondary" className="u-fs-12">No completed documents</Text>
             }
           />
           <Button
@@ -593,14 +593,14 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
             loading={running}
             onClick={handleRun}
             disabled={!selectedDoc}
-            style={{ marginTop: 8, width: "100%" }}
+            className="u-ui-96"
           >
             Run Extraction
           </Button>
         </div>
 
         {error && (
-          <Alert type="error" message={error} showIcon style={{ fontSize: 12 }} />
+          <Alert type="error" message={error} showIcon className="u-fs-12" />
         )}
 
         {result && (
@@ -614,18 +614,18 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
               </Tag>
               <Badge
                 count={`${extracted}/${total}`}
-                style={{ backgroundColor: extracted > 0 ? "#1677ff" : "#bbb", fontSize: 11 }}
+                className="u-fs-11" style={{ backgroundColor: extracted > 0 ? "#1677ff" : "#bbb" }}
               />
             </div>
             <div className="test-result-doctype">
-              <Text type="secondary" style={{ fontSize: 11 }}>Detected: </Text>
-              <Text code style={{ fontSize: 11 }}>{result.document_type}</Text>
+              <Text type="secondary" className="u-fs-11">Detected: </Text>
+              <Text code className="u-fs-11">{result.document_type}</Text>
             </div>
 
             {result.errors?.length > 0 && (
               <Alert
                 type="warning"
-                style={{ fontSize: 12 }}
+                className="u-fs-12"
                 message={result.errors.join(" \u00b7 ")}
               />
             )}
@@ -637,12 +637,12 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
               className="test-descriptions"
               items={Object.entries(result.data || {}).map(([k, v]) => ({
                 key: k,
-                label: <Text code style={{ fontSize: 11 }}>{k}</Text>,
+                label: <Text code className="u-fs-11">{k}</Text>,
                 children:
                   v !== null && v !== undefined ? (
-                    <Text style={{ fontSize: 12 }}>{String(v)}</Text>
+                    <Text className="u-fs-12">{String(v)}</Text>
                   ) : (
-                    <Text type="secondary" style={{ fontSize: 12 }}>&mdash;</Text>
+                    <Text type="secondary" className="u-fs-12">&mdash;</Text>
                   ),
               }))}
             />
@@ -651,8 +651,8 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
 
         {!result && !error && !running && (
           <div className="test-empty">
-            <ExperimentOutlined style={{ fontSize: 28, color: "#d9d9d9" }} />
-            <Text type="secondary" style={{ fontSize: 12, textAlign: "center" }}>
+            <ExperimentOutlined className="u-test-empty" />
+            <Text type="secondary" className="u-ui-95">
               Select a completed document and click Run Extraction
             </Text>
           </div>
@@ -755,10 +755,10 @@ export default function SchemaBuilderPage() {
       <div className="schema-builder-page">
         <div className="schema-builder-page-header">
           <div className="sb-mobile-header-left">
-            <ApartmentOutlined style={{ fontSize: 18, color: "#1677ff", flexShrink: 0 }} />
-            <Text strong style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Schema Builder</Text>
+            <ApartmentOutlined className="u-sb-mobile-header-lef" />
+            <Text strong className="u-ui-94">Schema Builder</Text>
             {!loading && allTypes.length > 0 && (
-              <Tag color="blue" style={{ flexShrink: 0 }}>{allTypes.length}</Tag>
+              <Tag color="blue" className="u-shrink-0">{allTypes.length}</Tag>
             )}
           </div>
           <div className="sb-mobile-header-right">
@@ -776,7 +776,7 @@ export default function SchemaBuilderPage() {
           <div className="sb-mobile-list-wrap">
             <div className="sb-mobile-search">
               <Input
-                prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
+                prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
                 placeholder="Search schemas\u2026"
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
@@ -797,7 +797,7 @@ export default function SchemaBuilderPage() {
                       ghost
                       icon={<PlusOutlined />}
                       onClick={() => setSelected("__new__")}
-                      style={{ marginTop: 16 }}
+                      className="u-mt-16"
                     >
                       Create first schema
                     </Button>
@@ -818,20 +818,20 @@ export default function SchemaBuilderPage() {
                       onClick={() => { setSwitching(true); setSelected(t); }}
                     >
                       <div className="sb-mobile-item-icon">
-                        <FileTextOutlined style={{ fontSize: 16, color: "#1677ff" }} />
+                        <FileTextOutlined className="u-sb-mobile-item-icon" />
                       </div>
                       <div className="sb-mobile-item-body">
-                        <Text strong style={{ fontSize: 14, display: "block" }}>{formatSchemaName(t)}</Text>
+                        <Text strong className="u-sb-mobile-item-body">{formatSchemaName(t)}</Text>
                         <div className="sb-mobile-item-meta">
-                          <Tag color="blue" style={{ fontSize: 11, margin: 0 }}>
+                          <Tag color="blue" className="u-ui-93">
                             {fc} field{fc !== 1 ? "s" : ""}
                           </Tag>
                           {reqCount > 0 && (
-                            <Tag color="red" style={{ fontSize: 11, margin: 0 }}>{reqCount} req</Tag>
+                            <Tag color="red" className="u-ui-93">{reqCount} req</Tag>
                           )}
                         </div>
                       </div>
-                      <RightOutlined style={{ fontSize: 11, color: "#bbb" }} />
+                      <RightOutlined className="u-ui-92" />
                     </div>
                   );
                 })}
@@ -882,9 +882,9 @@ export default function SchemaBuilderPage() {
           <Drawer
             title={
               <Space>
-                <ExperimentOutlined style={{ color: "#1677ff" }} />
+                <ExperimentOutlined className="u-c-1677ff />
                 <span>Test Extraction</span>
-                <Tag color="blue" style={{ fontSize: 11 }}>{formatSchemaName(selected)}</Tag>
+                <Tag color="blue" className="u-fs-11">{formatSchemaName(selected)}</Tag>
               </Space>
             }
             placement="bottom"
@@ -910,8 +910,8 @@ export default function SchemaBuilderPage() {
 
       <div className="schema-builder-page-header">
         <Space align="center" size={10}>
-          <ApartmentOutlined style={{ fontSize: 22, color: "#1677ff" }} />
-          <Title level={4} style={{ margin: 0 }}>Schema Builder</Title>
+          <ApartmentOutlined className="u-schema-builder-page" />
+          <Title level={4} className="u-m-0">Schema Builder</Title>
           {!loading && (
             <Tag color="blue">{allTypes.length} schema{allTypes.length !== 1 ? "s" : ""}</Tag>
           )}
@@ -958,7 +958,7 @@ export default function SchemaBuilderPage() {
             {!sidebarCollapsed && (
               <Text
                 type="secondary"
-                style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", userSelect: "none" }}
+                className="u-ui-91"
               >
                 Schemas
               </Text>
@@ -969,7 +969,7 @@ export default function SchemaBuilderPage() {
             <>
               <div className="schema-sidebar-search">
                 <Input
-                  prefix={<SearchOutlined style={{ color: "#bbb", fontSize: 12 }} />}
+                  prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
                   placeholder="Search schemas\u2026"
                   size="small"
                   value={sidebarSearch}
@@ -981,7 +981,7 @@ export default function SchemaBuilderPage() {
               {loading ? (
                 <div className="schema-sidebar-loading">
                   <Spin size="small" />
-                  <Text type="secondary" style={{ fontSize: 12, marginTop: 8 }}>Loading\u2026</Text>
+                  <Text type="secondary" className="u-schema-sidebar-loadi">Loading\u2026</Text>
                 </div>
               ) : filteredTypes.length === 0 ? (
                 <div className="schema-sidebar-empty">
@@ -990,7 +990,7 @@ export default function SchemaBuilderPage() {
                       <Empty
                         image={Empty.PRESENTED_IMAGE_SIMPLE}
                         description={
-                          <Text type="secondary" style={{ fontSize: 12 }}>No schemas yet</Text>
+                          <Text type="secondary" className="u-fs-12">No schemas yet</Text>
                         }
                       />
                       <Button
@@ -998,13 +998,13 @@ export default function SchemaBuilderPage() {
                         size="small"
                         icon={<PlusOutlined />}
                         onClick={() => setSelected("__new__")}
-                        style={{ marginTop: 8 }}
+                        className="u-mt-8"
                       >
                         Create first
                       </Button>
                     </>
                   ) : (
-                    <Text type="secondary" style={{ fontSize: 12 }}>No matches</Text>
+                    <Text type="secondary" className="u-fs-12">No matches</Text>
                   )}
                 </div>
               ) : (
@@ -1026,12 +1026,7 @@ export default function SchemaBuilderPage() {
                       >
                         <div className="schema-sidebar-item-name">
                           <FileTextOutlined
-                            style={{
-                              fontSize: 13,
-                              color: isActive ? "#1677ff" : "#8c8c8c",
-                              flexShrink: 0,
-                              marginRight: 8,
-                            }}
+                            className="u-schema-sidebar-item" style={{ color: isActive ? "#1677ff" : "#8c8c8c" }}
                           />
                           <span className="schema-sidebar-label">
                             {formatSchemaName(t)}
@@ -1050,13 +1045,13 @@ export default function SchemaBuilderPage() {
         <div className="schema-main">
           {loading && selected === null ? (
             <div className="schema-editor-skeleton">
-              <Skeleton active paragraph={{ rows: 1 }} style={{ marginBottom: 12 }} />
+              <Skeleton active paragraph={{ rows: 1 }} className="u-mb-12" />
               <Skeleton active paragraph={{ rows: 8 }} />
             </div>
           ) : selected == null ? (
             <div className="schema-main-empty">
-              <ApartmentOutlined style={{ fontSize: 52, color: "#e8e8e8" }} />
-              <Text type="secondary" style={{ fontSize: 14 }}>
+              <ApartmentOutlined className="u-schema-main-empty" />
+              <Text type="secondary" className="u-fs-14">
                 Select a schema from the list, or create a new one
               </Text>
               <Button
@@ -1073,7 +1068,7 @@ export default function SchemaBuilderPage() {
               <div className="schema-editor-panel">
                 {(switching || (loading && selected !== "__new__")) ? (
                   <div className="schema-editor-skeleton">
-                    <Skeleton active paragraph={{ rows: 1 }} style={{ marginBottom: 12 }} />
+                    <Skeleton active paragraph={{ rows: 1 }} className="u-mb-12" />
                     <Skeleton active paragraph={{ rows: 8 }} />
                   </div>
                 ) : (

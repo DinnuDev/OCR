@@ -49,22 +49,22 @@ export default function Register() {
           <div className="register-logo">
             <SafetyOutlined />
           </div>
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={3} className="u-m-0">
             Create Account
           </Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>
+          <Text type="secondary" className="u-fs-13">
             Set up the admin account for OCR Engine
           </Text>
         </div>
 
-        <Divider style={{ margin: "16px 0" }} />
+        <Divider className="u-m-16px-0 />
 
         {status === "taken" && (
           <Alert
             type="info"
             message="An account already exists."
             description="Only one admin account can be created. Please sign in instead."
-            style={{ marginBottom: 16 }}
+            className="u-mb-16"
           />
         )}
 
@@ -74,7 +74,7 @@ export default function Register() {
             message={error}
             closable
             onClose={() => setError("")}
-            style={{ marginBottom: 16 }}
+            className="u-mb-16"
           />
         )}
 
@@ -139,7 +139,7 @@ export default function Register() {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 8 }}>
+          <Form.Item className="u-mb-8">
             <Button
               type="primary"
               htmlType="submit"
@@ -155,16 +155,16 @@ export default function Register() {
 
         {status === "available" && (
           <div className="register-mfa-notice">
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <Text type="secondary" className="u-fs-12">
               You will be asked to set up an Authenticator app (TOTP) on the next step.
             </Text>
           </div>
         )}
 
-        <Divider style={{ margin: "16px 0" }} />
+        <Divider className="u-m-16px-0 />
 
         <div className="register-footer">
-          <Text type="secondary" style={{ fontSize: 13 }}>
+          <Text type="secondary" className="u-fs-13">
             Already have an account?{" "}
             <Link to="/login">Sign in</Link>
           </Text>

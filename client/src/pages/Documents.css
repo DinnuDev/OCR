@@ -75,3 +75,192 @@ html[data-theme="dark"] .file-tag-excel {
   color: #95de64;
   border-color: rgba(183, 235, 143, 0.3);
 }
+
+
+/* ===== Generated utility classes ===== */
+.u-app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.u-c-13c2c2 {
+  color: #13c2c2;
+}
+
+.u-c-1677ff {
+  color: #1677ff;
+}
+
+.u-c-1890ff {
+  color: #1890ff;
+}
+
+.u-c-52c41a {
+  color: #52c41a;
+}
+
+.u-c-666 {
+  color: #666;
+}
+
+.u-c-722ed1 {
+  color: #722ed1;
+}
+
+.u-c-ff4d4f {
+  color: #ff4d4f;
+}
+
+.u-cursor-pointer {
+  cursor: pointer;
+}
+
+.u-fs-12 {
+  font-size: 12px;
+}
+
+.u-fs-13 {
+  font-size: 13px;
+}
+
+.u-fs-14 {
+  font-size: 14px;
+}
+
+.u-fs-28 {
+  font-size: 28px;
+}
+
+.u-m-24px-0 {
+  margin: 24px 0;
+}
+
+.u-m-0 {
+  margin: 0px;
+}
+
+.u-mb-10 {
+  margin-bottom: 10px;
+}
+
+.u-mb-12 {
+  margin-bottom: 12px;
+}
+
+.u-mb-16 {
+  margin-bottom: 16px;
+}
+
+.u-mb-8 {
+  margin-bottom: 8px;
+}
+
+.u-ui-52 {
+  font-size: 28px;
+  color: #1677ff;
+}
+
+.u-ui-53 {
+  text-align: center;
+  padding: 32px 0;
+}
+
+.u-ui-54 {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.u-ui-55 {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.u-ui-56 {
+  font-size: 12px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.u-ui-57 {
+  background-color: #1677ff;
+  font-size: 11px;
+}
+
+.u-ui-58 {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.u-ui-59 {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.u-ui-60 {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.u-ui-61 {
+  flex: 1;
+  min-width: 0px;
+}
+
+.u-ui-62 {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+}
+
+.u-ui-63 {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.u-ui-64 {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0px;
+}
+
+.u-ui-65 {
+  font-size: 64px;
+  color: #8c8c8c;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.u-ui-66 {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.u-ui-67 {
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+  overflow: hidden;
+  position: relative;
+}
+
+.u-ui-68 {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.u-w-100pct {
+  width: 100%;
+}

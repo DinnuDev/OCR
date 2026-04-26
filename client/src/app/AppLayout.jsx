@@ -156,8 +156,8 @@ function FloatingActions() {
           <Badge count={activeCount} offset={[-4, 4]} color="#1677ff">
             <Button
               className="fab-btn"
-              shape="circle"
-              size="large"
+              shape=circle"
+              size=large"
               type={activeCount > 0 ? "primary" : "default"}
               icon={<SyncOutlined spin={activeCount > 0} />}
               onClick={() => setDrawerOpen(true)}
@@ -167,8 +167,8 @@ function FloatingActions() {
         <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
           <Button
             className="fab-btn fab-theme-btn"
-            shape="circle"
-            size="large"
+            shape=circle"
+            size=large"
             icon={isDark ? <BulbFilled /> : <BulbOutlined />}
             onClick={handleToggleTheme}
           />
@@ -189,21 +189,21 @@ function FloatingActions() {
         onClose={() => setDrawerOpen(false)}
       >
         {activeCount === 0 ? (
-          <div style={{ textAlign: "center", padding: "56px 0" }}>
-            <CheckCircleOutlined style={{ fontSize: 44, color: "#52c41a", display: "block", marginBottom: 14 }} />
-            <Text strong style={{ display: "block", marginBottom: 6 }}>All caught up!</Text>
-            <Text type="secondary" style={{ fontSize: 13 }}>No documents are currently being processed.</Text>
+          <div className="u-ui-9">
+            <CheckCircleOutlined className="u-ui-8" />
+            <Text strong className="u-ui-7">All caught up!</Text>
+            <Text type="secondary" className="u-fs-13">No documents are currently being processed.</Text>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="u-ui-6">
             {activeDocs.map((doc) => (
               <div key={doc.id} className="fab-progress-item">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-                    <Text strong style={{ display: "block", fontSize: 13 }} ellipsis>{doc.name}</Text>
-                    <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(doc.uploadedAt).fromNow()}</Text>
+                <div className="u-fab-progress-item">
+                  <div className="u-ui-5">
+                    <Text strong className="u-ui-4" ellipsis>{doc.name}</Text>
+                    <Text type="secondary" className="u-fs-11">{dayjs(doc.uploadedAt).fromNow()}</Text>
                   </div>
-                  <Tag color={doc.status === "processing" ? "blue" : "orange"} style={{ flexShrink: 0, marginRight: 0 }}>
+                  <Tag color={doc.status === "processing" ? "blue" : "orange"} className="u-ui-3">
                     {doc.status}
                   </Tag>
                 </div>
@@ -281,7 +281,7 @@ export default function AppLayout() {
       {
         title: (
           <Link to="/">
-            <DashboardOutlined style={{ marginRight: 4 }} />
+            <DashboardOutlined className="u-mr-4" />
             Home
           </Link>
         ),
@@ -298,7 +298,7 @@ export default function AppLayout() {
       items.push({
         title: (
           <Link to={currentPath}>
-            {icon && <span style={{ marginRight: 4 }}>{icon}</span>}
+            {icon && <span className="u-mr-4">{icon}</span>}
             {title}
           </Link>
         ),
@@ -325,9 +325,9 @@ export default function AppLayout() {
         collapsed={collapsed}
         onCollapse={setCollapsed}
         className="app-sider"
-        theme="dark"
+        theme=dark"
         width={220}
-        breakpoint="lg"
+        breakpoint=lg"
         collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
           setIsMobile(broken);
@@ -351,7 +351,7 @@ export default function AppLayout() {
               type="text"
               icon={<MenuFoldOutlined />}
               onClick={() => setCollapsed(true)}
-              style={{ color: "rgba(255,255,255,0.65)", marginLeft: "auto", flexShrink: 0 }}
+              className="u-ui-2"
             />
           )}
         </div>
@@ -363,13 +363,13 @@ export default function AppLayout() {
             selectedKeys={[selectedKey]}
             onClick={(e) => { navigate(e.key); if (isMobile) setCollapsed(true); }}
             items={menuItems}
-            style={{ borderRight: "none" }}
+            className="u-bdr-none
           />
         </div>
 
         <div className="sider-footer">
           <div className="sider-footer-inner">
-            <CloudServerOutlined style={{ fontSize: 12, flexShrink: 0 }} />
+            <CloudServerOutlined className="u-sider-footer" />
             <span
               className={`health-dot ${
                 health?.status === "healthy"
@@ -390,7 +390,7 @@ export default function AppLayout() {
             )}
           </div>
           <div className="sider-user-row">
-            <UserOutlined style={{ fontSize: 12, flexShrink: 0, opacity: 0.6 }} />
+            <UserOutlined className="u-sider-user-row" />
             {!collapsed && (
               <span className="sider-username">{user?.username ?? "—"}</span>
             )}
@@ -400,7 +400,7 @@ export default function AppLayout() {
                 size="small"
                 icon={<LogoutOutlined />}
                 onClick={signOut}
-                style={{ color: "rgba(255,255,255,0.45)", marginLeft: "auto", flexShrink: 0 }}
+                className="u-ui-1"
               />
             </Tooltip>
           </div>
@@ -408,15 +408,11 @@ export default function AppLayout() {
       </Sider>
 
       <Layout
-        className="app-layout-main"
-        style={{ 
-          marginLeft: isMobile ? 0 : collapsed ? 80 : 220,
-          transition: "margin-left 0.2s",
-          minWidth: 0,
-        }}
+        className="app-layout-main u-app-layout-main"
+        style={{ marginLeft: isMobile ? 0 : collapsed ? 80 : 220 }}
       >
         <Header className="app-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div className="u-app-header">
             <Button
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
@@ -425,14 +421,14 @@ export default function AppLayout() {
             <Breadcrumb items={getBreadcrumbs()} />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div className="u-ui">
             <Tooltip
               title={
-                <div style={{ fontSize: 12 }}>
+                <div className="u-fs-12">
                   <div>
                     <strong>Keyboard Shortcuts</strong>
                   </div>
-                  <div style={{ marginTop: 4 }}>
+                  <div className="u-mt-4">
                     <code>Ctrl+U</code> Upload document
                     <br />
                     <code>Ctrl+D</code> Go to Documents
