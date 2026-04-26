@@ -8,7 +8,9 @@ import {
   EyeOutlined,
   FileExcelOutlined,
   FileImageOutlined,
+  FileOutlined,
   FilePdfOutlined,
+  FilePptOutlined,
   FileTextOutlined,
   FileWordOutlined,
   InboxOutlined,
@@ -66,17 +68,31 @@ const supportedFormats = [
   },
   {
     type: "Word",
-    extensions: ".docx .doc",
+    extensions: ".docx .doc .odt .rtf",
     color: "#1890ff",
     bg: "rgba(24,144,255,0.08)",
     icon: <FileWordOutlined />,
   },
   {
     type: "Excel",
-    extensions: ".xlsx .xls",
+    extensions: ".xlsx .xls .ods .csv",
     color: "#52c41a",
     bg: "rgba(82,196,26,0.08)",
     icon: <FileExcelOutlined />,
+  },
+  {
+    type: "PowerPoint",
+    extensions: ".pptx .ppt .odp",
+    color: "#fa8c16",
+    bg: "rgba(250,140,22,0.08)",
+    icon: <FilePptOutlined />,
+  },
+  {
+    type: "Text",
+    extensions: ".txt",
+    color: "#8c8c8c",
+    bg: "rgba(140,140,140,0.08)",
+    icon: <FileTextOutlined />,
   },
 ];
 
@@ -170,11 +186,11 @@ export default function UploadPage() {
   const uploadProps = {
     name: "file",
     multiple: true,
-    accept: ".pdf,.png,.jpg,.jpeg,.tiff,.tif,.docx,.doc,.xlsx,.xls",
+    accept: ".pdf,.png,.jpg,.jpeg,.tiff,.tif,.bmp,.gif,.webp,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.odt,.ods,.odp,.csv,.rtf,.txt",
     fileList: [],
     onChange: handleChange,
     beforeUpload: (file) => {
-      const isValidType = /\.(pdf|png|jpg|jpeg|tiff?|docx?|xlsx?)$/i.test(
+      const isValidType = /\.(pdf|png|jpg|jpeg|tiff?|bmp|gif|webp|docx?|xlsx?|pptx?|odt|ods|odp|csv|rtf|txt)$/i.test(
         file.name,
       );
       if (!isValidType) {
@@ -195,9 +211,12 @@ export default function UploadPage() {
   const getFileIcon = (fileName) => {
     const ext = fileName.split(".").pop().toLowerCase();
     if (ext === "pdf") return { icon: <FilePdfOutlined />, color: "#ff4d4f", bg: "rgba(255,77,79,0.1)" };
-    if (["png", "jpg", "jpeg", "tiff", "tif"].includes(ext)) return { icon: <FileImageOutlined />, color: "#13c2c2", bg: "rgba(19,194,194,0.1)" };
-    if (["docx", "doc"].includes(ext)) return { icon: <FileWordOutlined />, color: "#1890ff", bg: "rgba(24,144,255,0.1)" };
-    return { icon: <FileExcelOutlined />, color: "#52c41a", bg: "rgba(82,196,26,0.1)" };
+    if (["png", "jpg", "jpeg", "tiff", "tif", "bmp", "gif", "webp"].includes(ext)) return { icon: <FileImageOutlined />, color: "#13c2c2", bg: "rgba(19,194,194,0.1)" };
+    if (["docx", "doc", "odt", "rtf"].includes(ext)) return { icon: <FileWordOutlined />, color: "#1890ff", bg: "rgba(24,144,255,0.1)" };
+    if (["xlsx", "xls", "ods", "csv"].includes(ext)) return { icon: <FileExcelOutlined />, color: "#52c41a", bg: "rgba(82,196,26,0.1)" };
+    if (["pptx", "ppt", "odp"].includes(ext)) return { icon: <FilePptOutlined />, color: "#fa8c16", bg: "rgba(250,140,22,0.1)" };
+    if (ext === "txt") return { icon: <FileTextOutlined />, color: "#8c8c8c", bg: "rgba(140,140,140,0.1)" };
+    return { icon: <FileOutlined />, color: "#8c8c8c", bg: "rgba(140,140,140,0.1)" };
   };
 
   const getStatusConfig = (status) => {

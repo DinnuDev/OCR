@@ -21,7 +21,7 @@ import {
 import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import { Component, useEffect, useState } from "react";
+import { Component, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
@@ -226,7 +226,7 @@ function FloatingActions() {
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
@@ -239,9 +239,16 @@ export default function AppLayout() {
     getUserPreferences(token)
       .then((prefs) => {
         if (prefs?.theme) setTheme(prefs.theme === "dark");
+        if (prefs?.sidebar_collapsed !== undefined) setCollapsed(prefs.sidebar_collapsed);
       })
       .catch(() => {});
 
+  }, [token]);
+
+  const saveCollapsed = useCallback((next) => {
+    setCollapsed(next);
+    if (!token) return;
+    setUserPreferences(token, { sidebar_collapsed: next }).catch(() => {});
   }, [token]);
 
   useEffect(() => {
@@ -319,13 +326,13 @@ export default function AppLayout() {
     <>
     <div
       className={`sider-overlay${isMobile && !collapsed ? ' visible' : ''}`}
-      onClick={() => setCollapsed(true)}
+      onClick={() => saveCollapsed(true)}
     />
     <Layout className="app-layout">
       <Sider
         collapsible
         collapsed={collapsed}
-        onCollapse={setCollapsed}
+        onCollapse={saveCollapsed}
         className="app-sider"
         theme="dark"
         width={220}
@@ -333,7 +340,7 @@ export default function AppLayout() {
         collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
           setIsMobile(broken);
-          if (broken) setCollapsed(true);
+          if (broken) saveCollapsed(true);
         }}
       >
 
@@ -352,7 +359,7 @@ export default function AppLayout() {
             <Button
               type="text"
               icon={<MenuFoldOutlined />}
-              onClick={() => setCollapsed(true)}
+              onClick={() => saveCollapsed(true)}
               className="u-ui-2"
             />
           )}
@@ -363,7 +370,7 @@ export default function AppLayout() {
             theme="dark"
             mode="inline"
             selectedKeys={[selectedKey]}
-            onClick={(e) => { navigate(e.key); if (isMobile) setCollapsed(true); }}
+            onClick={(e) => { navigate(e.key); if (isMobile) saveCollapsed(true); }}
             items={menuItems}
             className="u-bdr-none"
           />
@@ -418,7 +425,7 @@ export default function AppLayout() {
             <Button
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed(!collapsed)}
+              onClick={() => saveCollapsed(!collapsed)}
             />
             <Breadcrumb items={getBreadcrumbs()} />
           </div>

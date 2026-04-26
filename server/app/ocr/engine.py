@@ -34,6 +34,34 @@ except ImportError:
     convert_from_path = None
     _PDF2IMAGE_AVAILABLE = False
 
+try:
+    from docx import Document as _DocxDocument
+    _DOCX_AVAILABLE = True
+except ImportError:
+    _DocxDocument = None
+    _DOCX_AVAILABLE = False
+
+try:
+    import openpyxl as _openpyxl
+    _OPENPYXL_AVAILABLE = True
+except ImportError:
+    _openpyxl = None
+    _OPENPYXL_AVAILABLE = False
+
+try:
+    import xlrd as _xlrd
+    _XLRD_AVAILABLE = True
+except ImportError:
+    _xlrd = None
+    _XLRD_AVAILABLE = False
+
+try:
+    from pptx import Presentation as _PptxPresentation
+    _PPTX_AVAILABLE = True
+except ImportError:
+    _PptxPresentation = None
+    _PPTX_AVAILABLE = False
+
 _TESSERACT_CANDIDATES: List[str] = [
     r"C:\Program Files\Tesseract-OCR\tesseract.exe",
     r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
@@ -155,26 +183,135 @@ def ocr_tiff(file_path: str, lang: str = "eng") -> str:
 
     return _ocr_pages(images, lang)
 
+def ocr_docx(file_path: str) -> str:
+    """Extract text from a .docx Word document (no Tesseract needed)."""
+    if not _DOCX_AVAILABLE:
+        raise RuntimeError("python-docx not installed. Run: pip install python-docx")
+    doc = _DocxDocument(file_path)
+    parts: List[str] = []
+    for para in doc.paragraphs:
+        if para.text.strip():
+            parts.append(para.text)
+    for table in doc.tables:
+        for row in table.rows:
+            row_text = "\t".join(c.text.strip() for c in row.cells if c.text.strip())
+            if row_text:
+                parts.append(row_text)
+    return "\n".join(parts)
+
+
+def ocr_xlsx(file_path: str) -> str:
+    """Extract cell values from a .xlsx Excel workbook (no Tesseract needed)."""
+    if not _OPENPYXL_AVAILABLE:
+        raise RuntimeError("openpyxl not installed. Run: pip install openpyxl")
+    wb = _openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    parts: List[str] = []
+    for sheet_name in wb.sheetnames:
+        ws = wb[sheet_name]
+        parts.append(f"=== Sheet: {sheet_name} ===")
+        for row in ws.iter_rows(values_only=True):
+            row_text = "\t".join("" if c is None else str(c) for c in row)
+            if row_text.strip():
+                parts.append(row_text)
+    wb.close()
+    return "\n".join(parts)
+
+
+def ocr_xls(file_path: str) -> str:
+    """Extract cell values from a legacy .xls Excel workbook (no Tesseract needed)."""
+    if not _XLRD_AVAILABLE:
+        raise RuntimeError("xlrd not installed. Run: pip install xlrd")
+    wb = _xlrd.open_workbook(file_path)
+    parts: List[str] = []
+    for sheet in wb.sheets():
+        parts.append(f"=== Sheet: {sheet.name} ===")
+        for row_idx in range(sheet.nrows):
+            row_text = "\t".join(str(sheet.cell_value(row_idx, col)) for col in range(sheet.ncols))
+            if row_text.strip():
+                parts.append(row_text)
+    return "\n".join(parts)
+
+
+def ocr_pptx(file_path: str) -> str:
+    """Extract text from a .pptx PowerPoint presentation (no Tesseract needed)."""
+    if not _PPTX_AVAILABLE:
+        raise RuntimeError("python-pptx not installed. Run: pip install python-pptx")
+    prs = _PptxPresentation(file_path)
+    parts: List[str] = []
+    for i, slide in enumerate(prs.slides, 1):
+        slide_parts = [shape.text for shape in slide.shapes if hasattr(shape, "text") and shape.text.strip()]
+        if slide_parts:
+            parts.append(f"--- Slide {i} ---")
+            parts.extend(slide_parts)
+    return "\n\n".join(parts)
+
+
+def _libreoffice_convert_and_ocr(file_path: str, lang: str = "eng") -> str:
+    """Convert a legacy/ODF Office file to PDF via LibreOffice then OCR it."""
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise RuntimeError(
+            "LibreOffice is required to process .doc/.ppt/.odt/.ods/.odp/.rtf files. "
+            "Install from: https://www.libreoffice.org/download/"
+        )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        proc = subprocess.run(
+            [soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp_dir, file_path],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        pdf_path = os.path.join(tmp_dir, Path(file_path).stem + ".pdf")
+        if not os.path.exists(pdf_path):
+            raise RuntimeError(
+                f"LibreOffice conversion failed: {proc.stderr.strip() or 'unknown error'}"
+            )
+        return ocr_pdf(pdf_path, lang)
+
+
 def run_ocr(file_path: str, lang: str = "eng") -> str:
     """
-    Dispatch to the right OCR handler based on file extension.
+    Dispatch to the right handler based on file extension.
+
+    Office formats (.docx, .xlsx, .xls, .pptx) use direct text extraction —
+    no Tesseract required.  Legacy/ODF formats fall back to LibreOffice PDF
+    conversion then image-based OCR.  Images, PDFs, and TIFFs use Tesseract.
 
     Raises FileNotFoundError, ValueError, or RuntimeError on failure.
     """
-    _require_tesseract()
-
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
 
+    ext = Path(file_path).suffix.lower()
+
+    # ── Direct text-extraction formats (no Tesseract needed) ──────────────────
+    if ext == ".docx":
+        return ocr_docx(file_path)
+    if ext == ".xlsx":
+        return ocr_xlsx(file_path)
+    if ext == ".xls":
+        return ocr_xls(file_path)
+    if ext == ".pptx":
+        return ocr_pptx(file_path)
+    if ext == ".csv":
+        with open(file_path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+
+    # ── LibreOffice → PDF → OCR (legacy / ODF formats) ────────────────────────
+    if ext in (".doc", ".ppt", ".odt", ".ods", ".odp", ".rtf"):
+        return _libreoffice_convert_and_ocr(file_path, lang)
+
+    # ── Image-based OCR (Tesseract required) ──────────────────────────────────
+    _require_tesseract()
+
     from PIL import Image as PILImage
 
-    ext = Path(file_path).suffix.lower()
     if ext == ".pdf":
         return ocr_pdf(file_path, lang)
     if ext in (".tiff", ".tif"):
         return ocr_tiff(file_path, lang)
 
-    
+    # Fallback: any raster image PIL can open
     return ocr_image(PILImage.open(file_path), lang)
 
 def ocr_region(

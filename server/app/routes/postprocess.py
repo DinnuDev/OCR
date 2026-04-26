@@ -132,3 +132,58 @@ async def reload_schemas():
     processor.reload_schemas()
     types = processor._loader.available_types()
     return {"reloaded": True, "available_types": types}
+
+
+# ─── Resume schema definition ────────────────────────────────────────────────
+
+_RESUME_SCHEMA = {
+    "document_type": "resume",
+    "classifier_hints": [
+        "resume", "curriculum vitae", "cv", "work experience", "education",
+        "professional summary", "objective", "employment history", "references",
+        "portfolio", "linkedin", "skills", "certifications",
+    ],
+    "fields": {
+        "full_name":             {"type": "string", "required": True,  "aliases": ["name", "candidate name", "applicant", "candidate"]},
+        "email":                 {"type": "string", "required": False, "aliases": ["email address", "e-mail", "contact email", "mail"]},
+        "phone":                 {"type": "string", "required": False, "aliases": ["phone number", "mobile", "cell", "telephone", "contact number", "contact"]},
+        "location":              {"type": "string", "required": False, "aliases": ["address", "city", "state", "country", "current location", "based in", "residence"]},
+        "linkedin_url":          {"type": "string", "required": False, "aliases": ["linkedin", "linkedin profile", "linkedin.com"]},
+        "github_url":            {"type": "string", "required": False, "aliases": ["github", "github profile", "github.com"]},
+        "portfolio_url":         {"type": "string", "required": False, "aliases": ["portfolio", "website", "personal site", "personal website"]},
+        "professional_summary":  {"type": "string", "required": False, "aliases": ["summary", "objective", "profile", "about me", "professional profile", "career objective", "about"]},
+        "years_of_experience":   {"type": "number", "required": False, "aliases": ["years experience", "total experience", "work experience years", "experience", "years of work", "total years"]},
+        "current_title":         {"type": "string", "required": False, "aliases": ["job title", "position", "current role", "title", "designation", "role", "current position"]},
+        "current_employer":      {"type": "string", "required": False, "aliases": ["company", "employer", "organization", "current company", "firm", "current employer"]},
+        "num_positions":         {"type": "number", "required": False, "aliases": ["positions held", "number of jobs", "jobs count", "past positions", "total positions"]},
+        "employment_gap":        {"type": "string", "required": False, "aliases": ["gap", "career break", "employment break", "gap in employment", "employment gap"]},
+        "education_level":       {"type": "string", "required": False, "aliases": ["highest degree", "qualification", "degree level", "highest qualification", "academic level", "highest education"]},
+        "degree":                {"type": "string", "required": False, "aliases": ["degree", "qualification", "academic degree", "bachelor", "master", "phd", "diploma", "b.s", "m.s", "b.tech", "m.tech"]},
+        "university":            {"type": "string", "required": False, "aliases": ["university", "college", "institution", "school", "institute", "alma mater", "attended"]},
+        "graduation_year":       {"type": "number", "required": False, "aliases": ["year of graduation", "passed out", "completed in", "graduated in", "graduation year", "year graduated"]},
+        "gpa":                   {"type": "number", "required": False, "aliases": ["gpa", "cgpa", "grade point average", "grade", "percentage", "score", "academic score"]},
+        "major":                 {"type": "string", "required": False, "aliases": ["field of study", "specialization", "discipline", "stream", "subject", "concentration"]},
+        "certifications":        {"type": "string", "required": False, "aliases": ["certification", "certificate", "certified", "accreditation", "license", "credential", "professional certification"]},
+        "skills":                {"type": "string", "required": False, "aliases": ["skills", "technical skills", "competencies", "expertise", "proficiencies", "core skills"]},
+        "programming_languages": {"type": "string", "required": False, "aliases": ["languages", "coding languages", "programming", "technologies", "tech stack", "languages known", "language skills"]},
+        "frameworks_and_tools":  {"type": "string", "required": False, "aliases": ["frameworks", "tools", "libraries", "platforms", "software", "stack", "technologies", "tools and technologies"]},
+        "soft_skills":           {"type": "string", "required": False, "aliases": ["soft skills", "interpersonal skills", "communication", "teamwork", "leadership", "attributes"]},
+        "languages_spoken":      {"type": "string", "required": False, "aliases": ["languages", "spoken languages", "fluent in", "native language", "bilingual", "multilingual"]},
+        "publications":          {"type": "string", "required": False, "aliases": ["publications", "research", "papers", "articles", "journal", "conference", "published work"]},
+        "awards":                {"type": "string", "required": False, "aliases": ["awards", "honors", "achievements", "recognition", "prize", "accolades", "honors and awards"]},
+        "volunteer_work":        {"type": "string", "required": False, "aliases": ["volunteer", "volunteering", "community service", "non-profit", "pro bono", "community"]},
+        "open_source":           {"type": "string", "required": False, "aliases": ["open source", "github contributions", "open source contributions", "oss", "open-source"]},
+    },
+}
+
+
+@router.post("/schemas/seed/resume", status_code=201)
+async def seed_resume_schema():
+    """
+    Upsert the canonical Resume schema with all extractable data points.
+    Idempotent — safe to call multiple times.
+    """
+    schema_json = json.dumps(_RESUME_SCHEMA, indent=2, ensure_ascii=False)
+    db_upsert_schema("resume", schema_json)
+    _get_processor().reload_schemas()
+    return {"saved": True, "document_type": "resume"}

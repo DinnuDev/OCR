@@ -43,6 +43,8 @@ class MfaValidateRequest(BaseModel):
     temp_token: str
 
 class PreferencesRequest(BaseModel):
+    model_config = {"extra": "allow"}
+
     theme: str = "dark"
 
 def _bearer_token(request: Request, expected_type: str) -> dict:
@@ -190,11 +192,11 @@ async def get_preferences(request: Request):
 
 @router.put("/me/preferences")
 async def set_preferences(req: PreferencesRequest, request: Request):
-    """Save user preferences (theme, etc.) to the database."""
+    """Save user preferences (theme, sidebar state, etc.) to the database."""
     payload = _bearer_token(request, "access")
     username = payload["sub"]
-    
+
     existing = db_get_user_preferences(username)
-    existing["theme"] = req.theme
+    existing.update(req.model_dump())
     db_set_user_preferences(username, existing)
     return existing

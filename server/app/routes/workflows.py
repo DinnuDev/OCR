@@ -503,3 +503,252 @@ def seed_demo_workflow():
     wf = db_get_workflow(wf_id)
     return {"created": True, "workflow": wf}
 
+
+# ─── Resume Evaluation Pipeline ──────────────────────────────────────────────
+
+_HAS_SKILLS = {
+    "any": [
+        {"field": "programming_languages", "operator": ">", "value": ""},
+        {"field": "skills",                "operator": ">", "value": ""},
+        {"field": "frameworks_and_tools",  "operator": ">", "value": ""},
+    ]
+}
+_ADV_EDU = {
+    "any": [
+        {"field": "education_level", "operator": "contains", "value": "master"},
+        {"field": "education_level", "operator": "contains", "value": "phd"},
+        {"field": "education_level", "operator": "contains", "value": "doctorate"},
+        {"field": "education_level", "operator": "contains", "value": "doctor"},
+        {"field": "education_level", "operator": "contains", "value": "mba"},
+        {"field": "degree",          "operator": "contains", "value": "master"},
+        {"field": "degree",          "operator": "contains", "value": "phd"},
+        {"field": "degree",          "operator": "contains", "value": "m.s"},
+        {"field": "degree",          "operator": "contains", "value": "m.tech"},
+        {"field": "degree",          "operator": "contains", "value": "mba"},
+    ]
+}
+_HAS_DEGREE = {
+    "any": [
+        {"field": "education_level", "operator": "contains", "value": "bachelor"},
+        {"field": "education_level", "operator": "contains", "value": "master"},
+        {"field": "education_level", "operator": "contains", "value": "phd"},
+        {"field": "education_level", "operator": "contains", "value": "graduate"},
+        {"field": "education_level", "operator": "contains", "value": "degree"},
+        {"field": "education_level", "operator": "contains", "value": "engineer"},
+        {"field": "degree",          "operator": "contains", "value": "bachelor"},
+        {"field": "degree",          "operator": "contains", "value": "b.s"},
+        {"field": "degree",          "operator": "contains", "value": "b.e"},
+        {"field": "degree",          "operator": "contains", "value": "b.tech"},
+        {"field": "degree",          "operator": "contains", "value": "master"},
+        {"field": "degree",          "operator": "contains", "value": "m.s"},
+        {"field": "degree",          "operator": "contains", "value": "m.tech"},
+        {"field": "degree",          "operator": "contains", "value": "mba"},
+        {"field": "degree",          "operator": "contains", "value": "phd"},
+    ]
+}
+_HAS_ANY_EDU = {
+    "any": [
+        {"field": "education_level", "operator": ">", "value": ""},
+        {"field": "degree",          "operator": ">", "value": ""},
+        {"field": "university",      "operator": ">", "value": ""},
+    ]
+}
+_HAS_CERTS = {
+    "all": [{"field": "certifications", "operator": ">", "value": ""}]
+}
+
+
+@router.post("/seed/resume", status_code=201)
+def seed_resume_workflow():
+    """
+    Seed the Resume Evaluation Pipeline and upsert the 'resume' schema.
+
+    Decision tree grades resumes as:
+      Strong Candidate   → approved
+      Qualified          → approved_after_review
+      Needs Review       → manual_review
+      Entry Level        → flag
+      Insufficient Data  → pending
+
+    Idempotent — returns the existing workflow if already seeded.
+    """
+    import json as _json
+    from ..routes.postprocess import _RESUME_SCHEMA
+    from ..database import db_upsert_schema
+
+    db_upsert_schema("resume", _json.dumps(_RESUME_SCHEMA, indent=2, ensure_ascii=False))
+
+    existing = db_list_workflows()
+    if any(w["name"] == "Resume Evaluation Pipeline" for w in existing):
+        wf = next(w for w in existing if w["name"] == "Resume Evaluation Pipeline")
+        return {"created": False, "workflow": wf}
+
+    nodes = [
+        # Gate 1: Senior (5+ years)?
+        {
+            "id": "exp_senior_gate", "type": "decision",
+            "label": "5+ Years Experience?",
+            "condition": {"all": [{"field": "years_of_experience", "operator": ">=", "value": 5}]},
+            "position": {"x": 260, "y": 60},
+        },
+        # Gate 2: Mid-level (2+ years)?
+        {
+            "id": "exp_mid_gate", "type": "decision",
+            "label": "2+ Years Experience?",
+            "condition": {"all": [{"field": "years_of_experience", "operator": ">=", "value": 2}]},
+            "position": {"x": 260, "y": 220},
+        },
+        # Senior: Advanced degree?
+        {
+            "id": "senior_advedu", "type": "decision",
+            "label": "Advanced Degree (Masters / PhD / MBA)?",
+            "condition": _ADV_EDU,
+            "position": {"x": 640, "y": 220},
+        },
+        # Senior + AdvEdu: technical skills?
+        {
+            "id": "senior_advedu_skills", "type": "decision",
+            "label": "Technical Skills Listed?",
+            "condition": _HAS_SKILLS,
+            "position": {"x": 880, "y": 380},
+        },
+        # Senior + AdvEdu + Skills: certifications?
+        {
+            "id": "senior_cert_gate", "type": "decision",
+            "label": "Professional Certifications?",
+            "condition": _HAS_CERTS,
+            "position": {"x": 880, "y": 540},
+        },
+        # Senior + basic/no edu: technical skills?
+        {
+            "id": "senior_noedu_skills", "type": "decision",
+            "label": "Technical Skills Listed?",
+            "condition": _HAS_SKILLS,
+            "position": {"x": 640, "y": 380},
+        },
+        # Mid: Bachelors+?
+        {
+            "id": "mid_degree_gate", "type": "decision",
+            "label": "Bachelors Degree or Higher?",
+            "condition": _HAS_DEGREE,
+            "position": {"x": 260, "y": 380},
+        },
+        # Mid + Degree: skills?
+        {
+            "id": "mid_degree_skills", "type": "decision",
+            "label": "Technical Skills Listed?",
+            "condition": _HAS_SKILLS,
+            "position": {"x": 400, "y": 540},
+        },
+        # Mid + No Degree: skills?
+        {
+            "id": "mid_nodegree_skills", "type": "decision",
+            "label": "Technical Skills Listed?",
+            "condition": _HAS_SKILLS,
+            "position": {"x": 100, "y": 540},
+        },
+        # Entry: any education?
+        {
+            "id": "entry_edu_gate", "type": "decision",
+            "label": "Any Education Listed?",
+            "condition": _HAS_ANY_EDU,
+            "position": {"x": -100, "y": 380},
+        },
+        # Entry + Edu: skills?
+        {
+            "id": "entry_skills_gate", "type": "decision",
+            "label": "Technical Skills Listed?",
+            "condition": _HAS_SKILLS,
+            "position": {"x": -100, "y": 540},
+        },
+        # Action nodes
+        {
+            "id": "act_strong", "type": "action",
+            "label": "Grade: Strong Candidate",
+            "action": {"type": "set_field", "field": "evaluation_grade", "value": "strong_candidate"},
+            "position": {"x": 880, "y": 700},
+        },
+        {
+            "id": "act_qualified", "type": "action",
+            "label": "Grade: Qualified",
+            "action": {"type": "set_field", "field": "evaluation_grade", "value": "qualified"},
+            "position": {"x": 540, "y": 700},
+        },
+        {
+            "id": "act_review", "type": "action",
+            "label": "Grade: Needs Review",
+            "action": {"type": "set_field", "field": "evaluation_grade", "value": "needs_review"},
+            "position": {"x": 200, "y": 700},
+        },
+        {
+            "id": "act_entry", "type": "action",
+            "label": "Grade: Entry Level",
+            "action": {"type": "set_field", "field": "evaluation_grade", "value": "entry_level"},
+            "position": {"x": -100, "y": 700},
+        },
+        {
+            "id": "act_no_data", "type": "action",
+            "label": "Grade: Insufficient Data",
+            "action": {"type": "set_field", "field": "evaluation_grade", "value": "insufficient_data"},
+            "position": {"x": -380, "y": 540},
+        },
+        # End nodes
+        {"id": "end_strong",   "type": "end", "label": "Strong Candidate",              "result": "approved",              "position": {"x":  880, "y": 860}},
+        {"id": "end_qualified","type": "end", "label": "Qualified Candidate",            "result": "approved_after_review", "position": {"x":  540, "y": 860}},
+        {"id": "end_review",   "type": "end", "label": "Needs Further Evaluation",       "result": "manual_review",         "position": {"x":  200, "y": 860}},
+        {"id": "end_entry",    "type": "end", "label": "Entry Level / Limited Match",    "result": "flag",                  "position": {"x": -100, "y": 860}},
+        {"id": "end_no_data",  "type": "end", "label": "Insufficient Data to Evaluate",  "result": "pending",               "position": {"x": -380, "y": 700}},
+    ]
+
+    edges = [
+        # exp_senior_gate
+        {"from": "exp_senior_gate",      "condition": "true",  "to": "senior_advedu"},
+        {"from": "exp_senior_gate",      "condition": "false", "to": "exp_mid_gate"},
+        # exp_mid_gate
+        {"from": "exp_mid_gate",         "condition": "true",  "to": "mid_degree_gate"},
+        {"from": "exp_mid_gate",         "condition": "false", "to": "entry_edu_gate"},
+        # senior_advedu
+        {"from": "senior_advedu",        "condition": "true",  "to": "senior_advedu_skills"},
+        {"from": "senior_advedu",        "condition": "false", "to": "senior_noedu_skills"},
+        # senior_advedu_skills
+        {"from": "senior_advedu_skills", "condition": "true",  "to": "senior_cert_gate"},
+        {"from": "senior_advedu_skills", "condition": "false", "to": "act_qualified"},
+        # senior_cert_gate
+        {"from": "senior_cert_gate",     "condition": "true",  "to": "act_strong"},
+        {"from": "senior_cert_gate",     "condition": "false", "to": "act_qualified"},
+        # senior_noedu_skills
+        {"from": "senior_noedu_skills",  "condition": "true",  "to": "act_qualified"},
+        {"from": "senior_noedu_skills",  "condition": "false", "to": "act_review"},
+        # mid_degree_gate
+        {"from": "mid_degree_gate",      "condition": "true",  "to": "mid_degree_skills"},
+        {"from": "mid_degree_gate",      "condition": "false", "to": "mid_nodegree_skills"},
+        # mid_degree_skills
+        {"from": "mid_degree_skills",    "condition": "true",  "to": "act_qualified"},
+        {"from": "mid_degree_skills",    "condition": "false", "to": "act_review"},
+        # mid_nodegree_skills
+        {"from": "mid_nodegree_skills",  "condition": "true",  "to": "act_review"},
+        {"from": "mid_nodegree_skills",  "condition": "false", "to": "act_entry"},
+        # entry_edu_gate
+        {"from": "entry_edu_gate",       "condition": "true",  "to": "entry_skills_gate"},
+        {"from": "entry_edu_gate",       "condition": "false", "to": "act_no_data"},
+        # entry_skills_gate
+        {"from": "entry_skills_gate",    "condition": "true",  "to": "act_review"},
+        {"from": "entry_skills_gate",    "condition": "false", "to": "act_entry"},
+        # Actions → Ends
+        {"from": "act_strong",           "to": "end_strong"},
+        {"from": "act_qualified",        "to": "end_qualified"},
+        {"from": "act_review",           "to": "end_review"},
+        {"from": "act_entry",            "to": "end_entry"},
+        {"from": "act_no_data",          "to": "end_no_data"},
+    ]
+
+    definition = {"start_node": "exp_senior_gate", "nodes": nodes, "edges": edges}
+
+    wf_id = db_insert_workflow(
+        name="Resume Evaluation Pipeline",
+        document_type="resume",
+        definition=definition,
+        is_active=True,
+    )
+    wf = db_get_workflow(wf_id)
+    return {"created": True, "workflow": wf}

@@ -669,7 +669,7 @@ export default function SchemaBuilderPage() {
   const [selected, setSelected] = useState(null);
   const [switching, setSwitching] = useState(false);
   const [sidebarSearch, setSidebarSearch] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [testPanelOpen, setTestPanelOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [testDrawerOpen, setTestDrawerOpen] = useState(false);
@@ -951,7 +951,11 @@ export default function SchemaBuilderPage() {
                 type="text"
                 size="small"
                 icon={sidebarCollapsed ? <RightOutlined /> : <LeftOutlined />}
-                onClick={() => setSidebarCollapsed((c) => !c)}
+                onClick={() => {
+                  const expanding = sidebarCollapsed;
+                  setSidebarCollapsed(!expanding);
+                  if (expanding) setTestPanelOpen(false);
+                }}
                 className="schema-sidebar-toggle-btn"
               />
             </Tooltip>
@@ -1086,7 +1090,11 @@ export default function SchemaBuilderPage() {
                   <TestPanel
                     schemaType={selected}
                     panelOpen={testPanelOpen}
-                    onToggle={() => setTestPanelOpen((o) => !o)}
+                    onToggle={() => {
+                      const next = !testPanelOpen;
+                      setTestPanelOpen(next);
+                      if (next) setSidebarCollapsed(true);
+                    }}
                   />
                 </div>
               )}

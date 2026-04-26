@@ -648,3 +648,21 @@ export const seedFannieMaeWorkflow = async () => {
   }
   return res.json();
 };
+
+export const seedResumeWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/resume`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Resume Evaluation Pipeline");
+  }
+  return res.json();
+};
+
+export const seedResumeSchema = async () => {
+  const res = await encryptedFetch(`${API_BASE}/schemas/seed/resume`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed resume schema");
+  }
+  return res.json();
+};

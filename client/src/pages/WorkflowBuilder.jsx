@@ -70,6 +70,7 @@ import {
   postProcessDocument,
   seedFannieMaeWorkflow,
   seedFreddieMacWorkflow,
+  seedResumeWorkflow,
   updateWorkflow,
 } from "../services/documentService";
 import "./WorkflowBuilder.css";
@@ -88,6 +89,8 @@ const GSE_NAMES = {
 };
 const GSE_SET = new Set(Object.values(GSE_NAMES));
 const isGse   = (wf) => Boolean(wf && GSE_SET.has(wf.name));
+
+const RESUME_WF_NAME = "Resume Evaluation Pipeline";
 
 const GSE_META = {
   [GSE_NAMES.freddie]: { code: "FHLMC", color: cssVar("--wfb-gse-freddie"), label: "Freddie Mac", sub: "Home Possible · LPA" },
@@ -420,6 +423,7 @@ export default function WorkflowBuilder() {
     const seeders = [];
     if (!existingNames.has(GSE_NAMES.freddie)) seeders.push(seedFreddieMacWorkflow);
     if (!existingNames.has(GSE_NAMES.fannie))  seeders.push(seedFannieMaeWorkflow);
+    if (!existingNames.has(RESUME_WF_NAME))    seeders.push(seedResumeWorkflow);
     if (!seeders.length) return;
     setSeedingGse(true);
     try {
