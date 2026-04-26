@@ -176,6 +176,7 @@ body {
   :root {
     --content-padding: 8px;
     --content-margin: 12px;
+    --header-height: 56px;
   }
 
   body {
@@ -201,6 +202,7 @@ body {
   :root {
     --content-padding: 8px;
     --content-margin: 8px;
+    --header-height: 50px;
   }
 }
 

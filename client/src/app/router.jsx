@@ -20,7 +20,7 @@ import AppLayout from "./AppLayout.jsx";
 
 function AuthGuard() {
   const { token, loading } = useAuth();
-  if (loading) return <Spin fullscreen tip="Authenticating…" />;
+  if (loading) return <Spin fullscreen description="Authenticating…" />;
   if (!token) return <Navigate to="/login" replace />;
   return <Outlet />;
 }

@@ -3,6 +3,39 @@
   min-height: 100%;
 }
 
+@media (max-width: 768px) {
+  .admin-panel {
+    padding: 14px 12px;
+  }
+
+  .admin-panel-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-panel-header .ant-input-affix-wrapper {
+    width: 100% !important;
+  }
+
+  .admin-panel-header .ant-space-wrap {
+    width: 100%;
+  }
+
+  .admin-panel-header .ant-space-wrap > .ant-space-item {
+    flex: 1;
+  }
+
+  .admin-panel-header .ant-space-wrap > .ant-space-item:last-child .ant-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-panel {
+    padding: 10px 8px;
+  }
+}
+
 .admin-panel-header {
   display: flex;
   align-items: center;
@@ -16,24 +49,83 @@
   color: #faad14;
 }
 
-/* ── Modal preview header ─────────────────────────────────────────── */
-.um-preview {
+/* ── Modal title bar ─────────────────────────────────────────────── */
+.um-modal-title {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 20px 0 16px;
-  border-bottom: 1px solid #f0f0f0;
-  margin-bottom: 4px;
-  position: relative;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.um-modal-title-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1677ff;
+  font-size: 14px;
+  flex-shrink: 0;
 }
 
-/* Avatar upload in modal preview */
-.um-avatar-upload { display: inline-block; flex-shrink: 0; }
+/* ── Profile hero banner ──────────────────────────────────────── */
+.um-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 24px 22px;
+  margin: 0 -24px 16px;
+  background: linear-gradient(170deg, #f0f7ff 0%, #f8f9fa 65%);
+  border-bottom: 1px solid #e2ecf8;
+  position: relative;
+}
+.um-hero-badge {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+}
+.um-hero-name {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  margin-top: 6px;
+  text-align: center;
+}
+.um-hero-sub {
+  font-size: 12px;
+  text-align: center;
+}
+.um-hero-roles {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 2px;
+  min-height: 22px;
+}
+.um-hero-remove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  color: #ff4d4f;
+  padding: 0;
+  font-family: inherit;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+  margin-top: -2px;
+}
+.um-hero-remove:hover { opacity: 1; }
+
 .um-avatar-wrap {
   position: relative;
   display: inline-block;
   cursor: pointer;
   border-radius: 50%;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
 }
 .um-avatar-overlay {
   position: absolute;
@@ -50,28 +142,20 @@
 }
 .um-avatar-wrap:hover .um-avatar-overlay { opacity: 1; }
 
+/* (legacy .um-preview-info + .um-preview-roles removed — replaced by .um-hero) */
 
-.um-preview-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.um-preview-roles {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
-  flex-wrap: wrap;
-}
-
-/* ── Section labels ───────────────────────────────────────────────── */
+/* ── Section labels ─────────────────────────────────────────────── */
 .um-section {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 18px 0 10px;
+  margin: 22px 0 12px;
+}
+.um-section::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, #e0e0e0 50%, transparent);
 }
 
 .um-section-icon {
@@ -237,10 +321,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid #e8e8e8;
   border-radius: 10px;
-  margin-top: 12px;
+  background: #fafafa;
 }
 
 .um-status-label {
@@ -271,8 +355,13 @@
   border-color: #303030;
 }
 
-[data-theme="dark"] .um-preview {
-  border-bottom-color: #303030;
+[data-theme="dark"] .um-modal-title-icon {
+  background: linear-gradient(135deg, #1a2d4a, #1a3a6a);
+}
+
+[data-theme="dark"] .um-hero {
+  background: linear-gradient(170deg, #0f1c30 0%, #141414 65%);
+  border-bottom-color: #1d2f47;
 }
 
 [data-theme="dark"] .um-role-card {
@@ -298,4 +387,14 @@
 
 [data-theme="dark"] .um-status-row {
   border-color: #303030;
+  background: #1a1a1a;
+}
+
+/* -- System settings section ----------------------------------------- */
+.admin-sys-settings {
+  background: var(--card-bg, #fafafa);
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 4px;
 }

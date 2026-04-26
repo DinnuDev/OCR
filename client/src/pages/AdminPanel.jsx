@@ -237,6 +237,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         roles:        initialValues?.roles         ?? ["user"],
         permissions:  initialValues?.permissions   ?? [],
         is_active:    initialValues?.is_active     ?? true,
+        mfa_enabled:  initialValues?.mfa_enabled   ?? true,
         password: "",
       });
     }
@@ -280,62 +281,61 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
   return (
     <Modal
       open={open}
-      title={null}
+      title={
+        <div className="um-modal-title">
+          <span className="um-modal-title-icon">
+            {isNew ? <UserAddOutlined /> : <EditOutlined />}
+          </span>
+          {isNew ? "Create New User" : "Edit User"}
+        </div>
+      }
       onOk={handleOk}
       onCancel={onClose}
       confirmLoading={saving}
       okText={isNew ? "Create User" : "Save Changes"}
       cancelText="Cancel"
-      destroyOnClose
-      width={600}
-      styles={{ body: { padding: "0 24px 20px", maxHeight: "76vh", overflowY: "auto" } }}
+      destroyOnHidden
+      width={660}
+      styles={{
+        body: { padding: "0 24px 20px", maxHeight: "76vh", overflowY: "auto" },
+        header: { paddingBottom: 14, borderBottom: "1px solid #f0f0f0" },
+      }}
     >
-      {/* Profile preview */}
-      <div className="um-preview">
-        <Upload
-          accept="image/*"
-          showUploadList={false}
-          beforeUpload={handleAvatarFile}
-          className="um-avatar-upload"
-        >
-          <Tooltip title="Upload profile photo">
+      {/* ── Profile hero ── */}
+      <div className="um-hero">
+        <Tag className="um-hero-badge" color={isNew ? "processing" : "warning"} style={{ margin: 0 }}>
+          {isNew ? "New" : "Edit"}
+        </Tag>
+        <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarFile}>
+          <Tooltip title="Click to upload a profile photo">
             <div className="um-avatar-wrap">
               {avatarPreview
-                ? <Avatar size={56} src={avatarPreview} />
-                : <Avatar size={56} style={{ backgroundColor: bgColor, fontSize: 20, fontWeight: 700 }}>{initials}</Avatar>
+                ? <Avatar size={76} src={avatarPreview} />
+                : <Avatar size={76} style={{ backgroundColor: bgColor, fontSize: 28, fontWeight: 700 }}>{initials}</Avatar>
               }
               <div className="um-avatar-overlay"><CameraOutlined /></div>
             </div>
           </Tooltip>
         </Upload>
         {avatarPreview && (
-          <Button
-            size="small"
-            type="text"
-            danger
-            onClick={() => setAvatarPreview(null)}
-            className="um-avatar-remove"
-            style={{ position: "absolute", top: 20, left: 72, fontSize: 11 }}
-          >
-            Remove
-          </Button>
+          <button type="button" className="um-hero-remove" onClick={() => setAvatarPreview(null)}>
+            Remove photo
+          </button>
         )}
-        <div className="um-preview-info">
-          <Text strong style={{ fontSize: 15, lineHeight: 1.3 }}>{displayLabel}</Text>
-          {watchUser && (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {watchUser.includes("@") ? watchUser : `@${watchUser}`}
-            </Text>
-          )}
-          <div className="um-preview-roles">
-            {watchRoles.map((r) => (
-              <Tag key={r} color={roleColor(r)} style={{ fontSize: 11, marginBottom: 0 }}>{r}</Tag>
-            ))}
-          </div>
+        <Text strong className="um-hero-name">{displayLabel}</Text>
+        {watchUser && (
+          <Text type="secondary" className="um-hero-sub">
+            {watchUser.includes("@") ? watchUser : `@${watchUser}`}
+          </Text>
+        )}
+        <div className="um-hero-roles">
+          {watchRoles.length > 0
+            ? watchRoles.map((r) => (
+                <Tag key={r} color={roleColor(r)} style={{ fontSize: 11, margin: 0 }}>{r}</Tag>
+              ))
+            : <Text type="secondary" style={{ fontSize: 11 }}>No role assigned</Text>
+          }
         </div>
-        <Tag color={isNew ? "processing" : "warning"} style={{ marginLeft: "auto", alignSelf: "flex-start" }}>
-          {isNew ? "New User" : "Edit"}
-        </Tag>
       </div>
 
       <Form form={form} layout="vertical" requiredMark="optional" className="user-form">
@@ -461,15 +461,28 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         )}
 
         {/* ── Account Status ── */}
+        <SectionLabel icon={<UnlockOutlined />} title="Account Status" />
         <div className="um-status-row">
           <div className="um-status-label">
-            <Text strong>Account Status</Text>
+            <Text strong>{isSelf ? "Your Account" : "Account Active"}</Text>
             <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-              Inactive users cannot sign in.
+              {isSelf ? "You cannot deactivate your own account." : "Inactive users cannot sign in."}
             </Text>
           </div>
           <Form.Item name="is_active" valuePropName="checked" style={{ margin: 0 }}>
             <Switch checkedChildren="Active" unCheckedChildren="Inactive" disabled={isSelf} />
+          </Form.Item>
+        </div>
+
+        <div className="um-status-row" style={{ marginTop: 10 }}>
+          <div className="um-status-label">
+            <Text strong>Multi-Factor Authentication</Text>
+            <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
+              When disabled this user can log in with password only.
+            </Text>
+          </div>
+          <Form.Item name="mfa_enabled" valuePropName="checked" style={{ margin: 0 }}>
+            <Switch checkedChildren="Required" unCheckedChildren="Off" />
           </Form.Item>
         </div>
 
@@ -533,6 +546,7 @@ export default function AdminPanel() {
         roles:       values.roles ?? ["user"],
         permissions: values.permissions ?? [],
         is_active:   values.is_active ?? true,
+        mfa_enabled: values.mfa_enabled ?? true,
         ...profile,
       });
       message.success(`User "${values.username}" created.`);
@@ -542,6 +556,7 @@ export default function AdminPanel() {
       updates.roles       = values.roles ?? ["user"];
       updates.permissions = values.permissions ?? [];
       updates.is_active   = values.is_active ?? true;
+      updates.mfa_enabled = values.mfa_enabled ?? true;
       await updateUser(token, editTarget.username, updates);
       message.success(`User "${editTarget.username}" updated.`);
     }
@@ -603,6 +618,7 @@ export default function AdminPanel() {
     {
       title: "Contact",
       key: "contact",
+      responsive: ["lg", "xl", "xxl"],
       render: (_, rec) => (
         <div className="ap-contact-cell">
           {rec.email && <span><MailOutlined className="ap-contact-icon" />{rec.email}</span>}
@@ -615,6 +631,7 @@ export default function AdminPanel() {
       title: "Roles",
       dataIndex: "roles",
       key: "roles",
+      responsive: ["sm", "md", "lg", "xl", "xxl"],
       render: (roles) =>
         (roles ?? []).map((r) => (
           <Tag key={r} color={roleColor(r)} icon={r === "admin" ? <CrownOutlined /> : <TeamOutlined />} style={{ marginBottom: 2 }}>
@@ -625,6 +642,7 @@ export default function AdminPanel() {
     {
       title: "Page Access",
       key: "perms",
+      responsive: ["md", "lg", "xl", "xxl"],
       render: (_, rec) => {
         if ((rec.roles ?? []).includes("admin"))
           return <Tag color="volcano" icon={<CrownOutlined />}>Full access</Tag>;
@@ -642,6 +660,7 @@ export default function AdminPanel() {
       dataIndex: "mfa_enabled",
       key: "mfa_enabled",
       align: "center",
+      responsive: ["sm", "md", "lg", "xl", "xxl"],
       render: (v) => <Badge status={v ? "success" : "default"} text={v ? "On" : "Off"} />,
     },
     {
@@ -665,6 +684,7 @@ export default function AdminPanel() {
       title: "Joined",
       dataIndex: "created_at",
       key: "created_at",
+      responsive: ["lg", "xl", "xxl"],
       render: (v) => (v ? new Date(v).toLocaleDateString() : "—"),
     },
     {
@@ -729,6 +749,8 @@ export default function AdminPanel() {
 
       <Divider style={{ margin: "12px 0" }} />
 
+      <Divider style={{ margin: "12px 0" }} />
+
       <Table
         dataSource={filtered}
         columns={columns}
@@ -736,6 +758,7 @@ export default function AdminPanel() {
         loading={loading}
         pagination={{ pageSize: 20, showSizeChanger: false }}
         size="middle"
+        scroll={{ x: "max-content" }}
       />
 
       <UserModal

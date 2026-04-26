@@ -107,6 +107,10 @@ async def login(req: LoginRequest):
         
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
+    # Per-user MFA flag (defaults to True for safety)
+    if not user.get("mfa_enabled", True):
+        return {"access_token": create_access_token(req.username), "token_type": "bearer", "step": "done"}
+
     step = "mfa_verify" if user.get("mfa_confirmed") else "mfa_setup"
     return {"temp_token": create_temp_token(req.username), "step": step}
 

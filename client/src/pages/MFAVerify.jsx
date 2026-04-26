@@ -14,14 +14,22 @@ export default function MFAVerify() {
   const { signIn } = useAuth();
 
   const tempToken = location.state?.tempToken;
+  const accessToken = location.state?.accessToken; // when MFA is globally disabled
 
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // If MFA is globally bypassed, sign in immediately with the provided access token
   useEffect(() => {
-    if (!tempToken) navigate("/login", { replace: true });
-  }, [tempToken, navigate]);
+    if (accessToken) {
+      signIn(accessToken).then(() => navigate("/", { replace: true }));
+    }
+  }, [accessToken, signIn, navigate]);
+
+  useEffect(() => {
+    if (!tempToken && !accessToken) navigate("/login", { replace: true });
+  }, [tempToken, accessToken, navigate]);
 
   const handleVerify = async () => {
     if (code.length !== 6) {

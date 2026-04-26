@@ -152,3 +152,24 @@ export async function updateMyProfile(token, data) {
     })
   );
 }
+
+export async function getSystemSettings(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/settings`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function updateSystemSettings(token, settings) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/settings`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(settings),
+    })
+  );
+}

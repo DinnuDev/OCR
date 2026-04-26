@@ -31,11 +31,14 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      const { temp_token, step } = await login(username, password);
-      if (step === "mfa_setup") {
-        navigate("/mfa-setup", { state: { tempToken: temp_token } });
+      const result = await login(username, password);
+      if (result.step === "done") {
+        // MFA is globally disabled — access token returned directly
+        navigate("/mfa-verify", { state: { accessToken: result.access_token } });
+      } else if (result.step === "mfa_setup") {
+        navigate("/mfa-setup", { state: { tempToken: result.temp_token } });
       } else {
-        navigate("/mfa-verify", { state: { tempToken: temp_token } });
+        navigate("/mfa-verify", { state: { tempToken: result.temp_token } });
       }
     } catch (e) {
       setError(e.message || "Something went wrong.");

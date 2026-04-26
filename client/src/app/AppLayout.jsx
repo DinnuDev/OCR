@@ -297,6 +297,13 @@ function FloatingActions() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
   const [serverDocs, setServerDocs] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [dismissing, setDismissing] = useState(false);
@@ -456,7 +463,7 @@ function FloatingActions() {
           </div>
         }
         placement="right"
-        width={400}
+        width={isMobile ? "100%" : 400}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         styles={{ body: { padding: "12px 16px" }, header: { padding: "12px 16px" } }}
@@ -852,10 +859,10 @@ export default function AppLayout() {
       </Sider>
 
       <Layout
-        className="app-layout-main u-app-layout-main"
+        className={`app-layout-main u-app-layout-main${isMobile ? " app-layout-mobile" : ""}${collapsed ? " app-layout-collapsed" : ""}`}
         style={{ marginLeft: isMobile ? 0 : collapsed ? 80 : 220 }}
       >
-        <Header className="app-header">
+        <Header className={`app-header${isMobile ? " app-header-mobile" : ""}`}>
           <div className="u-app-header">
             <Button
               type="text"
@@ -865,26 +872,28 @@ export default function AppLayout() {
           </div>
 
           <div className="u-ui">
-            <Tooltip
-              title={
-                <div className="u-fs-12">
-                  <div>
-                    <strong>Keyboard Shortcuts</strong>
+            {!isMobile && (
+              <Tooltip
+                title={
+                  <div className="u-fs-12">
+                    <div>
+                      <strong>Keyboard Shortcuts</strong>
+                    </div>
+                    <div className="u-mt-4">
+                      <code>Ctrl+U</code> Upload document
+                      <br />
+                      <code>Ctrl+D</code> Go to Documents
+                    </div>
                   </div>
-                  <div className="u-mt-4">
-                    <code>Ctrl+U</code> Upload document
-                    <br />
-                    <code>Ctrl+D</code> Go to Documents
-                  </div>
-                </div>
-              }
-            >
-              <Button
-                type="text"
-                icon={<QuestionCircleOutlined />}
-                className="app-header-icon-btn"
-              />
-            </Tooltip>
+                }
+              >
+                <Button
+                  type="text"
+                  icon={<QuestionCircleOutlined />}
+                  className="app-header-icon-btn"
+                />
+              </Tooltip>
+            )}
           </div>
         </Header>
 

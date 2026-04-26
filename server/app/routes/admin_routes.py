@@ -18,6 +18,9 @@ from ..database import (
     db_get_user_rbac,
     db_list_users_rbac,
     db_update_user_rbac,
+    db_get_all_system_settings,
+    db_get_system_setting,
+    db_set_system_setting,
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -81,6 +84,7 @@ class UserCreateRequest(BaseModel):
     roles: List[str] = ["user"]
     permissions: List[str] = []
     is_active: bool = True
+    mfa_enabled: bool = True
 
 
 class UserUpdateRequest(BaseModel):
@@ -94,6 +98,7 @@ class UserUpdateRequest(BaseModel):
     roles: Optional[List[str]] = None
     permissions: Optional[List[str]] = None
     is_active: Optional[bool] = None
+    mfa_enabled: Optional[bool] = None
 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────
@@ -146,6 +151,7 @@ def create_user(req: UserCreateRequest, request: Request):
         roles=req.roles,
         permissions=req.permissions,
         is_active=req.is_active,
+        mfa_enabled=req.mfa_enabled,
         first_name=req.first_name,
         last_name=req.last_name,
         email=req.email,
@@ -180,6 +186,8 @@ def update_user(username: str, req: UserUpdateRequest, request: Request):
         v = getattr(req, field, None)
         if v is not None:
             updates[field] = v
+    if req.mfa_enabled is not None:
+        updates["mfa_enabled"] = 1 if req.mfa_enabled else 0
 
     if updates:
         db_update_user_rbac(username, **updates)
@@ -195,3 +203,23 @@ def delete_user(username: str, request: Request):
     if not db_delete_user(username):
         raise HTTPException(status_code=404, detail="User not found.")
     return {"deleted": True}
+
+
+# ── System Settings ───────────────────────────────────────────────────────────
+
+class SystemSettingsRequest(BaseModel):
+    pass  # reserved for future system-wide settings
+
+
+@router.get("/settings")
+def get_system_settings(request: Request):
+    """Return all system settings. Admin only."""
+    _require_admin(request)
+    return db_get_all_system_settings()
+
+
+@router.put("/settings")
+def update_system_settings(req: SystemSettingsRequest, request: Request):
+    """Update system settings. Admin only."""
+    _require_admin(request)
+    return db_get_all_system_settings()

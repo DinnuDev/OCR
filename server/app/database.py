@@ -242,6 +242,7 @@ def init_db() -> None:
             "ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE users ADD COLUMN avatar_data TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 1",
         ]:
             try:
                 conn.execute(col_sql)
@@ -258,6 +259,19 @@ def init_db() -> None:
                 "UPDATE users SET roles=? WHERE rowid=(SELECT MIN(rowid) FROM users)",
                 ['["admin","user"]'],
             )
+
+    # System settings table (safe on existing DBs)
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS system_settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT 'null'
+            );
+        """)
+        # Seed defaults (INSERT OR IGNORE won't overwrite existing values)
+        conn.execute(
+            "INSERT OR IGNORE INTO system_settings (key, value) VALUES ('mfa_enabled', 'true')"
+        )
 
     _migrate_legacy_data()
 
@@ -364,6 +378,7 @@ def db_get_all_users() -> dict:
             "password_hash": row["password_hash"],
             "totp_secret": totp,
             "mfa_confirmed": bool(row["mfa_confirmed"]),
+            "mfa_enabled": bool(row["mfa_enabled"]) if "mfa_enabled" in row.keys() else True,
         }
     return result
 
@@ -401,6 +416,45 @@ def db_set_user_preferences(username: str, prefs: dict) -> None:
             "UPDATE users SET preferences=? WHERE username=?",
             [json.dumps(prefs), username],
         )
+
+
+# ── System Settings ───────────────────────────────────────────────────────────
+
+def db_get_system_setting(key: str, default=None):
+    """Return a single system setting value, or default if not set."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT value FROM system_settings WHERE key=?", [key]
+        ).fetchone()
+    if not row:
+        return default
+    try:
+        return json.loads(row["value"])
+    except Exception:
+        return row["value"]
+
+
+def db_set_system_setting(key: str, value) -> None:
+    """Upsert a system setting."""
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO system_settings (key, value) VALUES (?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [key, json.dumps(value)],
+        )
+
+
+def db_get_all_system_settings() -> dict:
+    """Return all system settings as a plain dict."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT key, value FROM system_settings").fetchall()
+    result = {}
+    for row in rows:
+        try:
+            result[row["key"]] = json.loads(row["value"])
+        except Exception:
+            result[row["key"]] = row["value"]
+    return result
 
 def db_insert_document(
     doc_id: str,
@@ -974,7 +1028,7 @@ def _row_to_user_rbac(row) -> dict:
         "last_name":    _safe("last_name"),
         "email":        _safe("email"),
         "phone":        _safe("phone"),
-        "mfa_enabled":  bool(row["mfa_confirmed"]),
+        "mfa_enabled":  bool(row["mfa_enabled"]) if "mfa_enabled" in row.keys() else True,
         "roles":        roles,
         "is_active":    bool(row["is_active"]) if row["is_active"] is not None else True,
         "permissions":  permissions,
@@ -1002,6 +1056,7 @@ def db_create_user_rbac(
     roles: list,
     permissions: list,
     is_active: bool = True,
+    mfa_enabled: bool = True,
     first_name: str = "",
     last_name: str = "",
     email: str = "",
@@ -1013,14 +1068,15 @@ def db_create_user_rbac(
     with get_db() as conn:
         conn.execute(
             """INSERT INTO users
-               (username, password_hash, totp_secret, mfa_confirmed, preferences,
+               (username, password_hash, totp_secret, mfa_confirmed, mfa_enabled, preferences,
                 roles, permissions, is_active, first_name, last_name, email, phone,
                 display_name, avatar_data, created_at)
-               VALUES (?,?,NULL,0,'{}',?,?,?,?,?,?,?,?,?,?)
-               ON CONFLICT(username) DO NOTHING""",
+               VALUES (?,?,NULL,0,?,{},?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(username) DO NOTHING""".replace("{}", "'{}'"),
             [
                 username,
                 password_hash,
+                1 if mfa_enabled else 0,
                 json.dumps(roles),
                 json.dumps(permissions),
                 1 if is_active else 0,
@@ -1042,7 +1098,7 @@ def db_update_user_rbac(username: str, **fields) -> bool:
     _json_cols = {"roles", "permissions"}
     _allowed   = {"roles", "permissions", "is_active", "password_hash",
                   "first_name", "last_name", "email", "phone",
-                  "display_name", "avatar_data"}
+                  "display_name", "avatar_data", "mfa_enabled"}
     updates = {k: v for k, v in fields.items() if k in _allowed}
     if not updates:
         return False
