@@ -8,12 +8,13 @@ the startup lifecycle event.
 import json as _json
 import threading
 from pathlib import Path
+from typing import cast
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import Response, StreamingResponse
 
 from fastapi import Depends
 
@@ -52,7 +53,7 @@ class _EncryptResponseMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
+        response = cast(StreamingResponse, await call_next(request))
 
         session_id = request.headers.get("x-session-id")
         if not session_id:
@@ -64,8 +65,13 @@ class _EncryptResponseMiddleware(BaseHTTPMiddleware):
 
         
         body = b""
-        async for chunk in response.body_iterator:  
-            body += chunk
+        async for chunk in response.body_iterator:
+            if isinstance(chunk, bytes):
+                body += chunk
+            elif isinstance(chunk, memoryview):
+                body += bytes(chunk)
+            else:
+                body += chunk.encode()
 
         encrypted = encrypt_for_session(session_id, body)
         if encrypted is None:
