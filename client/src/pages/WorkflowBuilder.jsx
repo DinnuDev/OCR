@@ -20,7 +20,7 @@ import {
   message,
   Modal,
   Popconfirm,
-  Segmented,
+  Radio,
   Select,
   Space,
   Spin,
@@ -46,6 +46,7 @@ import {
   FileSearchOutlined,
   FileTextOutlined,
   LockOutlined,
+  UnlockOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   PlayCircleOutlined,
@@ -93,28 +94,28 @@ const isGse   = (wf) => Boolean(wf && GSE_SET.has(wf.name));
 const RESUME_WF_NAME = "Resume Evaluation Pipeline";
 
 const GSE_META = {
-  [GSE_NAMES.freddie]: { code: "FHLMC", color: cssVar("--wfb-gse-freddie"), label: "Freddie Mac", sub: "Home Possible · LPA" },
-  [GSE_NAMES.fannie]:  { code: "FNMA",  color: cssVar("--wfb-gse-fannie"),  label: "Fannie Mae",  sub: "HomeReady · DU" },
+  [GSE_NAMES.freddie]: { code: "FHLMC", color: "#c0392b", label: "Freddie Mac", sub: "Home Possible \u00b7 LPA" },
+  [GSE_NAMES.fannie]:  { code: "FNMA",  color: "#1565c0", label: "Fannie Mae",  sub: "HomeReady \u00b7 DU" },
 };
 
 const NODE_TYPES_META = {
-  rule:          { label: "Rule",     color: cssVar("--wfb-node-rule"),     icon: <ThunderboltOutlined /> },
-  rule_set:      { label: "Rule Set", color: cssVar("--wfb-node-rule-set"), icon: <UnorderedListOutlined /> },
-  decision:      { label: "Decision", color: cssVar("--wfb-node-decision"), icon: <ApartmentOutlined /> },
-  action:        { label: "Action",   color: cssVar("--wfb-node-action"),   icon: <CaretRightOutlined /> },
-  human:         { label: "Human",    color: cssVar("--wfb-node-human"),    icon: <ClockCircleOutlined /> },
-  end:           { label: "End",      color: cssVar("--wfb-node-end"),      icon: <CheckCircleOutlined /> },
-  doc_type_eval: { label: "Doc Eval", color: cssVar("--wfb-node-doc-eval"), icon: <ExclamationCircleOutlined /> },
+  rule:          { label: "Rule",     color: "#1677ff", icon: <ThunderboltOutlined /> },
+  rule_set:      { label: "Rule Set", color: "#0891b2", icon: <UnorderedListOutlined /> },
+  decision:      { label: "Decision", color: "#722ed1", icon: <ApartmentOutlined /> },
+  action:        { label: "Action",   color: "#52c41a", icon: <CaretRightOutlined /> },
+  human:         { label: "Human",    color: "#fa8c16", icon: <ClockCircleOutlined /> },
+  end:           { label: "End",      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
+  doc_type_eval: { label: "Doc Eval", color: "#0958d9", icon: <ExclamationCircleOutlined /> },
 };
 
 const DECISION_CONFIG = {
-  approved:              { color: cssVar("--wfb-verdict-approved"),  bg: cssVar("--wfb-verdict-approved-bg"),  border: cssVar("--wfb-verdict-approved-border"),  label: "APPROVED" },
-  approved_after_review: { color: cssVar("--wfb-verdict-approved"),  bg: cssVar("--wfb-verdict-approved-bg"),  border: cssVar("--wfb-verdict-approved-border"),  label: "APPROVED (UW)" },
-  declined:              { color: cssVar("--wfb-verdict-declined"),  bg: cssVar("--wfb-verdict-declined-bg"),  border: cssVar("--wfb-verdict-declined-border"),  label: "DECLINED" },
-  declined_after_review: { color: cssVar("--wfb-verdict-declined"),  bg: cssVar("--wfb-verdict-declined-bg"),  border: cssVar("--wfb-verdict-declined-border"),  label: "DECLINED (UW)" },
-  manual_review:         { color: cssVar("--wfb-verdict-review"),    bg: cssVar("--wfb-verdict-review-bg"),    border: cssVar("--wfb-verdict-review-border"),    label: "MANUAL REVIEW" },
-  flag:                  { color: cssVar("--wfb-verdict-flag"),      bg: cssVar("--wfb-verdict-flag-bg"),      border: cssVar("--wfb-verdict-flag-border"),      label: "FLAGGED" },
-  pending:               { color: cssVar("--wfb-verdict-pending"),   bg: cssVar("--wfb-verdict-pending-bg"),   border: cssVar("--wfb-verdict-pending-border"),   label: "PENDING UW" },
+  approved:              { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED" },
+  approved_after_review: { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED (UW)" },
+  declined:              { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED" },
+  declined_after_review: { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED (UW)" },
+  manual_review:         { color: "#fa8c16", bg: "#fff7e6", border: "#ffd591", label: "MANUAL REVIEW" },
+  flag:                  { color: "#faad14", bg: "#fffbe6", border: "#ffe58f", label: "FLAGGED" },
+  pending:               { color: "#1677ff", bg: "#e6f4ff", border: "#91caff", label: "PENDING UW" },
 };
 
 const RULE_DECISION_COLOR = {
@@ -135,6 +136,24 @@ const CONFLICT_STRATEGIES = [
 
 const RULE_SET_OUTCOMES = ["approve", "reject", "manual_review", "flag", "no_match"];
 
+/** Derive a short display code from a workflow name (max 4 chars, uppercase). */
+const wfInitials = (name = "") => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "WF";
+  if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
+  return words.map((w) => w[0]).join("").slice(0, 4).toUpperCase();
+};
+
+const WF_BADGE_PALETTE = [
+  "#597ef7", "#36cfc9", "#73d13d", "#ff7a45", "#ffa940",
+  "#9254de", "#f759ab", "#40a9ff", "#bae637", "#ff4d4f",
+];
+const wfBadgeColor = (name = "") => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return WF_BADGE_PALETTE[h % WF_BADGE_PALETTE.length];
+};
+
 const DEFAULT_CONDITION = { all: [{ field: "", operator: "equals", value: "" }] };
 
 function UnderwritingResultDisplay({ result }) {
@@ -154,7 +173,7 @@ function UnderwritingResultDisplay({ result }) {
   }
 
   const finalResult = result.final_result || "pending";
-  const cfg = DECISION_CONFIG[finalResult] || { color: cssVar("--wfb-verdict-default"), bg: cssVar("--wfb-verdict-default-bg"), border: cssVar("--wfb-verdict-default-border"), label: finalResult.toUpperCase() };
+  const cfg = DECISION_CONFIG[finalResult] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: finalResult.toUpperCase() };
   const docEntries = (result.trace || []).filter((t) => t.type === "doc_type_eval");
 
   return (
@@ -166,7 +185,7 @@ function UnderwritingResultDisplay({ result }) {
 
       <div className="wfb-uw-docs-label">Document Evaluation</div>
       {docEntries.map((entry, i) => {
-        const dcfg = DECISION_CONFIG[entry.result] || { color: cssVar("--wfb-verdict-default"), bg: cssVar("--wfb-verdict-default-bg"), border: cssVar("--wfb-verdict-default-border"), label: (entry.result || "?").toUpperCase() };
+        const dcfg = DECISION_CONFIG[entry.result] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: (entry.result || "?").toUpperCase() };
         const ruleDecisions = entry.rule_decisions || {};
         const matchedRules = entry.matched_rules || [];
         return (
@@ -379,6 +398,7 @@ export default function WorkflowBuilder() {
   const [binOpen, setBinOpen]                   = useState(false);
   const [sidebarOpen, setSidebarOpen]           = useState(true);
   const [wfViewMode, setWfViewMode]             = useState(false); // view-only toggle for custom workflows
+  const [lockedWorkflows, setLockedWorkflows]   = useState(new Set());
 
   const [nodeDrawerReadonly, setNodeDrawerReadonly] = useState(false);
   const [testInput, setTestInput]                   = useState("{\n  \n}");
@@ -616,29 +636,52 @@ export default function WorkflowBuilder() {
 
   const openEditForm = (wf) => {
     setEditingWf(wf);
-    wfForm.setFieldsValue({ name: wf.name, document_type: wf.document_type, is_active: wf.is_active });
+    wfForm.setFieldsValue({
+      name: wf.name,
+      document_type: wf.document_type,
+      is_active: wf.is_active,
+      code: wf.definition?._meta?.code || "",
+    });
     setWfFormOpen(true);
+  };
+
+  const toggleWfLock = (wfId, e) => {
+    e.stopPropagation();
+    setLockedWorkflows((prev) => {
+      const next = new Set(prev);
+      if (next.has(wfId)) next.delete(wfId); else next.add(wfId);
+      return next;
+    });
+    if (activeWf?.id === wfId) setWfViewMode((v) => !v);
   };
 
   const submitWfForm = () => {
     wfForm.validateFields().then(async (vals) => {
+      const { code, ...wfVals } = vals;
+      const normCode = (code || "").trim().toUpperCase().slice(0, 5);
       try {
         if (editingWf) {
-          const updated = await updateWorkflow(editingWf.id, vals);
+          const updated = await updateWorkflow(editingWf.id, {
+            ...wfVals,
+            definition: {
+              ...(editingWf.definition || {}),
+              _meta: { ...(editingWf.definition?._meta || {}), code: normCode },
+            },
+          });
           setWorkflows((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
           if (activeWf?.id === updated.id) setActiveWf(updated);
           message.success("Workflow updated");
         } else {
           const created = await createWorkflow({
-            ...vals,
-            definition: { start_node: "", nodes: [], edges: [] },
+            ...wfVals,
+            definition: { _meta: { code: normCode }, start_node: "", nodes: [], edges: [] },
           });
           setWorkflows((prev) => [...prev, created]);
           setActiveWf(created);
           setStartNode("");
           setRfNodes([]);
           setRfEdges([]);
-          message.success("Workflow created â€” add nodes on the canvas");
+          message.success("Workflow created — add nodes on the canvas");
         }
         setWfFormOpen(false);
       } catch (err) {
@@ -892,20 +935,35 @@ export default function WorkflowBuilder() {
           ) : customWorkflows.length === 0 ? (
             <div className="wfb-empty">No custom workflows</div>
           ) : (
-            customWorkflows.map((wf) => (
+            customWorkflows.map((wf) => {
+              const badge = wf.definition?._meta?.code || wfInitials(wf.name);
+              const color = wfBadgeColor(wf.name);
+              const locked = lockedWorkflows.has(wf.id);
+              return (
               <div
                 key={wf.id}
                 className={`wfb-wf-item${activeWf?.id === wf.id ? " active" : ""}`}
+                style={{ borderLeftColor: activeWf?.id === wf.id ? color : "transparent" }}
                 onClick={() => openWorkflow(wf.id)}
               >
-                <div className="wfb-wf-item-name">{wf.name}</div>
-                <div className="wfb-wf-item-meta">
-                  <Tag color={wf.is_active ? "green" : "default"} className="u-fs-10">
-                    {wf.is_active ? "active" : "inactive"}
-                  </Tag>
-                  {wf.document_type && <Tag className="u-fs-10">{wf.document_type}</Tag>}
+                <div className="wfb-wf-badge" style={{ background: color }}>{badge}</div>
+                <div className="wfb-wf-body">
+                  <div className="wfb-wf-item-name">{wf.name}</div>
+                  <div className="wfb-wf-item-meta">
+                    <Tag color={wf.is_active ? "green" : "default"} className="u-fs-10">
+                      {wf.is_active ? "active" : "inactive"}
+                    </Tag>
+                    {wf.document_type && <Tag className="u-fs-10">{wf.document_type}</Tag>}
+                  </div>
                 </div>
                 <div className="wfb-wf-item-actions">
+                  <Tooltip title={locked ? "Unlock (Edit mode)" : "Lock (View-only)"}>
+                    <Button
+                      size="small" type="text"
+                      icon={locked ? <LockOutlined style={{ color: "#faad14" }} /> : <UnlockOutlined />}
+                      onClick={(e) => toggleWfLock(wf.id, e)}
+                    />
+                  </Tooltip>
                   <Button size="small" type="text" icon={<EditOutlined />}
                     onClick={(e) => { e.stopPropagation(); openEditForm(wf); }} />
                   <Popconfirm
@@ -918,7 +976,8 @@ export default function WorkflowBuilder() {
                   </Popconfirm>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -1022,16 +1081,6 @@ export default function WorkflowBuilder() {
                 ) : (
                   <Button size="small" icon={<SaveOutlined />} type="primary" onClick={saveWorkflow}>Save</Button>
                 )}
-                {!isGse(activeWf) && (
-                  <Tooltip title={wfViewMode ? "Switch to Edit mode" : "Lock to View-only mode"}>
-                    <Button
-                      size="small"
-                      type={wfViewMode ? "default" : "text"}
-                      icon={wfViewMode ? <EditOutlined /> : <LockOutlined />}
-                      onClick={() => setWfViewMode((v) => !v)}
-                    />
-                  </Tooltip>
-                )}
                 <Dropdown
                   menu={{
                     items: [
@@ -1092,7 +1141,7 @@ export default function WorkflowBuilder() {
                     <Background variant="dots" gap={16} size={1} />
                     <Controls showInteractive={!isReadonly} />
                     <MiniMap
-                      nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || cssVar("--wfb-node-fallback")}
+                      nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || "#999"}
                       maskColor="rgba(120,120,120,0.15)"
                       className="u-ui-107"
                     />
@@ -1170,18 +1219,21 @@ export default function WorkflowBuilder() {
 
                   {/* Mode selector */}
                   <div className="wfb-test-mode-bar">
-                    <Segmented
-                      size="small"
+                    <Radio.Group
                       value={execMode}
-                      onChange={(v) => {
+                      onChange={(e) => {
+                        const v = e.target.value;
                         setExecMode(v);
                         if (v === "document" && execDocs.length === 0) loadExecDocs();
                       }}
-                      options={[
-                        { label: "JSON Input",     value: "json",     icon: <CodeOutlined /> },
-                        { label: "From Document",  value: "document", icon: <FileSearchOutlined /> },
-                      ]}
-                    />
+                      optionType="button"
+                      buttonStyle="solid"
+                      size="small"
+                      className="wfb-mode-toggle"
+                    >
+                      <Radio.Button value="json"><CodeOutlined /> JSON Input</Radio.Button>
+                      <Radio.Button value="document"><FileSearchOutlined /> From Document</Radio.Button>
+                    </Radio.Group>
                   </div>
 
                   {/* Document picker (document mode only) */}
@@ -1394,6 +1446,18 @@ export default function WorkflowBuilder() {
         <Form form={wfForm} layout="vertical" className="u-mt-16">
           <Form.Item label="Name" name="name" rules={[{ required: true, message: "Enter a name" }]}>
             <Input />
+          </Form.Item>
+          <Form.Item
+            label="Short code"
+            name="code"
+            extra="2–5 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
+          >
+            <Input
+              maxLength={5}
+              placeholder="Auto"
+              style={{ width: 100, textTransform: "uppercase" }}
+              onChange={(e) => wfForm.setFieldValue("code", e.target.value.toUpperCase())}
+            />
           </Form.Item>
           <Form.Item label="Document type" name="document_type">
             <Input placeholder="e.g. invoice, loan_application" />

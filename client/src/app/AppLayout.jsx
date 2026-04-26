@@ -3,10 +3,20 @@ import {
   BulbFilled,
   BulbOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
   CloudServerOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
+  ExclamationCircleOutlined,
+  FileExcelOutlined,
+  FileImageOutlined,
+  FileOutlined,
+  FilePdfOutlined,
+  FilePptOutlined,
   FileTextOutlined,
+  FileWordOutlined,
+  LoadingOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -18,10 +28,11 @@ import {
   UserOutlined,
   WarningFilled,
 } from "@ant-design/icons";
-import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
+import { Badge, Breadcrumb, Button, Divider, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { Component, useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
@@ -118,20 +129,42 @@ const breadcrumbConfig = {
   "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
 };
 
+function getFileIcon(fileName = "") {
+  const ext = (fileName.split(".").pop() || "").toLowerCase();
+  if (ext === "pdf") return { icon: <FilePdfOutlined />, color: "#ff4d4f" };
+  if (["png", "jpg", "jpeg", "tiff", "tif", "bmp", "gif", "webp"].includes(ext))
+    return { icon: <FileImageOutlined />, color: "#13c2c2" };
+  if (["docx", "doc", "odt", "rtf"].includes(ext))
+    return { icon: <FileWordOutlined />, color: "#1890ff" };
+  if (["xlsx", "xls", "ods", "csv"].includes(ext))
+    return { icon: <FileExcelOutlined />, color: "#52c41a" };
+  if (["pptx", "ppt", "odp"].includes(ext))
+    return { icon: <FilePptOutlined />, color: "#fa8c16" };
+  if (ext === "txt") return { icon: <FileTextOutlined />, color: "#8c8c8c" };
+  return { icon: <FileOutlined />, color: "#8c8c8c" };
+}
+
+const STATUS_META = {
+  uploading:   { label: "Uploading",   color: "processing", stroke: "#1677ff" },
+  processing:  { label: "OCR",         color: "warning",    stroke: "#fa8c16" },
+  done:        { label: "Done",        color: "success",    stroke: "#52c41a" },
+  error:       { label: "Failed",      color: "error",      stroke: "#ff4d4f" },
+  interrupted: { label: "Interrupted", color: "default",    stroke: "#faad14" },
+};
+
 function FloatingActions() {
   const { isDark, toggleTheme } = useTheme();
   const { token } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeDocs, setActiveDocs] = useState([]);
+  const [serverDocs, setServerDocs] = useState([]);
+  const queue = useSelector((state) => state.upload?.queue ?? []);
 
   const handleToggleTheme = async () => {
     toggleTheme();
     if (token) {
       try {
         await setUserPreferences(token, { theme: isDark ? "light" : "dark" });
-      } catch {
-
-      }
+      } catch {}
     }
   };
 
@@ -139,7 +172,7 @@ function FloatingActions() {
     const poll = async () => {
       try {
         const docs = await getDocuments();
-        setActiveDocs(docs.filter((d) => d.status === "processing" || d.status === "pending"));
+        setServerDocs(docs.filter((d) => d.status === "processing" || d.status === "pending"));
       } catch {}
     };
     poll();
@@ -147,25 +180,32 @@ function FloatingActions() {
     return () => clearInterval(interval);
   }, []);
 
-  const activeCount = activeDocs.length;
+  // Separate queue into active and recent-finished
+  const activeQueue = queue.filter((f) => f.status === "uploading" || f.status === "processing" || f.status === "interrupted");
+  const finishedQueue = queue.filter((f) => f.status === "done" || f.status === "error").slice(-8);
+
+  // Server docs not already represented in the upload queue
+  const queueDocIds = new Set(queue.map((f) => f.documentId).filter(Boolean));
+  const orphanServerDocs = serverDocs.filter((d) => !queueDocIds.has(d.id));
+
+  const totalActive = activeQueue.length + orphanServerDocs.length;
+  const isSpinning = totalActive > 0;
 
   return (
     <>
       <div className="fab-group">
-        {activeCount > 0 && (
-          <Tooltip title={`Active Jobs (${activeCount})`} placement="left">
-            <Badge count={activeCount} offset={[-4, 4]} color="#1677ff">
-              <Button
-                className="fab-btn"
-                shape="circle"
-                size="large"
-                type="primary"
-                icon={<SyncOutlined spin />}
-                onClick={() => setDrawerOpen(true)}
-              />
-            </Badge>
-          </Tooltip>
-        )}
+        <Tooltip title="Activity &amp; Uploads" placement="left">
+          <Badge count={totalActive} offset={[-4, 4]} color="#1677ff" overflowCount={99}>
+            <Button
+              className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+              shape="circle"
+              size="large"
+              type={isSpinning ? "primary" : "default"}
+              icon={isSpinning ? <SyncOutlined spin /> : <ClockCircleOutlined />}
+              onClick={() => setDrawerOpen(true)}
+            />
+          </Badge>
+        </Tooltip>
         <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
           <Button
             className="fab-btn fab-theme-btn"
@@ -180,44 +220,107 @@ function FloatingActions() {
       <Drawer
         title={
           <Space>
-            <SyncOutlined spin={activeCount > 0} />
-            <span>Active Processing</span>
-            {activeCount > 0 && <Badge count={activeCount} color="#1677ff" />}
+            {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <ClockCircleOutlined />}
+            <span>Activity</span>
+            {totalActive > 0 && <Badge count={totalActive} color="#1677ff" />}
           </Space>
         }
         placement="right"
-        width={380}
+        width={400}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        styles={{ body: { padding: "12px 16px" } }}
       >
-        {activeCount === 0 ? (
-          <div className="u-ui-9">
-            <CheckCircleOutlined className="u-ui-8" />
-            <Text strong className="u-ui-7">All caught up!</Text>
-            <Text type="secondary" className="u-fs-13">No documents are currently being processed.</Text>
-          </div>
-        ) : (
-          <div className="u-ui-6">
-            {activeDocs.map((doc) => (
-              <div key={doc.id} className="fab-progress-item">
-                <div className="u-fab-progress-item">
-                  <div className="u-ui-5">
-                    <Text strong className="u-ui-4" ellipsis>{doc.name}</Text>
-                    <Text type="secondary" className="u-fs-11">{dayjs(doc.uploadedAt).fromNow()}</Text>
+        {/* ── Upload Queue ── */}
+        {(activeQueue.length > 0 || finishedQueue.length > 0) && (
+          <>
+            <div className="act-section-title">
+              <UploadOutlined /> Upload Queue
+              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 8 }}>{activeQueue.length} active</Tag>}
+            </div>
+            <div className="act-list">
+              {[...activeQueue, ...finishedQueue].map((f) => {
+                const { icon, color } = getFileIcon(f.name);
+                const sm = STATUS_META[f.status] || { label: f.status, color: "default", stroke: "#8c8c8c" };
+                const showBar = f.status === "uploading" || f.status === "processing";
+                return (
+                  <div key={f.uid} className="act-item">
+                    <div className="act-item-icon" style={{ color, background: `${color}18` }}>{icon}</div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong ellipsis className="act-item-name" title={f.name}>{f.name}</Text>
+                        <Tag color={sm.color} className="act-item-tag">{sm.label}</Tag>
+                      </div>
+                      {f.error && (
+                        <Text type="danger" className="act-item-sub"><ExclamationCircleOutlined /> {f.error}</Text>
+                      )}
+                      {showBar && (
+                        <Progress
+                          percent={f.percent ?? 0}
+                          status="active"
+                          size="small"
+                          showInfo
+                          strokeColor={sm.stroke}
+                          className="act-item-progress"
+                        />
+                      )}
+                      {!showBar && !f.error && f.status === "done" && (
+                        <Text type="secondary" className="act-item-sub">
+                          <CheckCircleOutlined style={{ color: "#52c41a", marginRight: 4 }} />Completed
+                        </Text>
+                      )}
+                    </div>
                   </div>
-                  <Tag color={doc.status === "processing" ? "blue" : "orange"} className="u-ui-3">
-                    {doc.status}
-                  </Tag>
-                </div>
-                <Progress
-                  percent={doc.status === "processing" ? 60 : 15}
-                  status="active"
-                  size="small"
-                  showInfo={false}
-                  strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"}
-                />
-              </div>
-            ))}
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Server-side Processing (docs not in queue) ── */}
+        {orphanServerDocs.length > 0 && (
+          <>
+            {(activeQueue.length > 0 || finishedQueue.length > 0) && <Divider style={{ margin: "12px 0" }} />}
+            <div className="act-section-title">
+              <SyncOutlined spin={orphanServerDocs.length > 0} /> Server Processing
+              <Tag color="warning" style={{ marginLeft: 8 }}>{orphanServerDocs.length} active</Tag>
+            </div>
+            <div className="act-list">
+              {orphanServerDocs.map((doc) => {
+                const { icon, color } = getFileIcon(doc.name);
+                return (
+                  <div key={doc.id} className="act-item">
+                    <div className="act-item-icon" style={{ color, background: `${color}18` }}>{icon}</div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong ellipsis className="act-item-name" title={doc.name}>{doc.name}</Text>
+                        <Tag color={doc.status === "processing" ? "processing" : "warning"} className="act-item-tag">
+                          {doc.status}
+                        </Tag>
+                      </div>
+                      <Text type="secondary" className="act-item-sub">{dayjs(doc.uploadedAt).fromNow()}</Text>
+                      <Progress
+                        percent={doc.status === "processing" ? 60 : 15}
+                        status="active"
+                        size="small"
+                        showInfo={false}
+                        strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"}
+                        className="act-item-progress"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Empty state ── */}
+        {activeQueue.length === 0 && finishedQueue.length === 0 && orphanServerDocs.length === 0 && (
+          <div className="act-empty">
+            <CheckCircleOutlined className="act-empty-icon" />
+            <Text strong>All caught up!</Text>
+            <Text type="secondary" className="u-fs-13">No uploads or processing jobs running.</Text>
           </div>
         )}
       </Drawer>

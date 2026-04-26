@@ -777,7 +777,7 @@ export default function SchemaBuilderPage() {
             <div className="sb-mobile-search">
               <Input
                 prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                placeholder="Search schemas\u2026"
+                placeholder="Search schemas…"
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
                 allowClear
@@ -974,7 +974,7 @@ export default function SchemaBuilderPage() {
               <div className="schema-sidebar-search">
                 <Input
                   prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                  placeholder="Search schemas\u2026"
+                  placeholder="Search schemas…"
                   size="small"
                   value={sidebarSearch}
                   onChange={(e) => setSidebarSearch(e.target.value)}
@@ -985,7 +985,7 @@ export default function SchemaBuilderPage() {
               {loading ? (
                 <div className="schema-sidebar-loading">
                   <Spin size="small" />
-                  <Text type="secondary" className="u-schema-sidebar-loadi">Loading\u2026</Text>
+                  <Text type="secondary" className="u-schema-sidebar-loadi">Loading&hellip;</Text>
                 </div>
               ) : filteredTypes.length === 0 ? (
                 <div className="schema-sidebar-empty">

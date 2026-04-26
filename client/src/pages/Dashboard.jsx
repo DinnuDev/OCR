@@ -566,7 +566,7 @@ export default function Dashboard() {
         >
           <p className="u-ui-41"><InboxOutlined /></p>
           <p className="u-ui-40">Click or drag files here to upload</p>
-          <p className="u-ui-39">PDF, Images, Word, Excel \u2014 Max 50 MB per file</p>
+          <p className="u-ui-39">PDF, Images, Word, Excel &mdash; Max 50 MB per file</p>
         </Upload.Dragger>
         {uploadFiles.length > 0 && (
           <List size="small" dataSource={uploadFiles} renderItem={(file) => (

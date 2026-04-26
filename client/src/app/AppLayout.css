@@ -586,3 +586,131 @@ html[data-theme="dark"] .app-error-stack pre {
   text-align: center;
   padding: 56px 0;
 }
+
+/* ===== Activity Drawer ===== */
+.fab-activity-btn {
+  border: 1.5px solid #d9d9d9 !important;
+}
+
+.fab-activity-btn.fab-active {
+  border-color: transparent !important;
+}
+
+.act-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+html[data-theme="dark"] .act-section-title {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.act-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.act-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+  background: #fafafa;
+  transition: background 0.15s;
+}
+
+html[data-theme="dark"] .act-item {
+  background: #1a1a1a;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.act-item:hover {
+  background: #f0f7ff;
+}
+
+html[data-theme="dark"] .act-item:hover {
+  background: rgba(22, 119, 255, 0.08);
+}
+
+.act-item-icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  margin-top: 1px;
+}
+
+.act-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.act-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.act-item-name {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.act-item-tag {
+  flex-shrink: 0;
+  margin-inline-end: 0 !important;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 5px;
+}
+
+.act-item-sub {
+  font-size: 11px;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.act-item-progress {
+  margin-top: 4px;
+}
+
+.act-item-progress .ant-progress-text {
+  font-size: 10px !important;
+}
+
+.act-empty {
+  text-align: center;
+  padding: 52px 0 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.act-empty-icon {
+  font-size: 40px;
+  color: #52c41a;
+  display: block;
+  margin-bottom: 8px;
+}

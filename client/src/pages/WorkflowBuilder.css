@@ -164,11 +164,33 @@
 }
 
 .wfb-wf-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 14px;
   cursor: pointer;
-  border-left: 3px solid transparent;
+  border-left: 4px solid transparent;
   transition: background 0.15s;
   position: relative;
+}
+
+.wfb-wf-badge {
+  flex-shrink: 0;
+  width: 40px;
+  height: 26px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.wfb-wf-body {
+  flex: 1;
+  min-width: 0;
 }
 
 .wfb-wf-item:hover {
@@ -177,7 +199,6 @@
 
 .wfb-wf-item.active {
   background: var(--active-bg, #e6f4ff);
-  border-left-color: var(--wfb-node-rule);
 }
 
 .wfb-wf-item-name {
@@ -196,10 +217,7 @@
 }
 
 .wfb-wf-item-actions {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  flex-shrink: 0;
   display: none;
   gap: 2px;
   align-items: center;
@@ -952,6 +970,31 @@
 /* ── Test panel: mode bar ─────────────────────────────────────────────────── */
 .wfb-test-mode-bar {
   margin-bottom: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.wfb-mode-toggle {
+  display: flex !important;
+  width: 100% !important;
+  border-radius: 20px !important;
+  overflow: hidden;
+}
+
+.wfb-mode-toggle .ant-radio-button-wrapper {
+  flex: 1;
+  text-align: center;
+  border-radius: 0 !important;
+  font-size: 12px;
+  transition: background 0.18s, color 0.18s;
+}
+
+.wfb-mode-toggle .ant-radio-button-wrapper:first-child {
+  border-radius: 20px 0 0 20px !important;
+}
+
+.wfb-mode-toggle .ant-radio-button-wrapper:last-child {
+  border-radius: 0 20px 20px 0 !important;
 }
 
 /* ── Test panel: document picker ──────────────────────────────────────────── */
