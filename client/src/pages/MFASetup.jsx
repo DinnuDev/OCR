@@ -1,6 +1,6 @@
 import { MobileOutlined, SafetyOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Divider, Input, Spin, Steps, Typography, message } from "antd";
-import { QRCodeSVG } from "qrcode.react;
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -85,14 +85,14 @@ export default function MFASetup() {
             </Text>
           </div>
 
-          <Divider className="u-m-16px-0 />
+          <Divider className="u-m-16px-0" />
 
           <Steps
             size="small"
             current={step}
             className="u-mb-24"
             items={[
-              { title: Scan QR", icon: <MobileOutlined /> },
+              { title: "Scan QR", icon: <MobileOutlined /> },
               { title: "Verify", icon: <SafetyOutlined /> },
             ]}
           />
@@ -160,7 +160,7 @@ export default function MFASetup() {
 
               <Input
                 className="mfa-code-input u-ui-69"
-                placeholder=000000"
+                placeholder="000000"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 onPressEnter={handleVerify}

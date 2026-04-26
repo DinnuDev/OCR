@@ -157,7 +157,7 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
             mode="tags"
             placeholder="Type an alias and press Enter"
             tokenSeparators={[","]}
-            className="u-w-100pct
+            className="u-w-100pct"
           />
         </Form.Item>
         <Row gutter={12}>
@@ -439,7 +439,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description="No fields yet — click Add Field to get started"
-                className="u-m-32px-0
+                className="u-m-32px-0"
               />
             ),
           }}
@@ -449,7 +449,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
       <Modal
         title={
           <Space size={8}>
-            <SettingOutlined className="u-c-1677ff />
+            <SettingOutlined className="u-c-1677ff" />
             <span>Schema Settings</span>
           </Space>
         }
@@ -485,7 +485,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
             onChange={(v) => { setHints(v); markDirty(); }}
             placeholder="Type a keyword and press Enter"
             tokenSeparators={[","]}
-            className="u-w-100pct
+            className="u-w-100pct"
           />
           <div className="schema-hint">
             Phrases that signal this document type in OCR text
@@ -576,8 +576,8 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
             options={documents.map((d) => ({ value: d.id, label: d.name }))}
             value={selectedDoc}
             onChange={setSelectedDoc}
-            className="u-w-100pct
-            size=small"
+            className="u-w-100pct"
+            size="small"
             loading={docsLoading}
             filterOption={(input, opt) =>
               opt.label.toLowerCase().includes(input.toLowerCase())
@@ -882,7 +882,7 @@ export default function SchemaBuilderPage() {
           <Drawer
             title={
               <Space>
-                <ExperimentOutlined className="u-c-1677ff />
+                <ExperimentOutlined className="u-c-1677ff" />
                 <span>Test Extraction</span>
                 <Tag color="blue" className="u-fs-11">{formatSchemaName(selected)}</Tag>
               </Space>

@@ -14,6 +14,7 @@ import "reactflow/dist/style.css";
 import {
   Button,
   Drawer,
+  Dropdown,
   Form,
   Input,
   message,
@@ -34,20 +35,25 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
+  EyeOutlined,
   LockOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PlayCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   RestOutlined,
   SaveOutlined,
   ThunderboltOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import {
   createWorkflow,
   deleteWorkflow,
+  executeWorkflow,
   getWorkflow,
   getWorkflowExecutions,
   getWorkflows,
@@ -248,6 +254,52 @@ function definitionFromFlow(rfNodes, rfEdges, startNode, originalDef) {
   return { start_node: startNode, nodes, edges };
 }
 
+function definitionToXml(def, name = "") {
+  const esc = (s) => String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const nodes = (def.nodes || []).map((n) => {
+    const kids = [];
+    if (n.condition) kids.push(`\n      <condition><![CDATA[${JSON.stringify(n.condition)}]]></condition>`);
+    if (n.action)    kids.push(`\n      <action type="${esc(n.action.type)}"${n.action.field ? ` field="${esc(n.action.field)}"` : ""}${n.action.value != null ? ` value="${esc(n.action.value)}"` : ""} />`);
+    const inner = kids.length ? kids.join("") + "\n    " : "";
+    return `    <node id="${esc(n.id)}" type="${esc(n.type)}" label="${esc(n.label || n.id)}"${n.rule_id ? ` rule_id="${esc(n.rule_id)}"` : ""}${n.result ? ` result="${esc(n.result)}"` : ""}>${inner ? inner : ""}</node>`;
+  }).join("\n");
+  const edges = (def.edges || []).map((e) =>
+    `    <edge from="${esc(e.from)}" to="${esc(e.to)}"${e.condition != null ? ` condition="${esc(e.condition)}"` : ""} />`
+  ).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<workflow name="${esc(name)}" start_node="${esc(def.start_node || "")}">\n  <nodes>\n${nodes || "  "}\n  </nodes>\n  <edges>\n${edges || "  "}\n  </edges>\n</workflow>`;
+}
+
+function xmlToDefinition(xmlStr) {
+  const doc = new DOMParser().parseFromString(xmlStr, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("Invalid XML");
+  const root = doc.documentElement;
+  const nodes = Array.from(root.querySelectorAll("nodes > node")).map((el) => {
+    const n = {
+      id:    el.getAttribute("id")    || "",
+      type:  el.getAttribute("type")  || "rule",
+      label: el.getAttribute("label") || el.getAttribute("id") || "",
+    };
+    const rId = el.getAttribute("rule_id"); if (rId) n.rule_id = rId;
+    const res = el.getAttribute("result");  if (res)  n.result  = res;
+    const condEl = el.querySelector("condition");
+    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch {} }
+    const actEl  = el.querySelector("action");
+    if (actEl) {
+      n.action = { type: actEl.getAttribute("type") || "log" };
+      const f = actEl.getAttribute("field"); if (f) n.action.field = f;
+      const v = actEl.getAttribute("value"); if (v != null) n.action.value = v;
+    }
+    return n;
+  });
+  const edges = Array.from(root.querySelectorAll("edges > edge")).map((el) => {
+    const e = { from: el.getAttribute("from") || "", to: el.getAttribute("to") || "" };
+    const c = el.getAttribute("condition"); if (c != null) e.condition = c;
+    return e;
+  });
+  return { start_node: root.getAttribute("start_node") || "", nodes, edges };
+}
+
 export default function WorkflowBuilder() {
   const [workflows, setWorkflows]     = useState([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -275,7 +327,13 @@ export default function WorkflowBuilder() {
   const [binOpen, setBinOpen]                   = useState(false);
   const [sidebarOpen, setSidebarOpen]           = useState(true);
 
-  const nodeIdCounter = useRef(1);
+  const [nodeDrawerReadonly, setNodeDrawerReadonly] = useState(false);
+  const [testInput, setTestInput]                   = useState("{\n  \n}");
+  const [testResult, setTestResult]                 = useState(null);
+  const [testRunning, setTestRunning]               = useState(false);
+
+  const nodeIdCounter  = useRef(1);
+  const importInputRef = useRef(null);
 
   const gseWorkflows    = workflows.filter((w) => GSE_SET.has(w.name));
   const customWorkflows = workflows.filter((w) => !GSE_SET.has(w.name));
@@ -344,10 +402,12 @@ export default function WorkflowBuilder() {
   };
 
   const openNodeEditor = useCallback((nodeId) => {
-    if (!activeWf || isGse(activeWf)) return;
+    if (!activeWf) return;
+    const readonly = isGse(activeWf);
     const nodeData = (activeWf.definition?.nodes || []).find((n) => n.id === nodeId);
     if (!nodeData) return;
     setEditingNode({ ...nodeData });
+    setNodeDrawerReadonly(readonly);
     nodeForm.setFieldsValue({
       label:        nodeData.label || nodeData.id,
       nodeType:     nodeData.type,
@@ -544,6 +604,74 @@ export default function WorkflowBuilder() {
     message.info("Recycle bin emptied");
   };
 
+  const deleteFromBin = (wfId) => {
+    setDeletedWorkflows((prev) => prev.filter((w) => w.id !== wfId));
+    message.success("Deleted permanently");
+  };
+
+  const runTest = async () => {
+    if (!activeWf?.id) return;
+    let data = {};
+    try { data = JSON.parse(testInput); }
+    catch { message.error("Invalid JSON in test data"); return; }
+    setTestRunning(true);
+    setTestResult(null);
+    try {
+      const result = await executeWorkflow({ workflow_id: activeWf.id, data });
+      setTestResult(result);
+    } catch (err) {
+      message.error("Execution failed: " + err.message);
+    } finally {
+      setTestRunning(false);
+    }
+  };
+
+  const exportAsJSON = () => {
+    if (!activeWf) return;
+    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
+    const payload = { name: activeWf.name, document_type: activeWf.document_type, definition: def };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url; a.download = `${activeWf.name.replace(/\s+/g, "_")}.json`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportAsXML = () => {
+    if (!activeWf) return;
+    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
+    const xml  = definitionToXml(def, activeWf.name);
+    const blob = new Blob([xml], { type: "application/xml" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url; a.download = `${activeWf.name.replace(/\s+/g, "_")}.xml`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || isGse(activeWf)) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        let def;
+        if (file.name.endsWith(".xml")) {
+          def = xmlToDefinition(ev.target.result);
+        } else {
+          const parsed = JSON.parse(ev.target.result);
+          def = parsed.definition || parsed;
+        }
+        setActiveWf((prev) => ({ ...prev, definition: def }));
+        setStartNode(def.start_node || "");
+        message.success("Workflow imported successfully");
+      } catch {
+        message.error("Failed to parse import file — ensure it is valid JSON or XML");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
   const loadExecutions = async () => {
     if (!activeWf?.id) return;
     setLoadingExec(true);
@@ -685,7 +813,7 @@ export default function WorkflowBuilder() {
         {binOpen && (
           <div className="wfb-bin-list">
             {deletedWorkflows.length === 0 ? (
-              <div className="wfb-empty" className="u-p-10px-14px">Empty</div>
+              <div className="wfb-empty u-p-10px-14px">Empty</div>
             ) : (
               <>
                 <div className="u-ui-109">
@@ -696,11 +824,22 @@ export default function WorkflowBuilder() {
                 {deletedWorkflows.map((wf) => (
                   <div key={`${wf.id}-${wf.deletedAt}`} className="wfb-bin-item">
                     <span className="wfb-bin-item-name" title={wf.name}>{wf.name}</span>
-                    <Button
-                      size="small" type="text" icon={<RestOutlined />}
-                      onClick={() => restoreWorkflow(wf)}
-                      title="Restore"
-                    />
+                    <Space size={2}>
+                      <Button
+                        size="small" type="text" icon={<RestOutlined />}
+                        onClick={() => restoreWorkflow(wf)}
+                        title="Restore"
+                      />
+                      <Popconfirm
+                        title="Delete forever?"
+                        description="This cannot be undone."
+                        onConfirm={() => deleteFromBin(wf.id)}
+                        okText="Delete forever"
+                        okButtonProps={{ danger: true }}
+                      >
+                        <Button size="small" type="text" danger icon={<DeleteOutlined />} title="Delete forever" />
+                      </Popconfirm>
+                    </Space>
                   </div>
                 ))}
               </>
@@ -759,6 +898,31 @@ export default function WorkflowBuilder() {
                 ) : (
                   <Button size="small" icon={<SaveOutlined />} type="primary" onClick={saveWorkflow}>Save</Button>
                 )}
+                <Dropdown
+                  menu={{
+                    items: [
+                      { key: "json", label: "Export JSON", icon: <DownloadOutlined />, onClick: exportAsJSON },
+                      { key: "xml",  label: "Export XML",  icon: <DownloadOutlined />, onClick: exportAsXML  },
+                    ],
+                  }}
+                  trigger={["click"]}
+                >
+                  <Button size="small" icon={<DownloadOutlined />}>Export</Button>
+                </Dropdown>
+                {!isGse(activeWf) && (
+                  <>
+                    <Button size="small" icon={<UploadOutlined />} onClick={() => importInputRef.current?.click()}>
+                      Import
+                    </Button>
+                    <input
+                      ref={importInputRef}
+                      type="file"
+                      accept=".json,.xml"
+                      style={{ display: "none" }}
+                      onChange={handleImport}
+                    />
+                  </>
+                )}
               </div>
             </div>
 
@@ -811,7 +975,9 @@ export default function WorkflowBuilder() {
                         render: (t) => <Tag color={NODE_TYPES_META[t]?.color}>{t}</Tag> },
                       { title: "Label", dataIndex: "label", key: "label" },
                       { title: "Actions", key: "actions", width: 100,
-                        render: (_, row) => isGse(activeWf) ? null : (
+                        render: (_, row) => isGse(activeWf) ? (
+                          <Button size="small" icon={<EyeOutlined />} onClick={() => openNodeEditor(row.id)}>View</Button>
+                        ) : (
                           <Space>
                             <Button size="small" icon={<EditOutlined />} onClick={() => openNodeEditor(row.id)} />
                             <Popconfirm title="Remove node?" onConfirm={() => removeNode(row.id)} okButtonProps={{ danger: true }}>
@@ -831,6 +997,34 @@ export default function WorkflowBuilder() {
                 </pre>
               </TabPane>
 
+              <TabPane tab="Test" key="test">
+                <div className="wfb-test-panel">
+                  <div className="wfb-test-input-section">
+                    <Text strong className="wfb-test-label">Input Data (JSON)</Text>
+                    <Input.TextArea
+                      rows={8}
+                      value={testInput}
+                      onChange={(e) => setTestInput(e.target.value)}
+                      className="u-ui-106 wfb-test-textarea"
+                      placeholder='{"field": "value"}'
+                    />
+                    <Button
+                      type="primary" icon={<PlayCircleOutlined />}
+                      loading={testRunning}
+                      onClick={runTest}
+                      className="wfb-test-run-btn"
+                    >
+                      Run Workflow
+                    </Button>
+                  </div>
+                  {testResult && (
+                    <div className="wfb-test-result">
+                      <UnderwritingResultDisplay result={testResult} />
+                    </div>
+                  )}
+                </div>
+              </TabPane>
+
               <TabPane tab="Executions" key="executions"
                 tabBarExtraContent={
                   <Button size="small" icon={<ReloadOutlined />} onClick={loadExecutions}>Refresh</Button>
@@ -846,16 +1040,16 @@ export default function WorkflowBuilder() {
 
       {}
       <Drawer
-        title={`Edit Node â€” ${editingNode?.id || ""}`}
+        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node — ${editingNode?.id || ""}`}
         open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
         footer={
           <Space className="u-fl-right">
-            <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
-            <Button type="primary" onClick={saveNodeEdit}>Apply</Button>
+            <Button onClick={() => setDrawerOpen(false)}>{nodeDrawerReadonly ? "Close" : "Cancel"}</Button>
+            {!nodeDrawerReadonly && <Button type="primary" onClick={saveNodeEdit}>Apply</Button>}
           </Space>
         }
       >
-        <Form form={nodeForm} layout="vertical">
+        <Form form={nodeForm} layout="vertical" disabled={nodeDrawerReadonly}>
           <Form.Item label="Label" name="label"><Input /></Form.Item>
           <Form.Item label="Type" name="nodeType">
             <Select disabled>

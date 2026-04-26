@@ -152,23 +152,25 @@ function FloatingActions() {
   return (
     <>
       <div className="fab-group">
-        <Tooltip title={`Active Jobs${activeCount > 0 ? ` (${activeCount})` : " — None"}`} placement="left">
-          <Badge count={activeCount} offset={[-4, 4]} color="#1677ff">
-            <Button
-              className="fab-btn"
-              shape=circle"
-              size=large"
-              type={activeCount > 0 ? "primary" : "default"}
-              icon={<SyncOutlined spin={activeCount > 0} />}
-              onClick={() => setDrawerOpen(true)}
-            />
-          </Badge>
-        </Tooltip>
+        {activeCount > 0 && (
+          <Tooltip title={`Active Jobs (${activeCount})`} placement="left">
+            <Badge count={activeCount} offset={[-4, 4]} color="#1677ff">
+              <Button
+                className="fab-btn"
+                shape="circle"
+                size="large"
+                type="primary"
+                icon={<SyncOutlined spin />}
+                onClick={() => setDrawerOpen(true)}
+              />
+            </Badge>
+          </Tooltip>
+        )}
         <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
           <Button
             className="fab-btn fab-theme-btn"
-            shape=circle"
-            size=large"
+            shape="circle"
+            size="large"
             icon={isDark ? <BulbFilled /> : <BulbOutlined />}
             onClick={handleToggleTheme}
           />
@@ -325,9 +327,9 @@ export default function AppLayout() {
         collapsed={collapsed}
         onCollapse={setCollapsed}
         className="app-sider"
-        theme=dark"
+        theme="dark"
         width={220}
-        breakpoint=lg"
+        breakpoint="lg"
         collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
           setIsMobile(broken);
@@ -363,7 +365,7 @@ export default function AppLayout() {
             selectedKeys={[selectedKey]}
             onClick={(e) => { navigate(e.key); if (isMobile) setCollapsed(true); }}
             items={menuItems}
-            className="u-bdr-none
+            className="u-bdr-none"
           />
         </div>
 

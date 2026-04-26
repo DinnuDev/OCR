@@ -134,7 +134,7 @@ function EngineStatusCard({ healthStatus, loading }) {
           <div className="engine-row">
             <span className="engine-row-label">Server</span>
             <span className={`engine-row-val engine-row-${isOnline ? "ok" : "err"}`}>
-              <span className={`health-dot ${isOnline ? "online" : "offline"}`} className="u-mr-5" />
+              <span className={`health-dot ${isOnline ? "online" : "offline"} u-mr-5`} />
               {healthStatus === null ? "Checking\u2026" : isOnline ? "Online" : "Offline"}
             </span>
           </div>
@@ -333,7 +333,7 @@ export default function Dashboard() {
           <div className="dash-hero-left">
             <div className="dash-hero-pills">
               <span className={`dash-status-pill ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`}>
-                <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`} className="u-m-0" />
+                <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"} u-m-0`} />
                 <CloudServerOutlined className="u-fs-11" />
                 {healthStatus === null ? "Checking\u2026" : isOnline ? "Engine Online" : "Engine Offline"}
               </span>
@@ -438,7 +438,7 @@ export default function Dashboard() {
                               title={<Text strong ellipsis className="u-maxw-100pct">{record.name}</Text>}
                               description={
                                 <Space size={4} wrap>
-                                  {cfg.label && <Tag className={cfg.tagClass} className="u-m-0">{cfg.label}</Tag>}
+                                  {cfg.label && <Tag className={`${cfg.tagClass} u-m-0`}>{cfg.label}</Tag>}
                                   <Tag
                                     icon={record.status === 'completed' ? <CheckCircleOutlined /> : record.status === 'failed' ? <CloseCircleOutlined /> : <ClockCircleOutlined />}
                                     color={record.status === 'completed' ? 'success' : record.status === 'failed' ? 'error' : 'warning'}
@@ -518,7 +518,7 @@ export default function Dashboard() {
                           stats.byType.map((item) => {
                             const cfg = FILE_TYPE_CONFIG[item.type] || { icon: <FileTextOutlined />, color: "#666", label: item.type.toUpperCase(), tagClass: "" };
                             return (
-                              <Tag key={item.type} className={cfg.tagClass} icon={cfg.icon} className="u-ui-42">
+                              <Tag key={item.type} className={`${cfg.tagClass} u-ui-42`} icon={cfg.icon}>
                                 {cfg.label} ({item.count})
                               </Tag>
                             );

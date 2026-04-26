@@ -61,7 +61,7 @@ export default function Login() {
           </Text>
         </div>
 
-        <Divider className="u-m-16px-0 />
+        <Divider className="u-m-16px-0" />
 
         {error && (
           <Alert
@@ -118,7 +118,7 @@ export default function Login() {
           </Form.Item>
         </Form>
 
-        <Divider className="u-m-16px-0 />
+        <Divider className="u-m-16px-0" />
 
         <div className="login-footer">
           <Text type="secondary" className="u-fs-13">

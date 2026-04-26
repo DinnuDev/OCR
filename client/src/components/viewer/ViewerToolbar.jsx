@@ -151,7 +151,7 @@ export default function ViewerToolbar({
             onKeyDown={handlePageInputKeyDown}
             className="u-w-50"
           />
-          <span className="u-c-666>/ {totalPages}</span>
+          <span className="u-c-666">/ {totalPages}</span>
         </Space>
 
         <Tooltip title="Next page (→)">

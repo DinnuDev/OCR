@@ -323,7 +323,7 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
 
       <div className="rb-drawer-section">
         <div className="u-rb-drawer-section">
-          <div className="rb-drawer-section-title" className="u-mb-0">Conditions</div>
+          <div className="rb-drawer-section-title u-mb-0">Conditions</div>
           {fields.length === 0 && docType && (
             <span className="u-ui-85">No schema fields for "{docType}"</span>
           )}
@@ -741,7 +741,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
                 <span className="rb-table-col-rules">{dtRules.length}</span>
                 <span className="rb-table-col-active">{activeCount}</span>
                 <span className="rb-table-col-inactive" style={{ color: inactiveCount > 0 ? "#8c8c8c" : "transparent" }}>{inactiveCount || 0}</span>
-                <span className="rb-table-col-conditions" className="u-c-var-text-secondary-888">{totalConds > 0 ? totalConds : "—"}</span>
+                <span className="rb-table-col-conditions u-c-var-text-secondary-888">{totalConds > 0 ? totalConds : "—"}</span>
                 <span className="rb-table-col-decisions">
                   {decisionPills.length > 0 ? (
                     <span className="rb-table-decisions">
@@ -1045,7 +1045,7 @@ export default function RuleBuilder() {
           <div className="rb-page-title-icon"><ThunderboltFilled /></div>
           <div>
             <Title level={4} style={{ margin: 0, lineHeight: 1.2 }}>Rule Engine</Title>
-            <div className="rb-stats-row" className="u-mt-3">
+            <div className="rb-stats-row u-mt-3">
               <span className="rb-stat-chip total">{rules.length} rule{rules.length !== 1 ? "s" : ""}</span>
               <span className="rb-stat-chip active">
                 <CheckCircleFilled className="u-fs-10" />{rules.filter(r => r.is_active).length} active

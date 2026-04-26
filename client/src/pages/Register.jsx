@@ -57,7 +57,7 @@ export default function Register() {
           </Text>
         </div>
 
-        <Divider className="u-m-16px-0 />
+        <Divider className="u-m-16px-0" />
 
         {status === "taken" && (
           <Alert
@@ -161,7 +161,7 @@ export default function Register() {
           </div>
         )}
 
-        <Divider className="u-m-16px-0 />
+        <Divider className="u-m-16px-0" />
 
         <div className="register-footer">
           <Text type="secondary" className="u-fs-13">

@@ -58,7 +58,7 @@ export default function MFAVerify() {
           </Text>
         </div>
 
-        <Divider className="u-m-16px-0 />
+        <Divider className="u-m-16px-0" />
 
         <div className="mfa-verify-step">
           <Paragraph className="u-mfa-verify-step-1">

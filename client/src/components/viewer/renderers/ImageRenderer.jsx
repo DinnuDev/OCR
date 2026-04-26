@@ -95,7 +95,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
           alt="Document"
           onLoad={handleImageLoad}
           onError={handleImageError}
-          className="u-ui-12" style={{ display: isLoading ? none" : block", transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`, transition: isDragging ? none" : transform 0.1s ease" }}
+          className="u-ui-12" style={{ display: isLoading ? "none" : "block", transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`, transition: isDragging ? "none" : "transform 0.1s ease" }}
           draggable={false}
         />
       )}

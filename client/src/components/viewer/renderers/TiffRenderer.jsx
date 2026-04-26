@@ -125,7 +125,7 @@ const TiffRenderer = forwardRef(function TiffRenderer(
   const currentPage = pages[page - 1];
 
   return (
-    <div className="u-pos-relative>
+    <div className="u-pos-relative">
       <img
         src={currentPage.dataUrl}
         alt={`TIFF Page ${page}`}

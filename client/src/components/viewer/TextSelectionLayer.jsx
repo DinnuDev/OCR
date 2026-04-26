@@ -203,11 +203,11 @@ export default function TextSelectionLayer({
   return (
     <div
       ref={containerRef}
-      className="u-ui-33" style={{ width: width || 100%", height: height || 100%", cursor: mode === select"
-            ? crosshair"
-            : mode === highlight"
-              ? text"
-              : default", pointerEvents: mode ? auto" : none" }}
+      className="u-ui-33" style={{ width: width || "100%", height: height || "100%", cursor: mode === "select"
+            ? "crosshair"
+            : mode === "highlight"
+              ? "text"
+              : "default", pointerEvents: mode ? "auto" : "none" }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -238,8 +238,8 @@ export default function TextSelectionLayer({
       {selection && selection.width > 0 && selection.height > 0 && (
         <div
           className="u-ui-31" style={{ left: selection.x, top: selection.y, width: selection.width, height: selection.height, backgroundColor: isSelecting
-              ? rgba(24, 144, 255, 0.2)"
-              : rgba(24, 144, 255, 0.3)", border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}` }}
+              ? "rgba(24, 144, 255, 0.2)"
+              : "rgba(24, 144, 255, 0.3)", border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}` }}
         />
       )}
 

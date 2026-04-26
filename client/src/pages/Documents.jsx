@@ -56,14 +56,14 @@ const { Title, Text } = Typography;
 const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 const typeIcons = {
-  pdf: <FilePdfOutlined className="u-c-ff4d4f />,
-  tiff: <FileImageOutlined className="u-c-722ed1 />,
-  png: <FileImageOutlined className="u-c-13c2c2 />,
-  jpg: <FileImageOutlined className="u-c-13c2c2 />,
-  jpeg: <FileImageOutlined className="u-c-13c2c2 />,
-  docx: <FileWordOutlined className="u-c-1890ff />,
-  xlsx: <FileExcelOutlined className="u-c-52c41a />,
-  default: <FileTextOutlined className="u-c-666 />,
+  pdf: <FilePdfOutlined className="u-c-ff4d4f" />,
+  tiff: <FileImageOutlined className="u-c-722ed1" />,
+  png: <FileImageOutlined className="u-c-13c2c2" />,
+  jpg: <FileImageOutlined className="u-c-13c2c2" />,
+  jpeg: <FileImageOutlined className="u-c-13c2c2" />,
+  docx: <FileWordOutlined className="u-c-1890ff" />,
+  xlsx: <FileExcelOutlined className="u-c-52c41a" />,
+  default: <FileTextOutlined className="u-c-666" />,
 };
 
 const statusColors = {
@@ -248,7 +248,7 @@ export default function Documents() {
           {typeIcons[record.type] || typeIcons.default}
           <Text
             strong
-            className="u-cursor-pointer
+            className="u-cursor-pointer"
             onClick={() => navigate(`/viewer/${record.id}`)}
           >
             {text}
@@ -376,10 +376,10 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              className="u-w-100pct
+              className="u-w-100pct"
               value={typeFilter}
               onChange={setTypeFilter}
-              placeholder=Type"
+              placeholder="Type"
               suffixIcon={<FilterOutlined />}
             >
               <Select.Option value="all">All Types</Select.Option>
@@ -392,10 +392,10 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              className="u-w-100pct
+              className="u-w-100pct"
               value={statusFilter}
               onChange={setStatusFilter}
-              placeholder=Status"
+              placeholder="Status"
             >
               <Select.Option value="all">All Status</Select.Option>
               <Select.Option value="completed">Completed</Select.Option>
@@ -439,7 +439,7 @@ export default function Documents() {
             className="document-table"
             dataSource={filteredDocuments}
             columns={columns}
-            rowKey=id"
+            rowKey="id"
             rowSelection={rowSelection}
             loading={loading}
             pagination={{
@@ -487,11 +487,11 @@ export default function Documents() {
                         ) : null}
                         <div
                           className="u-ui-65" style={{ display: doc.preview &&
-                              [png", jpg", jpeg", gif", webp"].includes(
+                              ["png", "jpg", "jpeg", "gif", "webp"].includes(
                                 doc.type,
                               )
-                                ? none"
-                                : flex" }}
+                                ? "none"
+                                : "flex" }}
                         >
                           {typeIcons[doc.type] || typeIcons.default}
                           <Text type="secondary" className="u-fs-12">
@@ -545,7 +545,7 @@ export default function Documents() {
                             e.stopPropagation();
                             handleDelete(doc.id);
                           }}
-                          className="u-c-ff4d4f
+                          className="u-c-ff4d4f"
                         />
                       </Tooltip>,
                     ]}
@@ -563,7 +563,7 @@ export default function Documents() {
                         <Space
                           direction="vertical"
                           size={2}
-                          className="u-w-100pct
+                          className="u-w-100pct"
                         >
                           <Text type="secondary" className="u-fs-12">
                             {doc.size} •{" "}
@@ -704,7 +704,7 @@ export default function Documents() {
       <Modal
         title={
           <Space>
-            <ExperimentOutlined className="u-c-1677ff />
+            <ExperimentOutlined className="u-c-1677ff" />
             <span>Extract Data</span>
             {extractModal.doc && (
               <Text type="secondary" className="u-ui-59">
@@ -776,7 +776,7 @@ export default function Documents() {
             options={Object.keys(schemas)
               .sort()
               .map((t) => ({ value: t, label: fmtSchema(t) }))}
-            className="u-w-100pct
+            className="u-w-100pct"
             filterOption={(input, opt) =>
               opt.label.toLowerCase().includes(input.toLowerCase())
             }
@@ -838,7 +838,7 @@ export default function Documents() {
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="Select a schema and click Run Extraction"
-            className="u-m-24px-0
+            className="u-m-24px-0"
           />
         )}
 

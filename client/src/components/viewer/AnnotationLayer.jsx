@@ -233,7 +233,7 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
 
   return (
     <div
-      className="u-ui-10" style={{ pointerEvents: mode ? auto" : none" }}
+      className="u-ui-10" style={{ pointerEvents: mode ? "auto" : "none" }}
     >
       <canvas ref={canvasRef} />
 

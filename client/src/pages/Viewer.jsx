@@ -402,7 +402,7 @@ export default function Viewer() {
                               label: t,
                             }))}
                             className="u-flex-1"
-                            size=small"
+                            size="small"
                           />
                           <Button
                             type="primary"
@@ -526,8 +526,7 @@ export default function Viewer() {
                                             });
                                             setHighlightVersion((v) => v + 1);
                                           }}
-                                          className="u-w-100pct
-                                          className=candidate-select"
+                                          className="u-w-100pct candidate-select"
                                           popupMatchSelectWidth={false}
                                         />
                                       ) : (

@@ -34,7 +34,7 @@ export default function ThumbnailSidebar({
     );
 
     const placeholders = containerRef.current.querySelectorAll(
-      ".thumbnail-placeholder,
+      ".thumbnail-placeholder"
     );
     placeholders.forEach((el) => observerRef.current.observe(el));
 
@@ -49,7 +49,7 @@ export default function ThumbnailSidebar({
     const container = containerRef.current;
     if (!container) return;
 
-    const activeThumb = container.querySelector(".thumbnail-item.active);
+    const activeThumb = container.querySelector(".thumbnail-item.active");
     if (activeThumb) {
       activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
