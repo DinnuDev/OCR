@@ -97,8 +97,17 @@ function ProfileModal({ open, onClose, user, token, refreshUser }) {
     }
   }
 
-  const displayLabel = user?.display_name || user?.username || "";
-  const initials = displayLabel.substring(0, 2).toUpperCase() || "?";
+  const displayLabel =
+    user?.display_name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+    user?.username ||
+    "";
+  const initials =
+    (user?.first_name && user?.last_name)
+      ? `${user.first_name[0]}${user.last_name[0]}`.toUpperCase()
+      : user?.first_name
+        ? user.first_name.substring(0, 2).toUpperCase()
+        : displayLabel.substring(0, 2).toUpperCase() || "?";
   const PALETTE = ["#1677ff", "#52c41a", "#fa8c16", "#722ed1", "#13c2c2", "#eb2f96"];
   let h = 0;
   for (let i = 0; i < (user?.username || "").length; i++) h = (user.username.charCodeAt(i)) + ((h << 5) - h);
@@ -142,7 +151,7 @@ function ProfileModal({ open, onClose, user, token, refreshUser }) {
         )}
       </div>
       <Form form={form} layout="vertical">
-        <Form.Item name="display_name" label="Display Name" extra="Shown in the sidebar instead of your username.">
+        <Form.Item name="display_name" label="Display Name" extra="Shown in the sidebar. Falls back to First + Last name, then login ID.">
           <Input prefix={<UserOutlined />} placeholder="Your display name" />
         </Form.Item>
         <Text type="secondary" style={{ fontSize: 12 }}>
@@ -772,7 +781,12 @@ export default function AppLayout() {
           </div>
 
           <div className="sider-user-row">
-            <Tooltip title={collapsed ? (user?.display_name || user?.username || "Profile") : "Edit profile"} placement="right">
+            <Tooltip title={collapsed ? (
+              user?.display_name ||
+              [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+              user?.username ||
+              "Profile"
+            ) : "Edit profile"} placement="right">
               <button
                 type="button"
                 className="sider-avatar sider-avatar--btn"
@@ -788,7 +802,12 @@ export default function AppLayout() {
               </button>
             </Tooltip>
             {!collapsed && (
-              <span className="sider-username">{user?.display_name || user?.username || "—"}</span>
+              <span className="sider-username">
+                {user?.display_name ||
+                  [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+                  user?.username ||
+                  "—"}
+              </span>
             )}
             <Tooltip title="Sign out" placement="right">
               <Button
@@ -843,7 +862,6 @@ export default function AppLayout() {
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => saveCollapsed(!collapsed)}
             />
-            <Breadcrumb items={getBreadcrumbs()} />
           </div>
 
           <div className="u-ui">
@@ -871,6 +889,9 @@ export default function AppLayout() {
         </Header>
 
         <Content className="app-content">
+          <div className="app-breadcrumb-bar">
+            <Breadcrumb items={getBreadcrumbs()} />
+          </div>
           <ErrorBoundary key={location.pathname}>
             <Outlet />
           </ErrorBoundary>

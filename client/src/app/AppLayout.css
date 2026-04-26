@@ -71,6 +71,14 @@
   min-height: calc(100vh - var(--header-height) - var(--content-margin) * 2);
 }
 
+.app-breadcrumb-bar {
+  padding: 0 0 14px 0;
+}
+
+.app-breadcrumb-bar .ant-breadcrumb {
+  font-size: 13px;
+}
+
 /* ===== Sidebar Branding ===== */
 .app-logo-enhanced {
   height: 64px;

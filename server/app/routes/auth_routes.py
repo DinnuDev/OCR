@@ -54,7 +54,8 @@ class MfaValidateRequest(BaseModel):
 class PreferencesRequest(BaseModel):
     model_config = {"extra": "allow"}
 
-    theme: str = "dark"
+    theme: str | None = None
+    sidebar_collapsed: bool | None = None
 
 def _bearer_token(request: Request, expected_type: str) -> dict:
     """Extract and validate a Bearer token of the given type from the request."""
@@ -249,7 +250,7 @@ async def set_preferences(req: PreferencesRequest, request: Request):
     username = payload["sub"]
 
     existing = db_get_user_preferences(username)
-    existing.update(req.model_dump())
+    existing.update(req.model_dump(exclude_unset=True))
     db_set_user_preferences(username, existing)
     return existing
 

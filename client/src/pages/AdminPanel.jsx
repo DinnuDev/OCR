@@ -323,7 +323,9 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         <div className="um-preview-info">
           <Text strong style={{ fontSize: 15, lineHeight: 1.3 }}>{displayLabel}</Text>
           {watchUser && (
-            <Text type="secondary" style={{ fontSize: 12 }}>@{watchUser}</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {watchUser.includes("@") ? watchUser : `@${watchUser}`}
+            </Text>
           )}
           <div className="um-preview-roles">
             {watchRoles.map((r) => (
@@ -586,7 +588,9 @@ export default function AdminPanel() {
             <div className="ap-user-cell">
               <Text strong style={{ fontSize: 13 }}>{fullName || rec.username}</Text>
               {fullName && (
-                <Text type="secondary" style={{ fontSize: 11, display: "block" }}>@{rec.username}</Text>
+                <Text type="secondary" style={{ fontSize: 11, display: "block" }}>
+                  {rec.username?.includes("@") ? rec.username : `@${rec.username}`}
+                </Text>
               )}
               {rec.username === user?.username && (
                 <Tag color="green" style={{ fontSize: 10, marginTop: 2 }}>You</Tag>
