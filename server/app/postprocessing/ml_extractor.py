@@ -24,27 +24,19 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-# ── Optional spaCy dependency ─────────────────────────────────────────────────
-
 try:
     import spacy
     from spacy.language import Language
     _SPACY_AVAILABLE = True
 except ImportError:
-    spacy = None  # type: ignore[assignment]
-    Language = None  # type: ignore[assignment,misc]
+    spacy = None  
+    Language = None  
     _SPACY_AVAILABLE = False
 
-# ── Module-level model cache ──────────────────────────────────────────────────
-
 _DEFAULT_MODEL = "en_core_web_sm"
-_nlp: Optional[Any] = None          # spacy.Language, typed as Any to avoid import error
+_nlp: Optional[Any] = None          
 _model_load_error: Optional[str] = None
 
-# ── Entity-type → field keyword mapping ──────────────────────────────────────
-
-# Each entry maps a spaCy entity label to a list of lowercase keywords that
-# commonly appear in field names or aliases for that kind of entity.
 _ENTITY_HINTS: Dict[str, List[str]] = {
     "DATE":     ["date", "dob", "born", "issued", "expiry", "expiration",
                  "period", "year", "anniversary", "since", "until", "from", "to"],
@@ -67,23 +59,17 @@ _ENTITY_HINTS: Dict[str, List[str]] = {
     "PRODUCT":  ["product", "item", "description", "goods", "service"],
 }
 
-# Reverse map: for quick lookup of which entity labels match a keyword
 _KEYWORD_TO_ENTITY: Dict[str, List[str]] = {}
 for _ent_label, _keywords in _ENTITY_HINTS.items():
     for _kw in _keywords:
         _KEYWORD_TO_ENTITY.setdefault(_kw, []).append(_ent_label)
 
-# Character window around a found alias to search for a matching entity
 _CONTEXT_WINDOW_CHARS = 300
-
-
-# ── Public helpers ────────────────────────────────────────────────────────────
 
 def is_available() -> bool:
     """Return ``True`` if spaCy is installed and a model is ready."""
     _ensure_model_loaded()
     return _nlp is not None
-
 
 def load_model(model_name: str = _DEFAULT_MODEL) -> bool:
     """
@@ -109,9 +95,6 @@ def load_model(model_name: str = _DEFAULT_MODEL) -> bool:
             f"Run: python -m spacy download {model_name}"
         )
         return False
-
-
-# ── Core extraction ───────────────────────────────────────────────────────────
 
 def ml_extract_field(text: str, spec: dict) -> Optional[str]:
     """
@@ -155,13 +138,13 @@ def ml_extract_field(text: str, spec: dict) -> Optional[str]:
     expected_labels = _infer_expected_labels(spec)
     aliases: List[str] = spec.get("aliases", [])
 
-    # ── Strategy A: alias-proximity + entity type matching ────────────────────
+    
     for alias in aliases:
         value = _find_entity_near_alias(text, alias, entities, expected_labels)
         if value is not None:
             return value
 
-    # ── Strategy B: global pool — pick best unmatched entity by type ─────────
+    
     if expected_labels:
         for ent_text, ent_label, *_ in entities:
             if ent_label in expected_labels:
@@ -169,16 +152,12 @@ def ml_extract_field(text: str, spec: dict) -> Optional[str]:
 
     return None
 
-
-# ── Private helpers ───────────────────────────────────────────────────────────
-
 def _ensure_model_loaded() -> None:
     """Load the default spaCy model on first call (lazy init)."""
     global _nlp, _model_load_error
     if _nlp is not None or _model_load_error or not _SPACY_AVAILABLE:
         return
     load_model(_DEFAULT_MODEL)
-
 
 def _infer_expected_labels(spec: dict) -> List[str]:
     """
@@ -190,12 +169,12 @@ def _infer_expected_labels(spec: dict) -> List[str]:
 
     Returns an empty list when no hint can be inferred (accept any entity).
     """
-    # 1. Explicit override in schema
+    
     explicit = spec.get("entity_type", "")
     if explicit:
         return [explicit.upper()]
 
-    # 2. Keyword inference
+    
     tokens: List[str] = []
     field_name: str = spec.get("name", "")
     if field_name:
@@ -211,7 +190,6 @@ def _infer_expected_labels(spec: dict) -> List[str]:
                 labels.append(label)
                 seen.add(label)
     return labels
-
 
 def _find_entity_near_alias(
     text: str,
@@ -232,7 +210,7 @@ def _find_entity_near_alias(
     Returns:
         Best matching entity text, or ``None``.
     """
-    # Find all positions of this alias (case-insensitive)
+    
     alias_lower = alias.lower()
     text_lower = text.lower()
     pos = 0
@@ -262,7 +240,7 @@ def _find_entity_near_alias(
             distance = ent_start - alias_end
             is_preferred = ent_label in preferred_labels if preferred_labels else True
 
-            # Prefer typed match; among same type prefer closer
+            
             if is_preferred and not best_is_preferred:
                 best_text = ent_text
                 best_distance = distance

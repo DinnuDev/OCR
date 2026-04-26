@@ -17,7 +17,6 @@ from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
 
-# Lazy singleton — avoids circular import at module load time
 _rule_engine_instance = None
 
 def _get_rule_engine():
@@ -26,7 +25,6 @@ def _get_rule_engine():
         from ..rules import RuleEngine
         _rule_engine_instance = RuleEngine()
     return _rule_engine_instance
-
 
 class ProcessResult:
     """
@@ -70,7 +68,6 @@ class ProcessResult:
             d["rule_result"] = self.rule_result
         return d
 
-
 class OCRProcessor:
     """
     Full pipeline: normalize -> classify -> extract -> clean -> validate.
@@ -82,10 +79,10 @@ class OCRProcessor:
     def __init__(self) -> None:
         self._loader = SchemaLoader()
         self._validator = Validator()
-        # Register classifier keywords from all loaded schemas at startup
+        
         self._sync_classifier_keywords()
 
-    # ── Public interface ───────────────────────────────────────────────────────
+    
 
     def process(
         self, raw_text: str, document_type: Optional[str] = None
@@ -102,17 +99,17 @@ class OCRProcessor:
             :class:`ProcessResult` with the extracted, cleaned, and validated
             data.
         """
-        # Stage 1: normalise
+        
         normalized = normalize_text(raw_text)
 
-        # Stage 2: classify (unless caller forced a type)
+        
         if document_type:
             doc_type = document_type
         else:
             available = self._loader.available_types()
             doc_type = classify_document(normalized, available)
 
-        # Stage 3-5: extract → clean → validate against the matched schema
+        
         if doc_type != "unknown":
             try:
                 schema = self._loader.load(doc_type)
@@ -120,11 +117,11 @@ class OCRProcessor:
             except KeyError:
                 doc_type = "unknown"
 
-        # Fallback: try every schema and return the best-scoring result
+        
         if doc_type == "unknown":
             return self._try_all_schemas(normalized)
 
-        # Should be unreachable, but satisfy the type checker
+        
         return ProcessResult("unknown", {}, False, ["No matching schema found."])
 
     def reload_schemas(self) -> None:
@@ -132,7 +129,7 @@ class OCRProcessor:
         self._loader.reload()
         self._sync_classifier_keywords()
 
-    # ── Private helpers ────────────────────────────────────────────────────────
+    
 
     def _run_pipeline(
         self, text: str, doc_type: str, schema: dict
@@ -152,7 +149,7 @@ class OCRProcessor:
         cleaned = clean_data(raw_fields, schema)
         valid, errors = self._validator.validate(cleaned, schema)
 
-        # Stage 6: rule engine (after validation, non-blocking)
+        
         rule_result: Optional[Dict[str, Any]] = None
         try:
             from ..rules import RuleEngine, resolve_conflicts
@@ -170,7 +167,7 @@ class OCRProcessor:
                     "conflict_resolution": conflict,
                     "evaluation_trace":   eval_out["matched_rules"],
                 }
-        except Exception as _re_exc:  # rule engine never crashes the pipeline
+        except Exception as _re_exc:  
             import logging as _log
             _log.getLogger(__name__).warning("Rule engine skipped: %s", _re_exc)
 

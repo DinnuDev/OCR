@@ -10,14 +10,14 @@ import {
   REGISTER,
   REHYDRATE,
 } from "redux-persist";
-import storage from "redux-persist/lib/storage"; // localStorage
+import storage from "redux-persist/lib/storage"; 
 import uploadReducer from "./uploadSlice";
 
 const persistConfig = {
   key: "ocr-engine-v1",
   version: 1,
   storage,
-  whitelist: ["upload"], // only persist the upload slice
+  whitelist: ["upload"], 
 };
 
 const rootReducer = combineReducers({
@@ -31,7 +31,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        // redux-persist dispatches these non-serializable actions internally
+
         ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
     }),

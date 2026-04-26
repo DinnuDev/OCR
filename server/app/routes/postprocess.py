@@ -32,9 +32,7 @@ from ..storage import get_doc_or_404, load_documents
 
 router = APIRouter(tags=["Post-processing"])
 
-# Singleton processor — initialised once on first request
 _processor: Optional[OCRProcessor] = None
-
 
 def _get_processor() -> OCRProcessor:
     global _processor
@@ -42,13 +40,9 @@ def _get_processor() -> OCRProcessor:
         _processor = OCRProcessor()
     return _processor
 
-
-# ── Request / Response models ──────────────────────────────────────────────────
-
 class ProcessTextRequest(BaseModel):
     text: str
     document_type: Optional[str] = None
-
 
 class ProcessResult(BaseModel):
     document_type: str
@@ -58,16 +52,12 @@ class ProcessResult(BaseModel):
     errors: list
     rule_result: Optional[dict] = None
 
-
-# ── Endpoints ──────────────────────────────────────────────────────────────────
-
 @router.post("/postprocess", response_model=ProcessResult)
 async def postprocess_text(req: ProcessTextRequest):
     """Run the post-processing pipeline on the supplied raw OCR text."""
     processor = _get_processor()
     result = processor.process(req.text, document_type=req.document_type)
     return result.to_dict()
-
 
 @router.post("/postprocess/{document_id}", response_model=ProcessResult)
 async def postprocess_document(
@@ -84,7 +74,7 @@ async def postprocess_document(
             detail=f"Document OCR is not completed (status: {doc.get('status')}).",
         )
 
-    # Try DB first (new path), then fall back to legacy result file
+    
     ocr_blob = db_get_ocr_blob(document_id)
     if ocr_blob:
         raw_text = decrypt_text(ocr_blob)
@@ -98,12 +88,10 @@ async def postprocess_document(
     result = processor.process(raw_text, document_type=document_type)
     return result.to_dict()
 
-
 @router.get("/schemas")
 async def list_schemas():
     """Return all registered schema types and their field definitions."""
     return db_get_all_schemas()
-
 
 @router.put("/schemas/{doc_type}")
 async def save_schema(doc_type: str, schema: dict):
@@ -121,14 +109,13 @@ async def save_schema(doc_type: str, schema: dict):
 
     schema_json = json.dumps(schema, indent=2, ensure_ascii=False)
 
-    # Persist in DB — this is the sole source of truth
+    
     db_upsert_schema(doc_type, schema_json)
 
-    # Reload the in-memory processor cache from DB
+    
     _get_processor().reload_schemas()
 
     return {"saved": True, "document_type": doc_type}
-
 
 @router.delete("/schemas/{doc_type}")
 async def delete_schema(doc_type: str):
@@ -137,7 +124,6 @@ async def delete_schema(doc_type: str):
         raise HTTPException(status_code=404, detail=f"Schema '{doc_type}' not found.")
     _get_processor().reload_schemas()
     return {"deleted": True, "document_type": doc_type}
-
 
 @router.post("/schemas/reload")
 async def reload_schemas():

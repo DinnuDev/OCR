@@ -14,7 +14,6 @@ import { ThemeProvider, useTheme } from "./contexts/ThemeContext.jsx";
 import "./index.css";
 import { persistor, store } from "./store/index.js";
 
-// Configure PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 const queryClient = new QueryClient({

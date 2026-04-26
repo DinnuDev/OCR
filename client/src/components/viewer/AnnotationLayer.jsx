@@ -28,10 +28,9 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
   const [history, setHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
 
-  // Initialize Fabric canvas
   useEffect(() => {
     const initFabric = async () => {
-      // Dynamically import fabric to avoid SSR issues
+
       const { fabric } = await import("fabric");
 
       if (canvasRef.current && !fabricRef.current) {
@@ -42,7 +41,6 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
           isDrawingMode: mode === "freehand",
         });
 
-        // Load saved annotations
         const saved = loadAnnotations(documentId);
         if (saved && saved[pageNumber]) {
           fabricRef.current.loadFromJSON(saved[pageNumber], () => {
@@ -50,7 +48,6 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
           });
         }
 
-        // Save state on modifications
         fabricRef.current.on("object:added", saveState);
         fabricRef.current.on("object:modified", saveState);
         fabricRef.current.on("object:removed", saveState);
@@ -65,10 +62,9 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
         fabricRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [documentId]);
 
-  // Update canvas dimensions
   useEffect(() => {
     if (fabricRef.current && width && height) {
       fabricRef.current.setDimensions({ width, height });
@@ -76,7 +72,6 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
     }
   }, [width, height]);
 
-  // Update drawing mode based on selected tool
   useEffect(() => {
     if (!fabricRef.current) return;
 
@@ -146,15 +141,14 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
     });
   };
 
-  // Handle mode changes to add appropriate objects
   useEffect(() => {
     if (!mode || !fabricRef.current) return;
 
     switch (mode) {
       case "rectangle": {
-        // User clicks canvas to add
+
         const handleRectClick = (e) => {
-          if (e.target) return; // Don't add if clicking existing object
+          if (e.target) return; 
           addRectangle();
         };
         fabricRef.current.on("mouse:down", handleRectClick);
@@ -182,7 +176,7 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
       default:
         break;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [mode, color]);
 
   const handleUndo = () => {
@@ -224,7 +218,6 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
     saveAnnotations(documentId, saved);
   };
 
-  // Expose methods via ref
   useImperativeHandle(ref, () => ({
     clear: handleClear,
     save: handleSave,

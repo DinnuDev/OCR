@@ -52,12 +52,12 @@ export default function ViewerToolbar({
   scale,
   currentPage,
   totalPages,
-  // rotation, // Available for future use
+
   annotationMode,
   thumbnailsVisible,
   onZoomIn,
   onZoomOut,
-  // onZoomReset, // Available for future use
+
   onFitWidth,
   onFitPage,
   onScaleChange,
@@ -89,7 +89,6 @@ export default function ViewerToolbar({
     }
   };
 
-  // Update page input when currentPage changes
   if (pageInput !== currentPage && document.activeElement?.type !== "number") {
     setPageInput(currentPage);
   }
@@ -116,7 +115,7 @@ export default function ViewerToolbar({
 
   return (
     <div className="viewer-toolbar">
-      {/* Left: Thumbnails Toggle & Page Navigation */}
+
       <Space size="small">
         <Tooltip
           title={thumbnailsVisible ? "Hide thumbnails" : "Show thumbnails"}
@@ -165,7 +164,6 @@ export default function ViewerToolbar({
         </Tooltip>
       </Space>
 
-      {/* Center: Zoom Controls */}
       <Space size="small">
         <Tooltip title="Zoom out (Ctrl+-)">
           <Button
@@ -225,7 +223,6 @@ export default function ViewerToolbar({
         </Tooltip>
       </Space>
 
-      {/* Right: Tools */}
       <Space size="small">
         <Tooltip title="Rotate (R)">
           <Button

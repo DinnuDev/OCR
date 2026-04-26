@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { validateMfa } from "../services/authService";
-import "./MFASetup.css"; // reuse identical layout styles
+import "./MFASetup.css"; 
 
 const { Title, Text, Paragraph } = Typography;
 

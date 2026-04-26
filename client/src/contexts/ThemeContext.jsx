@@ -6,7 +6,7 @@ export function ThemeProvider({ children }) {
   const [isDark, setIsDarkRaw] = useState(() => {
     try {
       const saved = localStorage.getItem("ocr-theme");
-      return saved !== null ? saved === "dark" : true; // dark by default
+      return saved !== null ? saved === "dark" : true; 
     } catch {
       return true;
     }
@@ -21,10 +21,9 @@ export function ThemeProvider({ children }) {
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
   }, [isDark]);
 
-  // Apply immediately on mount
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   return (

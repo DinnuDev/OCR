@@ -87,8 +87,6 @@ const STAT_CARDS = [
   { key: "thisWeek",  label: "This Week",        icon: UploadOutlined,      accent: "#722ed1", cls: "stat-card-purple", bg: "rgba(114,46,209,0.12)" },
 ];
 
-// ── Onboarding Empty State ────────────────────────────────────────────────────
-
 function OnboardingEmpty({ onUpload }) {
   return (
     <Card className="dash-onboarding-card">
@@ -119,8 +117,6 @@ function OnboardingEmpty({ onUpload }) {
     </Card>
   );
 }
-
-// ── Engine Status Card ────────────────────────────────────────────────────────
 
 function EngineStatusCard({ healthStatus, loading }) {
   const isOnline = healthStatus?.status === "healthy";
@@ -181,8 +177,6 @@ function EngineStatusCard({ healthStatus, loading }) {
     </Card>
   );
 }
-
-// ── Main Dashboard ────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -330,7 +324,7 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-page">
-      {/* Hero Banner */}
+
       <div className="dash-hero">
         <div className="dash-hero-orb dash-hero-orb-1" />
         <div className="dash-hero-orb dash-hero-orb-2" />
@@ -371,7 +365,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Health Alerts */}
       {healthIssues.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
           {healthIssues.map((issue, i) => (
@@ -386,7 +379,7 @@ export default function Dashboard() {
         <OnboardingEmpty onUpload={() => setUploadModalOpen(true)} />
       ) : (
         <>
-          {/* KPI Stat Cards */}
+
           <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
             {STAT_CARDS.map((card) => {
               const Icon = card.icon;
@@ -416,7 +409,6 @@ export default function Dashboard() {
             })}
           </Row>
 
-          {/* Main Content */}
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={16}>
               <Card
@@ -544,7 +536,6 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* Upload Modal */}
       <Modal
         title="Upload Documents"
         open={uploadModalOpen}

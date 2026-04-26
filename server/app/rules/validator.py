@@ -12,8 +12,6 @@ from typing import Any, Dict, Set
 
 from .engine import SUPPORTED_OPERATORS
 
-# ── Public validators ─────────────────────────────────────────────────────────
-
 def validate_conditions(cond: Any, depth: int = 0) -> None:
     """
     Recursively validate a condition dict.
@@ -48,7 +46,7 @@ def validate_conditions(cond: Any, depth: int = 0) -> None:
             validate_conditions(child, depth + 1)
         return
 
-    # Leaf condition
+    
     for key in ("field", "operator", "value"):
         if key not in cond:
             raise ValueError(f"Leaf condition missing key '{key}' at depth {depth}")
@@ -62,7 +60,6 @@ def validate_conditions(cond: Any, depth: int = 0) -> None:
             f"Unsupported operator {op!r} at depth {depth}. "
             f"Supported: {sorted(SUPPORTED_OPERATORS)}"
         )
-
 
 def validate_rule(rule: Dict[str, Any]) -> None:
     """

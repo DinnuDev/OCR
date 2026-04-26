@@ -3,7 +3,7 @@ import { forwardRef, useCallback, useEffect, useState } from "react";
 
 const TiffRenderer = forwardRef(function TiffRenderer(
   { file, page = 1, scale, onLoad, onError },
-  ref, // eslint-disable-line no-unused-vars
+  ref, 
 ) {
   const [loading, setLoading] = useState(true);
   const [pages, setPages] = useState([]);
@@ -11,10 +11,9 @@ const TiffRenderer = forwardRef(function TiffRenderer(
 
   const decodeTiff = useCallback(async (arrayBuffer) => {
     try {
-      // Dynamically import utif
+
       const UTIF = await import("utif");
 
-      // Decode TIFF
       const ifds = UTIF.decode(arrayBuffer);
 
       if (!ifds || ifds.length === 0) {
@@ -28,7 +27,6 @@ const TiffRenderer = forwardRef(function TiffRenderer(
         UTIF.decodeImage(arrayBuffer, ifd);
         const rgba = UTIF.toRGBA8(ifd);
 
-        // Create canvas and draw image data
         const canvas = document.createElement("canvas");
         canvas.width = ifd.width;
         canvas.height = ifd.height;
@@ -61,14 +59,14 @@ const TiffRenderer = forwardRef(function TiffRenderer(
         let arrayBuffer;
 
         if (typeof file === "string") {
-          // Fetch from URL
+
           const response = await fetch(file);
           if (!response.ok) {
             throw new Error(`Failed to fetch TIFF: ${response.statusText}`);
           }
           arrayBuffer = await response.arrayBuffer();
         } else if (file instanceof File || file instanceof Blob) {
-          // Read from File/Blob
+
           arrayBuffer = await file.arrayBuffer();
         } else if (file instanceof ArrayBuffer) {
           arrayBuffer = file;

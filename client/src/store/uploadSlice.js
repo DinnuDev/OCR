@@ -18,11 +18,6 @@ const uploadSlice = createSlice({
       state.queue = state.queue.filter((f) => f.uid !== uid);
     },
 
-    /**
-     * Called on app startup: any entry stuck in "uploading" had its XHR
-     * interrupted (browser closed / refresh during the network transfer).
-     * These cannot be resumed, so mark them as interrupted.
-     */
     markInterrupted(state) {
       state.queue.forEach((f) => {
         if (f.status === "uploading") f.status = "interrupted";

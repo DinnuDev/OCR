@@ -9,9 +9,6 @@ clean_data(data, schema) -> dict
 import re
 from typing import Any, Dict, List, Optional, Union
 
-
-# ── Public interface ───────────────────────────────────────────────────────────
-
 def clean_data(data: Dict[str, Any], schema: dict) -> Dict[str, Any]:
     """
     Coerce each field in *data* to the type declared in *schema*.
@@ -47,9 +44,6 @@ def clean_data(data: Dict[str, Any], schema: dict) -> Dict[str, Any]:
 
     return cleaned
 
-
-# ── Private helpers ────────────────────────────────────────────────────────────
-
 _DEFAULT_DATE_FORMATS = [
     "%d/%m/%Y",
     "%m/%d/%Y",
@@ -62,7 +56,6 @@ _DEFAULT_DATE_FORMATS = [
     "%d.%m.%Y",
     "%Y/%m/%d",
 ]
-
 
 def _parse_date(raw: str, extra_formats: List[str]) -> Optional[str]:
     """
@@ -87,7 +80,6 @@ def _parse_date(raw: str, extra_formats: List[str]) -> Optional[str]:
             continue
     return None
 
-
 def _parse_number(raw: str) -> Optional[Union[int, float]]:
     """
     Parse a raw currency / numeric string into a Python number.
@@ -105,15 +97,15 @@ def _parse_number(raw: str) -> Optional[Union[int, float]]:
         ``int`` if the value has no fractional part, ``float`` otherwise,
         or ``None`` if parsing fails.
     """
-    # Remove currency symbols and whitespace
+    
     clean = re.sub(r"[^\d.,\-]", "", raw.strip())
 
-    # Handle Indian lakh notation (e.g. "1,23,456" or "12,34,567.50")
-    # Detect: groups of 2 digits after the first group
+    
+    
     if re.match(r"^\d{1,2}(?:,\d{2})+(?:,\d{3})?(?:\.\d+)?$", clean):
         clean = clean.replace(",", "")
     else:
-        # Standard thousands: remove commas only when grouped in 3s
+        
         clean = re.sub(r"(?<=\d),(?=\d{3}(?:[,.]|$))", "", clean)
 
     try:
@@ -121,7 +113,6 @@ def _parse_number(raw: str) -> Optional[Union[int, float]]:
         return int(num) if num == int(num) else num
     except (ValueError, TypeError):
         return None
-
 
 def _clean_string(raw: str) -> str:
     """

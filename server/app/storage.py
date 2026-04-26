@@ -15,11 +15,9 @@ from .database import (
     db_update_document,
 )
 
-
 def load_documents() -> dict:
     """Return all documents as {id: metadata_dict}."""
     return {d["id"]: d for d in db_list_documents()}
-
 
 def save_documents(documents: dict) -> None:
     """Persist a full documents dict (legacy callers update status then re-save).
@@ -33,22 +31,19 @@ def save_documents(documents: dict) -> None:
         if updates:
             db_update_document(doc_id, **updates)
 
-
 def get_doc_or_404(documents: dict, doc_id: str) -> dict:
     """Return the document dict or raise a 404 HTTPException."""
     if doc_id in documents:
         return documents[doc_id]
-    # Also query the DB directly in case `documents` is a stale snapshot
+    
     doc = db_get_document(doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return doc
 
-
 def result_path(doc_id: str) -> Path:
     """Legacy path helper — OCR text is now stored in the DB."""
     return RESULT_DIR / f"{doc_id}.txt"
-
 
 def format_file_size(size_bytes: int) -> str:
     """Convert a byte count to a human-readable size string."""

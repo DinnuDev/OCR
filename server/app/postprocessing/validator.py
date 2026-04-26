@@ -9,7 +9,6 @@ Validator.validate(data, schema) -> (bool, list[str])
 import re
 from typing import Any, Dict, List, Tuple
 
-
 class Validator:
     """
     Two-layer validator:
@@ -23,7 +22,7 @@ class Validator:
        library is absent the first two checks still run (graceful degradation).
     """
 
-    # ── Public interface ───────────────────────────────────────────────────────
+    
 
     def validate(
         self, data: Dict[str, Any], schema: dict
@@ -42,18 +41,18 @@ class Validator:
         errors: List[str] = []
         fields: dict = schema.get("fields", {})
 
-        # Layer 1: required + pattern
+        
         for field_name, spec in fields.items():
             value = data.get(field_name)
             errors.extend(self._validate_field(field_name, value, spec))
 
-        # Layer 2: jsonschema (optional dependency)
+        
         if not errors:
             errors.extend(self._jsonschema_validate(data, schema))
 
         return (len(errors) == 0, errors)
 
-    # ── Private helpers ────────────────────────────────────────────────────────
+    
 
     def _validate_field(
         self, name: str, value: Any, spec: dict
@@ -74,7 +73,7 @@ class Validator:
         required = spec.get("required", False)
         if required and (value is None or str(value).strip() == ""):
             field_errors.append(f"Required field '{name}' is missing or empty.")
-            # No point doing a pattern check on a missing value
+            
             return field_errors
 
         pattern = spec.get("pattern")
@@ -104,7 +103,7 @@ class Validator:
             List of JSON Schema validation error messages.
         """
         try:
-            import jsonschema  # type: ignore
+            import jsonschema  
         except ImportError:
             return []
 
@@ -153,7 +152,7 @@ class Validator:
             if json_type:
                 prop["type"] = json_type
 
-            # Re-apply pattern constraint at JSON Schema level as well
+            
             pattern = spec.get("pattern")
             if pattern:
                 prop["pattern"] = pattern

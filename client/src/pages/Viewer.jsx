@@ -50,30 +50,27 @@ export default function Viewer() {
   const [showOcrPanel, setShowOcrPanel] = useState(true);
   const [extractedText, setExtractedText] = useState({});
   const [fileUrl, setFileUrl] = useState(null);
-  const [fileBlobUrl, setFileBlobUrl] = useState(null); // revokable blob URL
+  const [fileBlobUrl, setFileBlobUrl] = useState(null); 
   const [error, setError] = useState(null);
 
-  // Extraction state
   const [schemas, setSchemas] = useState({});
   const [selectedSchema, setSelectedSchema] = useState(null);
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState(null);
   const [extractError, setExtractError] = useState(null);
-  // activeField: { key, value } — the extraction field whose value is highlighted in the doc
+
   const [activeField, setActiveField] = useState(null);
-  // Incrementing version — bumped on every field click so the viewer always re-navigates
-  // even when the same field (same highlightText value) is clicked after scrolling away.
+
   const [highlightVersion, setHighlightVersion] = useState(0);
-  // Per-field candidate selection: key → chosen candidate string
+
   const [fieldSelections, setFieldSelections] = useState({});
 
-  // Load document info and fetch file as an authenticated blob URL
   useEffect(() => {
     let revoked = false;
     const loadDocument = async () => {
       setLoading(true);
       setError(null);
-      // Revoke any previous blob URL to avoid memory leaks
+
       setFileBlobUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return null;
@@ -83,7 +80,7 @@ export default function Viewer() {
         const doc = await getDocument(id);
         if (doc) {
           setDocument(doc);
-          // Fetch the file with auth and expose it as a temporary blob URL
+
           const blobUrl = await fetchDocumentFile(id);
           if (!revoked) {
             setFileBlobUrl(blobUrl);
@@ -103,7 +100,7 @@ export default function Viewer() {
 
     loadDocument();
     return () => {
-      // Revoke blob URL on unmount or when id changes
+
       revoked = true;
       setFileBlobUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -112,14 +109,12 @@ export default function Viewer() {
     };
   }, [id]);
 
-  // Load available schemas once
   useEffect(() => {
     getSchemas()
       .then((data) => setSchemas(data))
-      .catch(() => {}); // non-critical — extraction just won't be available
+      .catch(() => {}); 
   }, []);
 
-  // Load OCR text
   useEffect(() => {
     const loadOCR = async () => {
       setOcrLoading(true);
@@ -128,7 +123,6 @@ export default function Viewer() {
         setOcrText(res.data.text || "");
         setOcrStatus(res.data.status || "pending");
 
-        // If still processing, poll for updates
         if (res.data.status === "processing") {
           const pollOCR = setInterval(async () => {
             const pollRes = await getOCR(id);
@@ -139,7 +133,6 @@ export default function Viewer() {
             }
           }, 800);
 
-          // Clear interval on unmount
           return () => clearInterval(pollOCR);
         }
       } catch (err) {
@@ -155,7 +148,6 @@ export default function Viewer() {
     }
   }, [id, document]);
 
-  // Sync per-field selections whenever a new extraction result arrives
   useEffect(() => {
     if (!extractResult) return;
     const initial = {};
@@ -165,7 +157,6 @@ export default function Viewer() {
     setFieldSelections(initial);
   }, [extractResult]);
 
-  // Run extraction for this document
   const handleExtract = async () => {
     if (ocrStatus !== "completed") {
       message.warning("OCR must complete before extracting");
@@ -185,12 +176,10 @@ export default function Viewer() {
     }
   };
 
-  // Handle text extraction from viewer
   const handleTextExtracted = useCallback((text, pageNum) => {
     setExtractedText((prev) => ({ ...prev, [pageNum]: text }));
   }, []);
 
-  // Handle text selection from TextSelectionLayer
   const handleTextSelected = useCallback((selectedText) => {
     if (selectedText) {
       message.info(
@@ -199,7 +188,6 @@ export default function Viewer() {
     }
   }, []);
 
-  // Re-process OCR
   const handleReprocessOCR = async () => {
     setOcrLoading(true);
     try {
@@ -213,7 +201,6 @@ export default function Viewer() {
     }
   };
 
-  // Copy OCR text to clipboard
   const handleCopyText = () => {
     if (ocrText) {
       navigator.clipboard
@@ -278,7 +265,7 @@ export default function Viewer() {
         flexDirection: "column",
       }}
     >
-      {/* Header */}
+
       <div
         style={{
           marginBottom: 16,
@@ -311,9 +298,8 @@ export default function Viewer() {
         </Space>
       </div>
 
-      {/* Main Content */}
       <div className="viewer-container" style={{ flex: 1 }}>
-        {/* Document Viewer */}
+
         {fileUrl ? (
           <UnifiedViewer
             file={fileUrl}
@@ -347,7 +333,6 @@ export default function Viewer() {
           </div>
         )}
 
-        {/* OCR Panel */}
         {showOcrPanel && (
           <div className="ocr-panel">
             <div className="ocr-panel-header">
@@ -427,7 +412,7 @@ export default function Viewer() {
                     ),
                     children: (
                       <div className="extract-panel">
-                        {/* Schema selector + run */}
+
                         <div className="extract-controls">
                           <Select
                             placeholder="Auto-detect schema"

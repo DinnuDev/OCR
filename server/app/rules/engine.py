@@ -21,9 +21,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-# ── Operator registry ─────────────────────────────────────────────────────────
-# Pre-bound to avoid dynamic lookup on every condition evaluation.
-
 _OP_MAP: Dict[str, Callable[[Any, Any], bool]] = {
     ">":       operator.gt,
     "<":       operator.lt,
@@ -40,27 +37,21 @@ _OP_MAP: Dict[str, Callable[[Any, Any], bool]] = {
 
 SUPPORTED_OPERATORS = set(_OP_MAP.keys())
 
-
-# ── Data structures ───────────────────────────────────────────────────────────
-
 @dataclass(slots=True)
 class LeafCondition:
     """A single field comparison, pre-bound for fast execution."""
     field:    str
     operator: str
     value:    Any
-    op_fn:    Callable[[Any, Any], bool]   # pre-bound operator function
-
+    op_fn:    Callable[[Any, Any], bool]   
 
 @dataclass(slots=True)
 class GroupCondition:
     """A nested AND ('all') or OR ('any') group."""
-    mode:       str                        # 'all' | 'any'
-    children:   List["AnyCondition"]       # pre-compiled children
-
+    mode:       str                        
+    children:   List["AnyCondition"]       
 
 AnyCondition = LeafCondition | GroupCondition
-
 
 @dataclass
 class CompiledRule:
@@ -70,13 +61,10 @@ class CompiledRule:
     document_type: str
     priority:      int
     actions:       Dict[str, Any]
-    condition:     AnyCondition            # root of compiled tree
+    condition:     AnyCondition            
     version:       int = 0
     is_active:     bool = True
-    raw_conditions: Dict = field(default_factory=dict)   # kept for metadata
-
-
-# ── Compilation ───────────────────────────────────────────────────────────────
+    raw_conditions: Dict = field(default_factory=dict)   
 
 def compile_rules(rules: List[dict]) -> List[CompiledRule]:
     """
@@ -100,7 +88,6 @@ def compile_rules(rules: List[dict]) -> List[CompiledRule]:
     compiled.sort(key=lambda r: r.priority)
     return compiled
 
-
 def _compile_one(raw: dict) -> CompiledRule:
     conditions_raw: dict = raw.get("conditions") or {}
     if not conditions_raw:
@@ -120,7 +107,6 @@ def _compile_one(raw: dict) -> CompiledRule:
         raw_conditions=conditions_raw,
     )
 
-
 def _compile_condition(cond: dict) -> AnyCondition:
     """Recursively compile a condition dict into a typed tree."""
     if "all" in cond:
@@ -135,7 +121,7 @@ def _compile_condition(cond: dict) -> AnyCondition:
             raise ValueError("'any' group must have at least one condition")
         return GroupCondition(mode="any", children=children)
 
-    # Leaf condition
+    
     required = {"field", "operator", "value"}
     missing = required - cond.keys()
     if missing:
@@ -152,9 +138,6 @@ def _compile_condition(cond: dict) -> AnyCondition:
         value=cond["value"],
         op_fn=op_fn,
     )
-
-
-# ── Evaluation ────────────────────────────────────────────────────────────────
 
 def _coerce(actual: Any, expected: Any) -> Any:
     """
@@ -176,9 +159,7 @@ def _coerce(actual: Any, expected: Any) -> Any:
         return str(actual)
     return actual
 
-
 TraceEntry = Dict[str, Any]
-
 
 def _eval_condition(
     cond: AnyCondition,
@@ -214,14 +195,14 @@ def _eval_condition(
         })
         return result
 
-    # GroupCondition
+    
     results: List[bool] = []
     for child in cond.children:
         child_result = _eval_condition(child, data, trace)
         results.append(child_result)
-        # Short-circuit AND on first False, OR on first True
+        
         if cond.mode == "all" and not child_result:
-            # Fill remaining trace entries as skipped
+            
             break
         if cond.mode == "any" and child_result:
             break
@@ -229,7 +210,6 @@ def _eval_condition(
     if cond.mode == "all":
         return all(results)
     return any(results)
-
 
 def _eval_rule(
     compiled: CompiledRule,
@@ -239,9 +219,6 @@ def _eval_rule(
     trace: List[TraceEntry] = []
     matched = _eval_condition(compiled.condition, data, trace)
     return matched, trace
-
-
-# ── High-level evaluation entry point ────────────────────────────────────────
 
 def evaluate_rules(
     document_type: str,
@@ -288,14 +265,11 @@ def evaluate_rules(
             if mode == "FIRST_MATCH":
                 break
         else:
-            # Include non-matched in ALL_MATCH mode for full transparency
+            
             if mode == "ALL_MATCH":
                 results.append(entry)
 
     return {"matched_rules": results, "mode": mode}
-
-
-# ── Stateful wrapper with per-doc-type cache ──────────────────────────────────
 
 class RuleEngine:
     """
@@ -307,7 +281,7 @@ class RuleEngine:
     def __init__(self) -> None:
         import threading
         self._cache: Dict[str, Tuple[int, List[CompiledRule]]] = {}
-        # cache maps doc_type → (max_version, compiled_rules)
+        
         self._lock = threading.Lock()
 
     def load_and_compile(

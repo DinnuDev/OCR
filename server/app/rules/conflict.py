@@ -13,8 +13,6 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# ── Action weight table (ACTION_WEIGHTED strategy) ────────────────────────────
-
 _DEFAULT_ACTION_WEIGHTS: Dict[str, int] = {
     "reject":        3,
     "manual_review": 2,
@@ -29,7 +27,6 @@ SUPPORTED_STRATEGIES = {
     "MOST_SPECIFIC_RULE",
     "COMBINE_ACTIONS",
 }
-
 
 def resolve_conflicts(
     matched_rules: List[Dict[str, Any]],
@@ -71,7 +68,7 @@ def resolve_conflicts(
             "explanation":   [{"selected_rule": rule["rule_id"], "reason": "only matching rule"}],
         }
 
-    # Multiple matches — resolve
+    
     if strategy == "PRIORITY_BASED":
         return _priority_based(only_matched, matched_rules)
     if strategy == "ACTION_WEIGHTED":
@@ -81,18 +78,15 @@ def resolve_conflicts(
     if strategy == "COMBINE_ACTIONS":
         return _combine_actions(only_matched, matched_rules)
 
-    # Unknown strategy → fall back to priority
+    
     logger.warning("Unknown conflict strategy %r — falling back to PRIORITY_BASED", strategy)
     return _priority_based(only_matched, matched_rules)
-
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _primary_action(rule: Dict[str, Any]) -> Optional[str]:
     """Extract the primary ``decision`` action from a rule's actions dict."""
     actions = rule.get("actions") or {}
     if isinstance(actions, dict):
-        # Prefer explicit "decision" key; fall back to first value
+        
         if "decision" in actions:
             return actions["decision"]
         first = next(iter(actions.values()), None)
@@ -101,13 +95,9 @@ def _primary_action(rule: Dict[str, Any]) -> Optional[str]:
         return actions
     return None
 
-
 def _condition_count(rule: Dict[str, Any]) -> int:
     """Count leaf conditions in the evaluation trace (specificity proxy)."""
     return len(rule.get("evaluation_trace", []))
-
-
-# ── Strategy implementations ──────────────────────────────────────────────────
 
 def _priority_based(
     matched: List[Dict[str, Any]],
@@ -135,7 +125,6 @@ def _priority_based(
         "explanation":   explanation,
         "winning_rule":  winner["rule_id"],
     }
-
 
 def _action_weighted(
     matched: List[Dict[str, Any]],
@@ -174,7 +163,6 @@ def _action_weighted(
         "winning_rule":  winner["rule_id"],
     }
 
-
 def _most_specific(
     matched: List[Dict[str, Any]],
     all_rules: List[Dict[str, Any]],
@@ -203,7 +191,6 @@ def _most_specific(
         "explanation":   explanation,
         "winning_rule":  winner["rule_id"],
     }
-
 
 def _combine_actions(
     matched: List[Dict[str, Any]],

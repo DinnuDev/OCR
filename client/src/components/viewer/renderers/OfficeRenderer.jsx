@@ -8,7 +8,7 @@ import { forwardRef, useEffect, useState } from "react";
 
 const OfficeRenderer = forwardRef(function OfficeRenderer(
   { file, scale, onLoad, onError },
-  ref, // eslint-disable-line no-unused-vars
+  ref, 
 ) {
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState(null);
@@ -38,11 +38,9 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
           throw new Error("Invalid file input");
         }
 
-        // Determine file type
         const ext = fileName.split(".").pop()?.toLowerCase();
         setFileType(ext);
 
-        // Handle DOCX with mammoth
         if (ext === "docx" || ext === "doc") {
           const mammoth = await import("mammoth");
           const result = await mammoth.convertToHtml({ arrayBuffer });
@@ -53,9 +51,9 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
           });
           onLoad?.({ numPages: 1, width: 800, height: 1000 });
         }
-        // Handle XLSX (basic display)
+
         else if (ext === "xlsx" || ext === "xls") {
-          // For now, show a placeholder - full implementation would use SheetJS
+
           setContent({
             type: "unsupported",
             message:
@@ -63,7 +61,7 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
           });
           onLoad?.({ numPages: 1, width: 800, height: 600 });
         }
-        // Handle PPTX
+
         else if (ext === "pptx" || ext === "ppt") {
           setContent({
             type: "unsupported",
@@ -117,7 +115,6 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
     return <Empty description="No content available" />;
   }
 
-  // Render HTML content (DOCX)
   if (content.type === "html") {
     return (
       <div
@@ -148,7 +145,6 @@ const OfficeRenderer = forwardRef(function OfficeRenderer(
     );
   }
 
-  // Show unsupported message
   if (content.type === "unsupported") {
     const icons = {
       xlsx: <FileExcelOutlined style={{ fontSize: 64, color: "#52c41a" }} />,

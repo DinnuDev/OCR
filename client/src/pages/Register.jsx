@@ -13,16 +13,14 @@ export default function Register() {
   const { token } = useAuth();
   const [form] = Form.useForm();
 
-  const [status, setStatus] = useState(null); // null | "available" | "taken"
+  const [status, setStatus] = useState(null); 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Already logged in → go home
   useEffect(() => {
     if (token) navigate("/", { replace: true });
   }, [token, navigate]);
 
-  // Check whether first-run setup is still possible
   useEffect(() => {
     getAuthStatus()
       .then(({ configured }) => setStatus(configured ? "taken" : "available"))
@@ -46,7 +44,7 @@ export default function Register() {
     <div className="register-page">
       <div className="register-glow" />
       <Card className="register-card" bordered={false}>
-        {/* Header */}
+
         <div className="register-header">
           <div className="register-logo">
             <SafetyOutlined />

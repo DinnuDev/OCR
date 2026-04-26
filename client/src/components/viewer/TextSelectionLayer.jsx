@@ -8,18 +8,14 @@ import { useCallback, useRef, useState } from "react";
 
 const { Text } = Typography;
 
-/**
- * TextSelectionLayer - Allows users to select areas of the document
- * and extract/highlight text within those regions
- */
 export default function TextSelectionLayer({
   width,
   height,
-  // scale - Reserved for future scaling features
-  mode, // 'select' | 'highlight' | null
+
+  mode, 
   onTextSelected,
   ocrText = "",
-  // documentId - Reserved for persisting highlights
+
   pageNumber = 1,
 }) {
   const [isSelecting, setIsSelecting] = useState(false);
@@ -30,7 +26,6 @@ export default function TextSelectionLayer({
   const containerRef = useRef(null);
   const startPosRef = useRef({ x: 0, y: 0 });
 
-  // Get position relative to container
   const getRelativePosition = useCallback((e) => {
     if (!containerRef.current) return { x: 0, y: 0 };
     const rect = containerRef.current.getBoundingClientRect();
@@ -40,7 +35,6 @@ export default function TextSelectionLayer({
     };
   }, []);
 
-  // Start selection
   const handleMouseDown = useCallback(
     (e) => {
       if (!mode) return;
@@ -61,7 +55,6 @@ export default function TextSelectionLayer({
     [mode, getRelativePosition],
   );
 
-  // Update selection while dragging
   const handleMouseMove = useCallback(
     (e) => {
       if (!isSelecting || !mode) return;
@@ -79,7 +72,6 @@ export default function TextSelectionLayer({
     [isSelecting, mode, getRelativePosition],
   );
 
-  // End selection
   const handleMouseUp = useCallback(
     (e) => {
       if (!isSelecting || !mode) return;
@@ -92,7 +84,7 @@ export default function TextSelectionLayer({
         setShowPopover(true);
 
         if (mode === "highlight") {
-          // Add to highlights
+
           const newSelection = {
             ...selection,
             id: Date.now(),
@@ -108,19 +100,15 @@ export default function TextSelectionLayer({
     [isSelecting, mode, selection, getRelativePosition, pageNumber],
   );
 
-  // Extract text from the selected region
   const extractTextFromSelection = useCallback(() => {
     if (!ocrText || !selection) return "";
 
-    // For now, return a portion of OCR text based on the selection area
-    // In a real implementation, this would use coordinates from the OCR engine
     const totalArea = width * height;
     const selectionArea = selection.width * selection.height;
     const selectionRatio = selectionArea / totalArea;
 
-    // Calculate approximate text portion
     const totalLength = ocrText.length;
-    const startRatio = (selection.y / height) * 0.8; // Approximate start position
+    const startRatio = (selection.y / height) * 0.8; 
     const extractLength = Math.max(
       50,
       Math.floor(totalLength * selectionRatio * 2),
@@ -132,7 +120,6 @@ export default function TextSelectionLayer({
     return extracted || "No text found in selected area";
   }, [ocrText, selection, width, height]);
 
-  // Copy selected text
   const handleCopySelection = useCallback(() => {
     const text = extractTextFromSelection();
     navigator.clipboard
@@ -148,7 +135,6 @@ export default function TextSelectionLayer({
     setSelection(null);
   }, [extractTextFromSelection, onTextSelected, selection]);
 
-  // Add highlight
   const handleAddHighlight = useCallback(() => {
     if (selection) {
       const newSelection = {
@@ -165,18 +151,15 @@ export default function TextSelectionLayer({
     setSelection(null);
   }, [selection, extractTextFromSelection, pageNumber]);
 
-  // Clear selection
   const handleClearSelection = useCallback(() => {
     setShowPopover(false);
     setSelection(null);
   }, []);
 
-  // Remove a highlight
   const removeHighlight = useCallback((id) => {
     setSelections((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
-  // Clear all highlights
   const clearAllHighlights = useCallback(() => {
     setSelections([]);
     message.info("All highlights cleared");
@@ -245,7 +228,7 @@ export default function TextSelectionLayer({
         }
       }}
     >
-      {/* Existing highlights */}
+
       {selections
         .filter((s) => s.pageNumber === pageNumber)
         .map((sel) => (
@@ -272,7 +255,6 @@ export default function TextSelectionLayer({
           />
         ))}
 
-      {/* Current selection */}
       {selection && selection.width > 0 && selection.height > 0 && (
         <div
           style={{
@@ -290,7 +272,6 @@ export default function TextSelectionLayer({
         />
       )}
 
-      {/* Selection popover */}
       {showPopover && selection && (
         <Popover
           content={popoverContent}
@@ -311,7 +292,6 @@ export default function TextSelectionLayer({
         </Popover>
       )}
 
-      {/* Mode indicator */}
       {mode && (
         <div
           style={{
@@ -333,7 +313,6 @@ export default function TextSelectionLayer({
         </div>
       )}
 
-      {/* Clear highlights button */}
       {selections.length > 0 && (
         <div
           style={{

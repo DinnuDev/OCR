@@ -26,7 +26,6 @@ from ..tasks import run_ocr_background
 
 router = APIRouter()
 
-
 @router.post("/upload")
 async def upload_file(
     background_tasks: BackgroundTasks,
@@ -76,13 +75,11 @@ async def upload_file(
         "message": "File uploaded successfully",
     }
 
-
 @router.get("/documents")
 async def list_documents():
     """Return all uploaded documents with their metadata."""
     docs = db_list_documents()
     return {"documents": docs, "total": len(docs)}
-
 
 @router.get("/document/{doc_id}")
 async def get_document(doc_id: str):
@@ -91,7 +88,6 @@ async def get_document(doc_id: str):
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return doc
-
 
 @router.get("/file/{doc_id}")
 async def get_file(doc_id: str):
@@ -111,7 +107,6 @@ async def get_file(doc_id: str):
         headers={"Content-Disposition": f'inline; filename="{doc["name"]}"'},
     )
 
-
 @router.delete("/document/{doc_id}")
 async def delete_document(doc_id: str):
     """Delete a document and all its data from the database."""
@@ -120,8 +115,6 @@ async def delete_document(doc_id: str):
         raise HTTPException(status_code=404, detail="Document not found")
     db_delete_document(doc_id)
     return {"message": "Document deleted successfully"}
-
-
 
 @router.post("/upload")
 async def upload_file(
@@ -179,19 +172,16 @@ async def upload_file(
         "message": "File uploaded successfully",
     }
 
-
 @router.get("/documents")
 async def list_documents():
     """Return a list of all uploaded documents with their metadata."""
     documents = load_documents()
     return {"documents": list(documents.values()), "total": len(documents)}
 
-
 @router.get("/document/{doc_id}")
 async def get_document(doc_id: str):
     """Return metadata for a single document."""
     return get_doc_or_404(load_documents(), doc_id)
-
 
 @router.get("/file/{doc_id}")
 async def get_file(doc_id: str):
@@ -199,7 +189,7 @@ async def get_file(doc_id: str):
     documents = load_documents()
 
     if doc_id not in documents:
-        # Fallback: scan uploads directory for a matching file
+        
         matches = list(UPLOAD_DIR.glob(f"{doc_id}.*"))
         if matches:
             fp = matches[0]
@@ -223,7 +213,6 @@ async def get_file(doc_id: str):
         media_type=doc.get("mime_type", "application/octet-stream"),
         headers={"Content-Disposition": f'inline; filename="{doc["name"]}"'},
     )
-
 
 @router.delete("/document/{doc_id}")
 async def delete_document(doc_id: str):

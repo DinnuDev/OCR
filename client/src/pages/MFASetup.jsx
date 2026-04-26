@@ -20,19 +20,17 @@ export default function MFASetup() {
   const [qrUri, setQrUri] = useState("");
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
-  const [step, setStep] = useState(0); // 0=scan, 1=verify
+  const [step, setStep] = useState(0); 
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState("");
 
-  // Redirect if we don't have a temp token
   useEffect(() => {
     if (!tempToken) {
       navigate("/login", { replace: true });
     }
   }, [tempToken, navigate]);
 
-  // Fetch QR code data
   useEffect(() => {
     if (!tempToken) return;
     getMfaSetup(tempToken)
@@ -74,7 +72,7 @@ export default function MFASetup() {
       <div className="mfa-page">
         <div className="mfa-glow" />
         <Card className="mfa-card" bordered={false}>
-          {/* Header */}
+
           <div className="mfa-header">
             <div className="mfa-logo">
               <SafetyOutlined />

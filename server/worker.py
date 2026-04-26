@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+
 """
 OCR Background Worker
 
@@ -16,7 +16,6 @@ import tempfile
 import time
 from pathlib import Path
 
-# Make `app.*` importable when running as: python server/worker.py
 sys.path.insert(0, str(Path(__file__).parent))
 
 from app.crypto import decrypt_bytes, encrypt_text
@@ -33,7 +32,6 @@ from app.database import (
 from app.ocr import check_tesseract_installed, run_ocr
 
 _POLL_INTERVAL: int = int(os.environ.get("WORKER_POLL_INTERVAL", "5"))
-
 
 def _process_one(job_id: str, doc_id: str, lang: str) -> None:
     """Process a single OCR job and update the database accordingly."""
@@ -65,7 +63,6 @@ def _process_one(job_id: str, doc_id: str, lang: str) -> None:
     db_set_ocr_result(doc_id, encrypt_text(text), "completed")
     db_complete_job(job_id)
     print(f"[WORKER] Done: job={job_id} doc={doc_id} ({len(text)} chars)")
-
 
 def run_worker() -> None:
     """Poll for OCR jobs indefinitely."""
@@ -99,7 +96,6 @@ def run_worker() -> None:
         except Exception as exc:
             print(f"[WORKER] Unexpected error: {exc}")
             time.sleep(_POLL_INTERVAL)
-
 
 if __name__ == "__main__":
     init_db()

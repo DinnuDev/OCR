@@ -13,7 +13,6 @@ import Viewer from "../pages/Viewer.jsx";
 import RuleBuilder from "../pages/RuleBuilder.jsx";
 import AppLayout from "./AppLayout.jsx";
 
-/** Redirects to /login when no valid access token is present. */
 function AuthGuard() {
   const { token, loading } = useAuth();
   if (loading) return <Spin fullscreen tip="Authenticating…" />;

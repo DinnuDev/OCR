@@ -85,19 +85,14 @@ export default function UploadPage() {
   const dispatch = useDispatch();
   const queue = useSelector((state) => state.upload.queue);
 
-  // Capture the queue at mount time so the resume effect can iterate the
-  // persisted state without a stale-closure warning.
   const queueAtMount = useRef(queue);
-  // Prevent double-polling in React StrictMode (effects run twice in dev).
+
   const polledSet = useRef(new Set());
 
-  // ── On mount: recover from a previous session ──────────────────────────
   useEffect(() => {
-    // Any entry stuck in "uploading" had its XHR killed by the refresh.
+
     dispatch(markInterrupted());
 
-    // Any entry in "processing" already has a server-side document ID —
-    // OCR was running but the tab was closed before it finished.
     queueAtMount.current
       .filter((f) => f.status === "processing" && f.documentId)
       .forEach((f) => {
@@ -126,15 +121,13 @@ export default function UploadPage() {
             );
           });
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [dispatch]);
 
-  // ── Upload a new file ───────────────────────────────────────────────────
   const processFile = useCallback(
     async (file) => {
       const uid = file.uid || `${Date.now()}-${Math.random()}`;
 
-      // Add to persisted queue immediately (no File object — not serialisable)
       dispatch(
         addFile({ uid, name: file.name, size: file.size, status: "uploading", percent: 0 })
       );
@@ -142,10 +135,9 @@ export default function UploadPage() {
       try {
         const result = await uploadDocument(
           file,
-          // onProgress: drives the progress bar throughout the whole lifecycle
+
           (percent) => dispatch(updateFile({ uid, percent })),
-          // onFileCreated: called as soon as the server assigns a document ID.
-          // We persist it immediately so a refresh during OCR can be resumed.
+
           (docId) =>
             dispatch(updateFile({ uid, documentId: docId, status: "processing" }))
         );
@@ -165,7 +157,7 @@ export default function UploadPage() {
   );
 
   const handleChange = (info) => {
-    // Only handle new files being added via drag/select
+
     if (info.file.status === undefined) {
       processFile(info.file);
     }
@@ -225,7 +217,7 @@ export default function UploadPage() {
 
   return (
     <div className="upload-page">
-      {/* ── Page header ── */}
+
       <div className="upload-page-header">
         <div className="upload-page-header-left">
           <div className="upload-page-icon-wrap">
@@ -248,7 +240,6 @@ export default function UploadPage() {
         )}
       </div>
 
-      {/* ── Full-width drop zone ── */}
       <Card className="upload-drop-card" styles={{ body: { padding: "20px" } }}>
         <Dragger {...uploadProps} className="upload-dragger">
           <div className="upload-dragger-inner">
@@ -270,9 +261,8 @@ export default function UploadPage() {
         </Dragger>
       </Card>
 
-      {/* ── Queue + info cards ── */}
       <Row gutter={[24, 24]} align="top">
-        {/* Queue — only rendered when there are files */}
+
         {queue.length > 0 && (
           <Col xs={24} xl={15}>
             <Card
@@ -354,10 +344,9 @@ export default function UploadPage() {
           </Col>
         )}
 
-        {/* Info cards — shift to full width when queue is empty */}
         <Col xs={24} xl={queue.length > 0 ? 9 : 24}>
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            {/* Supported formats */}
+
             <Card className="upload-info-card" title="Supported Formats" styles={{ body: { padding: "8px 16px 16px" } }}>
               <div className={`upload-formats-grid${queue.length === 0 ? " upload-formats-grid-wide" : ""}`}>
                 {supportedFormats.map((fmt) => (
@@ -372,7 +361,6 @@ export default function UploadPage() {
               </div>
             </Card>
 
-            {/* Tips */}
             <Card className="upload-info-card" title="Tips for Best Results" styles={{ body: { padding: "8px 16px 16px" } }}>
               <div className={`upload-tips-list${queue.length === 0 ? " upload-tips-list-wide" : ""}`}>
                 {[
@@ -389,7 +377,6 @@ export default function UploadPage() {
               </div>
             </Card>
 
-            {/* Limits */}
             <Card className="upload-info-card upload-limits-card" styles={{ body: { padding: "12px 16px" } }}>
               <div className="upload-limits-row">
                 <div className="upload-limit-item">

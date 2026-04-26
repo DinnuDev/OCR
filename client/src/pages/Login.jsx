@@ -13,16 +13,14 @@ export default function Login() {
   const { token } = useAuth();
   const [form] = Form.useForm();
 
-  const [configured, setConfigured] = useState(null); // null | true | false
+  const [configured, setConfigured] = useState(null); 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // If already logged in, redirect to dashboard
   useEffect(() => {
     if (token) navigate("/", { replace: true });
   }, [token, navigate]);
 
-  // Check whether the system is configured
   useEffect(() => {
     getAuthStatus()
       .then(({ configured: c }) => setConfigured(c))
@@ -50,7 +48,7 @@ export default function Login() {
     <div className="login-page">
       <div className="login-glow" />
       <Card className="login-card" bordered={false}>
-        {/* Header */}
+
         <div className="login-header">
           <div className="login-logo">
             <SafetyOutlined />
@@ -132,4 +130,3 @@ export default function Login() {
     </div>
   );
 }
-

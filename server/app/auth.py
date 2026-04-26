@@ -39,10 +39,8 @@ import bcrypt as _bcrypt
 
 from .config import DATA_DIR
 
-
-# ── Constants ──────────────────────────────────────────────────────────────────
-_ACCESS_TOKEN_TTL: int = 8 * 3600    # 8 hours
-_TEMP_TOKEN_TTL: int   = 5 * 60      # 5 minutes
+_ACCESS_TOKEN_TTL: int = 8 * 3600    
+_TEMP_TOKEN_TTL: int   = 5 * 60      
 _JWT_ALGORITHM: str    = "HS256"
 _APP_NAME: str         = "OCR Engine"
 
@@ -50,9 +48,6 @@ _JWT_SECRET_FILE: Path = DATA_DIR / ".jwt_secret"
 
 _jwt_secret: Optional[str] = None
 _jwt_lock = threading.Lock()
-
-
-# ── JWT secret ────────────────────────────────────────────────────────────────
 
 def get_jwt_secret() -> str:
     """Load or generate the JWT signing secret.
@@ -86,21 +81,14 @@ def get_jwt_secret() -> str:
             print("[WARN] Could not persist JWT secret — tokens will be invalid after restart.")
         return _jwt_secret
 
-
-# ── Passwords ─────────────────────────────────────────────────────────────────
-
 def hash_password(password: str) -> str:
     return _bcrypt.hashpw(password.encode(), _bcrypt.gensalt(rounds=12)).decode()
-
 
 def verify_password(plain: str, hashed: str) -> bool:
     try:
         return _bcrypt.checkpw(plain.encode(), hashed.encode())
     except Exception:
         return False
-
-
-# ── JWT helpers ───────────────────────────────────────────────────────────────
 
 def _make_token(username: str, token_type: str, ttl: int) -> str:
     payload = {
@@ -111,22 +99,16 @@ def _make_token(username: str, token_type: str, ttl: int) -> str:
     }
     return pyjwt.encode(payload, get_jwt_secret(), algorithm=_JWT_ALGORITHM)
 
-
 def create_access_token(username: str) -> str:
     return _make_token(username, "access", _ACCESS_TOKEN_TTL)
-
 
 def create_temp_token(username: str) -> str:
     """Short-lived token issued after password check, before MFA is satisfied."""
     return _make_token(username, "temp", _TEMP_TOKEN_TTL)
 
-
 def verify_token(token: str) -> dict:
     """Decode and validate a JWT.  Raises jwt.PyJWTError on failure."""
     return pyjwt.decode(token, get_jwt_secret(), algorithms=[_JWT_ALGORITHM])
-
-
-# ── User store (backed by SQLite DB) ─────────────────────────────────────────
 
 def load_users() -> dict:
     """Return all users from the DB as {username: user_dict}."""
@@ -136,27 +118,20 @@ def load_users() -> dict:
     except Exception:
         return {}
 
-
 def save_users(users: dict) -> None:
     """Persist all users to the DB."""
     from .database import db_save_users
     db_save_users(users)
 
-
 def get_user(username: str) -> Optional[dict]:
     return load_users().get(username)
-
 
 def first_run_needed() -> bool:
     return len(load_users()) == 0
 
-
-# ── TOTP (RFC 6238) ───────────────────────────────────────────────────────────
-
 def generate_totp_secret() -> str:
     """Generate a new random base-32 TOTP secret."""
     return pyotp.random_base32()
-
 
 def get_totp_uri(secret: str, username: str) -> str:
     """Return the otpauth:// URI that encodes the QR code."""
@@ -164,7 +139,6 @@ def get_totp_uri(secret: str, username: str) -> str:
         name=username,
         issuer_name=_APP_NAME,
     )
-
 
 def verify_totp(secret: str, code: str) -> bool:
     """Validate a 6-digit TOTP code with +/-1 time-step tolerance."""

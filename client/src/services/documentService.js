@@ -1,21 +1,11 @@
-/**
- * Document Service - Connects to FastAPI Backend OCR Engine
- */
-
 import { decryptEnvelope, encryptedFetch, getSessionId, initSession } from "../utils/crypto";
 
 const API_BASE = "/api";
 
-/**
- * Upload a document to the OCR engine
- * @param {File} file - The file to upload
- * @param {function} onProgress - Progress callback (0-100)
- * @returns {Promise<{id: string, name: string, status: string}>}
- */
 const _pollStatus = (id, onProgress) =>
   new Promise((resolve, reject) => {
     const INTERVAL = 800;
-    const TIMEOUT = 300000; // 5-minute hard cap
+    const TIMEOUT = 300000; 
     const start = Date.now();
     let pct = 55;
 
@@ -31,7 +21,7 @@ const _pollStatus = (id, onProgress) =>
         } else if (doc.status === "failed") {
           reject(new Error(doc.error || "OCR processing failed"));
         } else {
-          // Still processing — nudge progress bar
+
           pct = Math.min(pct + 5, 90);
           onProgress?.(pct);
           if (Date.now() - start > TIMEOUT) {
@@ -45,12 +35,11 @@ const _pollStatus = (id, onProgress) =>
       }
     };
 
-    // Start immediately — no initial delay
     tick();
   });
 
 export const uploadDocument = async (file, onProgress, onFileCreated) => {
-  // Ensure session is ready before upload so the XHR can carry the session header
+
   await initSession();
 
   const formData = new FormData();
@@ -61,7 +50,7 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
 
     xhr.upload.addEventListener("progress", (e) => {
       if (e.lengthComputable && onProgress) {
-        // First 50% = upload transfer
+
         const percent = Math.round((e.loaded / e.total) * 50);
         onProgress(percent);
       }
@@ -71,12 +60,12 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           let parsed = JSON.parse(xhr.responseText);
-          // Decrypt if the server returned an encrypted envelope
+
           if (parsed.encrypted) {
             parsed = await decryptEnvelope(parsed);
           }
-          onProgress?.(52); // file received — OCR starting
-          // Notify caller so the document ID can be persisted before polling
+          onProgress?.(52); 
+
           onFileCreated?.(parsed.id);
           resolve(parsed);
         } catch {
@@ -97,16 +86,15 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
     });
 
     xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
-    // Attach session ID so the upload response is also encrypted
+
     const sid = getSessionId();
     if (sid) xhr.setRequestHeader("X-Session-Id", sid);
-    // Attach auth token so the server's _require_auth dependency passes
+
     const authToken = sessionStorage.getItem("auth_token");
     if (authToken) xhr.setRequestHeader("Authorization", `Bearer ${authToken}`);
     xhr.send(formData);
   });
 
-  // If OCR is running in the background, poll until done (50→100%)
   if (uploadResult.status === "processing" || uploadResult.status === "pending") {
     return _pollStatus(uploadResult.id, onProgress);
   }
@@ -120,17 +108,9 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
   };
 };
 
-/**
- * Resume OCR polling for a document that was already uploaded.
- * Used to recover in-progress sessions after a page refresh.
- */
 export const pollDocumentStatus = (id, onProgress) =>
   _pollStatus(id, onProgress);
 
-/**
- * Get all documents from the server
- * @returns {Promise<Array>} List of documents
- */
 export const getDocuments = async () => {
   try {
     const response = await encryptedFetch(`${API_BASE}/documents`);
@@ -138,7 +118,7 @@ export const getDocuments = async () => {
       throw new Error("Failed to fetch documents");
     }
     const data = await response.json();
-    // Convert server format to frontend format
+
     return data.documents.map((doc) => ({
       id: doc.id,
       name: doc.name,
@@ -148,8 +128,7 @@ export const getDocuments = async () => {
       status: doc.status,
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
-      // preview omitted: /api/file/:id requires auth; browsers cannot attach
-      // Authorization headers to <img src> attributes. Use fetchDocumentFile.
+
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);
@@ -157,11 +136,6 @@ export const getDocuments = async () => {
   }
 };
 
-/**
- * Get a single document by ID
- * @param {string} id - Document ID
- * @returns {Promise<Object|null>} Document object or null
- */
 export const getDocument = async (id) => {
   try {
     const response = await encryptedFetch(`${API_BASE}/document/${id}`);
@@ -186,14 +160,6 @@ export const getDocument = async (id) => {
   }
 };
 
-/**
- * Fetch a document's raw file via authenticated request and return a
- * temporary Blob URL.  The caller is responsible for revoking it when done:
- *   URL.revokeObjectURL(blobUrl)
- *
- * @param {string} id - Document ID
- * @returns {Promise<string>} Temporary blob: URL
- */
 export const fetchDocumentFile = async (id) => {
   const response = await encryptedFetch(`${API_BASE}/file/${id}`);
   if (!response.ok) {
@@ -203,27 +169,10 @@ export const fetchDocumentFile = async (id) => {
   return URL.createObjectURL(blob);
 };
 
-/**
- * Get file URL for viewing (legacy — prefer fetchDocumentFile for auth-gated routes)
- * @param {string} id - Document ID
- * @returns {Promise<string>} Temporary blob: URL
- */
 export const getFileUrl = fetchDocumentFile;
 
-/**
- * Alias of fetchDocumentFile for backward compatibility.
- * Returns a temporary blob URL — caller must revokeObjectURL when done.
- *
- * @param {string} id - Document ID
- * @returns {Promise<string>} Temporary blob: URL
- */
 export const getFileContent = fetchDocumentFile;
 
-/**
- * Get OCR text for a document
- * @param {string} id - Document ID
- * @returns {Promise<{data: {text: string, status: string}}>}
- */
 export const getOCR = async (id) => {
   try {
     const response = await encryptedFetch(`${API_BASE}/ocr/${id}`);
@@ -248,12 +197,6 @@ export const getOCR = async (id) => {
   }
 };
 
-/**
- * Reprocess OCR for a document
- * @param {string} id - Document ID
- * @param {string} lang - Language code (default: 'eng')
- * @returns {Promise<{text: string, status: string}>}
- */
 export const reprocessOCR = async (id, lang = "eng") => {
   const response = await encryptedFetch(`${API_BASE}/ocr/${id}/reprocess?lang=${lang}`, {
     method: "POST",
@@ -267,11 +210,6 @@ export const reprocessOCR = async (id, lang = "eng") => {
   return response.json();
 };
 
-/**
- * Delete a document
- * @param {string} id - Document ID
- * @returns {Promise<void>}
- */
 export const deleteDocument = async (id) => {
   const response = await encryptedFetch(`${API_BASE}/document/${id}`, {
     method: "DELETE",
@@ -283,19 +221,10 @@ export const deleteDocument = async (id) => {
   }
 };
 
-/**
- * Bulk delete documents
- * @param {Array<string>} ids - Array of document IDs
- * @returns {Promise<void>}
- */
 export const bulkDeleteDocuments = async (ids) => {
   await Promise.all(ids.map((id) => deleteDocument(id)));
 };
 
-/**
- * Get available OCR languages
- * @returns {Promise<Array<string>>}
- */
 export const getLanguages = async () => {
   try {
     const response = await encryptedFetch(`${API_BASE}/languages`);
@@ -307,25 +236,15 @@ export const getLanguages = async () => {
   }
 };
 
-/**
- * Check server health
- * @returns {Promise<{status: string, tesseract_installed: boolean}>}
- */
 export const checkHealth = async () => {
   try {
-    const response = await fetch(`${API_BASE}/health`); // health is unauthenticated
+    const response = await fetch(`${API_BASE}/health`); 
     return response.json();
   } catch {
     return { status: "offline", tesseract_installed: false };
   }
 };
 
-/**
- * Save annotations for a document (stored locally)
- * @param {string} docId - Document ID
- * @param {Object} annotations - Annotations data
- * @returns {{success: boolean}}
- */
 export const saveAnnotations = (docId, annotations) => {
   try {
     localStorage.setItem(`annotations_${docId}`, JSON.stringify(annotations));
@@ -336,11 +255,6 @@ export const saveAnnotations = (docId, annotations) => {
   }
 };
 
-/**
- * Load annotations for a document (from local storage)
- * @param {string} docId - Document ID
- * @returns {Object|null} Annotations or null
- */
 export const loadAnnotations = (docId) => {
   try {
     const saved = localStorage.getItem(`annotations_${docId}`);
@@ -351,11 +265,6 @@ export const loadAnnotations = (docId) => {
   }
 };
 
-/**
- * Get recent documents
- * @param {number} limit - Number of documents to return
- * @returns {Promise<Array>}
- */
 export const getRecentDocuments = async (limit = 5) => {
   const documents = await getDocuments();
   return [...documents]
@@ -363,10 +272,6 @@ export const getRecentDocuments = async (limit = 5) => {
     .slice(0, limit);
 };
 
-/**
- * Get document statistics
- * @returns {Promise<Object>}
- */
 export const getDocumentStats = async () => {
   const documents = await getDocuments();
   const total = documents.length;
@@ -409,12 +314,10 @@ export const getDocumentStats = async () => {
   };
 };
 
-// ── Schema management ─────────────────────────────────────────────────────────
-
 export const getSchemas = async () => {
   const res = await encryptedFetch(`${API_BASE}/schemas`);
   if (!res.ok) throw new Error("Failed to fetch schemas");
-  return res.json(); // { doc_type: schemaObj, ... }
+  return res.json(); 
 };
 
 export const saveSchema = async (docType, schema) => {
@@ -453,7 +356,7 @@ export const postProcessText = async (text, documentType = null) => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Post-processing failed");
   }
-  return res.json(); // { document_type, data, valid, errors }
+  return res.json(); 
 };
 
 export const reloadSchemas = async () => {
@@ -474,15 +377,13 @@ export const postProcessDocument = async (documentId, documentType = null) => {
   return res.json();
 };
 
-// ── Rule Engine ───────────────────────────────────────────────────────────────
-
 export const getRules = async (params = {}) => {
   const qs = new URLSearchParams(
     Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
   ).toString();
   const res = await encryptedFetch(`${API_BASE}/rules${qs ? `?${qs}` : ""}`);
   if (!res.ok) throw new Error("Failed to fetch rules");
-  return res.json(); // { rules, count }
+  return res.json(); 
 };
 
 export const createRule = async (rule) => {
@@ -529,7 +430,7 @@ export const toggleRule = async (id) => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to toggle rule");
   }
-  return res.json(); // { rule_id, is_active }
+  return res.json(); 
 };
 
 export const seedGuidelines = async () => {
@@ -538,7 +439,7 @@ export const seedGuidelines = async () => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to seed guidelines");
   }
-  return res.json(); // { created_count, skipped_count, by_doc_type }
+  return res.json(); 
 };
 
 export const softDeleteDocType = async (docType) => {
@@ -550,14 +451,14 @@ export const softDeleteDocType = async (docType) => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to delete doc type rules");
   }
-  return res.json(); // { doc_type, soft_deleted }
+  return res.json(); 
 };
 
 export const getDeletedRules = async (docType = null) => {
   const qs = docType ? `?doc_type=${encodeURIComponent(docType)}` : "";
   const res = await encryptedFetch(`${API_BASE}/rules/bin${qs}`);
   if (!res.ok) throw new Error("Failed to fetch recycle bin");
-  return res.json(); // { rules, count, by_doc_type }
+  return res.json(); 
 };
 
 export const restoreDocType = async (docType) => {
@@ -569,7 +470,7 @@ export const restoreDocType = async (docType) => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to restore doc type");
   }
-  return res.json(); // { doc_type, restored }
+  return res.json(); 
 };
 
 export const purgeDocType = async (docType) => {
@@ -581,9 +482,8 @@ export const purgeDocType = async (docType) => {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to purge doc type");
   }
-  return res.json(); // { doc_type, purged }
+  return res.json(); 
 };
-
 
 export const testRules = async ({ document_type, extracted_fields, mode = "FIRST_MATCH", conflict_strategy = "PRIORITY_BASED" }) => {
   const res = await encryptedFetch(`${API_BASE}/rules/test`, {

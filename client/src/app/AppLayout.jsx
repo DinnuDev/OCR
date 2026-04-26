@@ -60,7 +60,7 @@ function FloatingActions() {
       try {
         await setUserPreferences(token, { theme: isDark ? "light" : "dark" });
       } catch {
-        // non-critical — theme still applied locally
+
       }
     }
   };
@@ -162,7 +162,6 @@ export default function AppLayout() {
   const { user, token, signOut } = useAuth();
   const { setTheme } = useTheme();
 
-  // Restore theme from DB once the user is authenticated
   useEffect(() => {
     if (!token) return;
     getUserPreferences(token)
@@ -170,10 +169,9 @@ export default function AppLayout() {
         if (prefs?.theme) setTheme(prefs.theme === "dark");
       })
       .catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [token]);
 
-  // Poll health every 60 seconds
   useEffect(() => {
     const fetchHealth = async () => {
       const result = await checkHealth();
@@ -184,7 +182,6 @@ export default function AppLayout() {
     return () => clearInterval(interval);
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
@@ -267,7 +264,7 @@ export default function AppLayout() {
           if (broken) setCollapsed(true);
         }}
       >
-        {/* Logo */}
+
         <div className="app-logo-enhanced">
           <div className="app-logo-icon">
             <FileTextOutlined />
@@ -278,7 +275,7 @@ export default function AppLayout() {
               <div className="app-version-badge">v1.0.0</div>
             </div>
           )}
-          {/* Mobile close button — only visible when sider is open on mobile */}
+
           {isMobile && !collapsed && (
             <Button
               type="text"
@@ -289,7 +286,6 @@ export default function AppLayout() {
           )}
         </div>
 
-        {/* Nav Menu — scrollable middle area */}
         <div className="sider-menu-wrapper">
           <Menu
             theme="dark"
@@ -301,7 +297,6 @@ export default function AppLayout() {
           />
         </div>
 
-        {/* User footer */}
         <div className="sider-footer">
           <div className="sider-footer-inner">
             <CloudServerOutlined style={{ fontSize: 12, flexShrink: 0 }} />

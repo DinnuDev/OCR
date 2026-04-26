@@ -56,7 +56,6 @@ export default function UnifiedViewer({
   const contentRef = useRef(null);
   const rendererRef = useRef(null);
 
-  // Determine file type from extension or provided type
   const getFileType = useCallback(() => {
     if (fileType) return fileType.toLowerCase();
     if (typeof file === "string") {
@@ -73,7 +72,6 @@ export default function UnifiedViewer({
   const type = getFileType();
   const Renderer = RENDERERS[type] || FallbackRenderer;
 
-  // Zoom controls
   const handleZoomIn = () => setScale((s) => Math.min(s + 0.25, 4));
   const handleZoomOut = () => setScale((s) => Math.max(s - 0.25, 0.25));
   const handleZoomReset = () => setScale(1);
@@ -93,7 +91,6 @@ export default function UnifiedViewer({
     }
   };
 
-  // Page navigation
   const handlePageChange = (page) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page);
@@ -103,27 +100,23 @@ export default function UnifiedViewer({
   const handlePrevPage = () => handlePageChange(currentPage - 1);
   const handleNextPage = () => handlePageChange(currentPage + 1);
 
-  // Rotation
   const handleRotate = () => setRotation((r) => (r + 90) % 360);
 
-  // Document loaded callback
   const handleDocumentLoad = useCallback(({ numPages, width, height }) => {
-    // Total-page notification arrives before dimensions (width/height = 0)
+
     if (numPages) setTotalPages(numPages);
-    // Clear loading only once we have actual page dimensions
+
     if (width && height) {
       setPageDimensions({ width, height });
       setLoading(false);
     }
   }, []);
 
-  // Error callback
   const handleError = useCallback((err) => {
     setLoading(false);
     setError(err.message || "Failed to load document");
   }, []);
 
-  // Text extraction callback (for search)
   const handleTextExtract = useCallback(
     (text, pageNum) => {
       if (onTextExtracted) {
@@ -133,9 +126,8 @@ export default function UnifiedViewer({
     [onTextExtracted],
   );
 
-  // Search
   const handleSearch = useCallback((query) => {
-    // Search is handled by the renderer
+
     if (rendererRef.current?.search) {
       const results = rendererRef.current.search(query);
       setSearchResults(results);
@@ -147,9 +139,6 @@ export default function UnifiedViewer({
     setShowSearch(false);
   }, []);
 
-  // Auto-navigate to the first page containing the highlighted value.
-  // Depends on highlightVersion so re-clicking the same field always re-navigates
-  // even when highlightText hasn't changed (e.g. user scrolled away and clicked again).
   useEffect(() => {
     if (!highlightText?.trim()) return;
 
@@ -165,17 +154,16 @@ export default function UnifiedViewer({
     if (tc && Object.keys(tc).length > 0) {
       navigateTo(tc);
     } else {
-      // Text not yet extracted for any page — pull all pages then navigate
+
       rendererRef.current?.extractAllText?.().then(() => {
-        // textContentRef is always current, so getTextContent() is fresh here
+
         const tc2 = rendererRef.current?.getTextContent?.();
         if (tc2 && Object.keys(tc2).length > 0) navigateTo(tc2);
       });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [highlightText, highlightVersion]);
 
-  // After page change + highlight: scroll the highlight mark into view
   useEffect(() => {
     if (!highlightText?.trim()) return;
     const timer = setTimeout(() => {
@@ -183,10 +171,9 @@ export default function UnifiedViewer({
       if (mark) mark.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 400);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [currentPage, highlightText, highlightVersion]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
@@ -237,7 +224,7 @@ export default function UnifiedViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [currentPage, totalPages]);
 
   if (!file) {
@@ -255,7 +242,7 @@ export default function UnifiedViewer({
 
   return (
     <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-      {/* Thumbnail Sidebar */}
+
       {thumbnailsVisible && totalPages > 1 && (
         <ThumbnailSidebar
           file={file}
@@ -267,7 +254,6 @@ export default function UnifiedViewer({
         />
       )}
 
-      {/* Main Viewer */}
       <div
         className="viewer-main"
         style={{ flex: 1, display: "flex", flexDirection: "column" }}
@@ -334,7 +320,6 @@ export default function UnifiedViewer({
                 />
               )}
 
-              {/* Text Selection Layer for area selection and highlighting */}
               {(annotationMode === "select" ||
                 annotationMode === "highlight") && (
                 <TextSelectionLayer

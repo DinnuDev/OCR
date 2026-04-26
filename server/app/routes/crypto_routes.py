@@ -19,15 +19,12 @@ from ..crypto import create_session
 
 router = APIRouter(tags=["Encryption"])
 
-
 class KeyExchangeRequest(BaseModel):
-    public_key: str  # base64-encoded uncompressed P-256 public key (65 bytes)
-
+    public_key: str  
 
 class KeyExchangeResponse(BaseModel):
     session_id: str
-    server_public_key: str  # base64-encoded uncompressed P-256 public key (65 bytes)
-
+    server_public_key: str  
 
 @router.post("/key-exchange", response_model=KeyExchangeResponse)
 async def key_exchange(req: KeyExchangeRequest):

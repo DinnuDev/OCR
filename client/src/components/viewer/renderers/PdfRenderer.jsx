@@ -11,14 +11,14 @@ const PdfRenderer = forwardRef(function PdfRenderer(
   const [pageHeight, setPageHeight] = useState(0);
   const [textContent, setTextContent] = useState({});
   const documentRef = useRef(null);
-  // Stable refs — always reflect latest state values inside async callbacks
+
   const numPagesRef = useRef(null);
   const textContentRef = useRef({});
 
   const handleDocumentLoadSuccess = ({ numPages: n }) => {
     numPagesRef.current = n;
     setNumPages(n);
-    // Notify parent of total page count immediately (before any page loads)
+
     onLoad?.({ numPages: n, width: 0, height: 0 });
   };
 
@@ -26,9 +26,9 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     const { width, height } = pageInfo;
     setPageWidth(width);
     setPageHeight(height);
-    // numPagesRef is always current — avoids stale-closure bug with state
+
     onLoad?.({ numPages: numPagesRef.current ?? numPages, width, height });
-    // Auto-extract text so the Page Text tab populates automatically
+
     if (documentRef.current) {
       extractTextContent(documentRef.current, page);
     }
@@ -39,13 +39,12 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     onError?.(error);
   };
 
-  // Extract text content for search
   const extractTextContent = async (pdfDocument, pageNum) => {
     try {
       const pdfPage = await pdfDocument.getPage(pageNum);
       const content = await pdfPage.getTextContent();
       const text = content.items.map((item) => item.str).join(" ");
-      // Keep ref in sync first (immediately available to callers)
+
       textContentRef.current = { ...textContentRef.current, [pageNum]: text };
       setTextContent((prev) => ({ ...prev, [pageNum]: text }));
       onTextExtract?.(text, pageNum);
@@ -56,7 +55,6 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     }
   };
 
-  // Search implementation
   const search = (query) => {
     if (!query || !textContent) return [];
 
@@ -71,7 +69,6 @@ const PdfRenderer = forwardRef(function PdfRenderer(
         const end = Math.min(text.length, index + query.length + 50);
         const context = text.slice(start, end);
 
-        // Count matches
         const matches = (lowerText.match(new RegExp(lowerQuery, "g")) || [])
           .length;
 
@@ -89,10 +86,9 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     return results.sort((a, b) => a.page - b.page);
   };
 
-  // Expose methods via ref
   useImperativeHandle(ref, () => ({
     search,
-    // Always return the ref value — never stale even during async extraction
+
     getTextContent: () => textContentRef.current,
     extractAllText: async () => {
       if (!documentRef.current) return;

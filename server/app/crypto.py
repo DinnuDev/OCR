@@ -49,22 +49,17 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives import hashes, serialization
 
-# ── Constants ──────────────────────────────────────────────────────────────────
-_NONCE_SIZE: int = 12         # 96-bit nonce — NIST recommended for AES-GCM
-_KEY_SIZE: int = 32           # 256-bit AES key
-_SESSION_TTL: int = 3600      # seconds before a session key expires
+_NONCE_SIZE: int = 12         
+_KEY_SIZE: int = 32           
+_SESSION_TTL: int = 3600      
 _HKDF_INFO: bytes = b"ocr-session-v1"
-_HKDF_SALT: bytes = bytes(32) # 32 zero bytes (RFC 5869 §2.2 default)
-_MAGIC: bytes = b"OCRENC1"    # 7-byte prefix that marks encrypted blobs
+_HKDF_SALT: bytes = bytes(32) 
+_MAGIC: bytes = b"OCRENC1"    
 
-# ── Storage master key ─────────────────────────────────────────────────────────
 _storage_key: Optional[bytes] = None
 _key_lock = threading.Lock()
 
-# Key file: persists the generated key across server restarts when the env var
-# is not set.  Path: <repo>/server/data/.storage_key  (beside documents.json)
 _KEY_FILE: Path = Path(__file__).resolve().parent.parent / "data" / ".storage_key"
-
 
 def get_storage_key() -> bytes:
     """Load or generate the server-wide AES-256 storage encryption key.
@@ -89,7 +84,7 @@ def get_storage_key() -> bytes:
             _storage_key = key
             return _storage_key
 
-        # Try loading from the key file
+        
         if _KEY_FILE.exists():
             try:
                 stored = _KEY_FILE.read_text().strip()
@@ -97,9 +92,9 @@ def get_storage_key() -> bytes:
                 print(f"[INFO] Storage key loaded from {_KEY_FILE}")
                 return _storage_key
             except Exception:
-                pass  # Fall through to generate a new key
+                pass  
 
-        # Generate a new key and persist it
+        
         _storage_key = secrets.token_bytes(_KEY_SIZE)
         try:
             _KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -116,14 +111,10 @@ def get_storage_key() -> bytes:
             )
     return _storage_key
 
-
-# ── Low-level AES-256-GCM ──────────────────────────────────────────────────────
-
 def _encrypt_raw(key: bytes, plaintext: bytes) -> bytes:
     """Encrypt plaintext. Returns nonce(12 B) || ciphertext+GCM-tag(16 B)."""
     nonce = secrets.token_bytes(_NONCE_SIZE)
     return nonce + AESGCM(key).encrypt(nonce, plaintext, None)
-
 
 def _decrypt_raw(key: bytes, data: bytes) -> bytes:
     """Decrypt data produced by _encrypt_raw. Raises InvalidTag on failure."""
@@ -132,13 +123,9 @@ def _decrypt_raw(key: bytes, data: bytes) -> bytes:
     nonce, ct = data[:_NONCE_SIZE], data[_NONCE_SIZE:]
     return AESGCM(key).decrypt(nonce, ct, None)
 
-
-# ── Storage helpers (at-rest encryption) ──────────────────────────────────────
-
 def encrypt_bytes(plaintext: bytes) -> bytes:
     """Encrypt raw bytes for persistent storage.  Prefixes with magic header."""
     return _MAGIC + _encrypt_raw(get_storage_key(), plaintext)
-
 
 def decrypt_bytes(data: bytes) -> bytes:
     """Decrypt bytes produced by encrypt_bytes.
@@ -151,28 +138,23 @@ def decrypt_bytes(data: bytes) -> bytes:
             return _decrypt_raw(get_storage_key(), data[len(_MAGIC) :])
         except (InvalidTag, ValueError) as exc:
             raise ValueError(f"Storage decryption failed: {exc}") from exc
-    return data  # plaintext legacy fallback
-
+    return data  
 
 def encrypt_json(obj: dict) -> bytes:
     """Serialize *obj* to JSON and encrypt it."""
     return encrypt_bytes(json.dumps(obj, indent=2).encode())
 
-
 def decrypt_json(data: bytes) -> dict:
     """Decrypt and deserialize JSON produced by encrypt_json."""
     return json.loads(decrypt_bytes(data).decode())
-
 
 def encrypt_text(text: str) -> bytes:
     """Encode *text* to UTF-8 and encrypt it."""
     return encrypt_bytes(text.encode())
 
-
 def decrypt_text(data: bytes) -> str:
     """Decrypt bytes produced by encrypt_text and decode as UTF-8."""
     return decrypt_bytes(data).decode()
-
 
 @contextlib.contextmanager
 def decrypted_temp_file(encrypted_path: Path):
@@ -195,18 +177,14 @@ def decrypted_temp_file(encrypted_path: Path):
         except OSError:
             pass
 
-
-# ── ECDH P-256 session key exchange ───────────────────────────────────────────
 _sessions: dict[str, tuple[bytes, float]] = {}
 _sessions_lock = threading.Lock()
-
 
 def _purge_expired() -> None:
     """Remove expired sessions.  Must be called with _sessions_lock held."""
     now = time.time()
     for sid in [s for s, (_, exp) in _sessions.items() if now > exp]:
         del _sessions[sid]
-
 
 def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
     """Perform an ECDH P-256 key exchange with the client.
@@ -226,10 +204,10 @@ def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
     server_priv = ec.generate_private_key(SECP256R1())
     client_pub = EllipticCurvePublicKey.from_encoded_point(SECP256R1(), client_pub_raw)
 
-    # ECDH shared secret = x-coordinate of the shared elliptic-curve point
+    
     shared_secret: bytes = server_priv.exchange(ec.ECDH(), client_pub)
 
-    # Derive AES-256 session key via HKDF-SHA-256
+    
     session_key: bytes = HKDF(
         algorithm=hashes.SHA256(),
         length=_KEY_SIZE,
@@ -248,7 +226,6 @@ def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
     )
     return session_id, server_pub_raw
 
-
 def get_session_key(session_id: str) -> Optional[bytes]:
     """Return the AES-256 key for *session_id*, or ``None`` if not found / expired."""
     with _sessions_lock:
@@ -261,7 +238,6 @@ def get_session_key(session_id: str) -> Optional[bytes]:
             _sessions.pop(session_id, None)
         return None
     return key
-
 
 def encrypt_for_session(session_id: str, plaintext: bytes) -> Optional[dict]:
     """Encrypt *plaintext* with the session key.
@@ -278,7 +254,6 @@ def encrypt_for_session(session_id: str, plaintext: bytes) -> Optional[dict]:
         "iv": base64.b64encode(nonce).decode(),
         "ciphertext": base64.b64encode(ct).decode(),
     }
-
 
 def decrypt_from_session(session_id: str, iv_b64: str, ct_b64: str) -> Optional[bytes]:
     """Decrypt a client-encrypted payload.  Returns ``None`` if session is invalid."""

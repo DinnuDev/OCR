@@ -23,9 +23,6 @@ from ..crypto import decrypt_text
 
 router = APIRouter(prefix="/documents")
 
-
-# ── Shared helpers ────────────────────────────────────────────────────────────
-
 def _build_payload(doc_id: str, doc: dict) -> dict:
     """Assemble the standard AUS export payload for a document."""
     rp = result_path(doc_id)
@@ -41,7 +38,6 @@ def _build_payload(doc_id: str, doc: dict) -> dict:
         "document_type":   doc.get("type", "unknown"),
     }
 
-
 def _sign(payload: dict) -> str:
     """Return a hex HMAC-SHA256 signature, or an empty string if no secret is set."""
     secret = os.getenv("HMAC_SECRET", "")
@@ -49,9 +45,6 @@ def _sign(payload: dict) -> str:
         return ""
     serialised = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hmac.new(secret.encode(), serialised.encode(), hashlib.sha256).hexdigest()
-
-
-# ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/{doc_id}/export")
 async def export_document(doc_id: str, x_api_key: Optional[str] = None):
@@ -70,7 +63,6 @@ async def export_document(doc_id: str, x_api_key: Optional[str] = None):
 
     payload = _build_payload(doc_id, doc)
     return JSONResponse({"payload": payload, "signature": _sign(payload)})
-
 
 @router.post("/{doc_id}/push-to-aus")
 async def push_to_aus(doc_id: str):

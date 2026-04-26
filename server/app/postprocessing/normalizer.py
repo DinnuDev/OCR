@@ -11,7 +11,6 @@ import unicodedata
 from collections import Counter
 from typing import List
 
-
 def normalize_text(raw_text: str) -> str:
     """
     Normalize raw OCR text through a sequence of cleaning steps:
@@ -40,9 +39,6 @@ def normalize_text(raw_text: str) -> str:
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
-
-# ── Private helpers ────────────────────────────────────────────────────────────
-
 def _fix_zero_oh(text: str) -> str:
     """
     Context-aware 0 ↔ O character correction.
@@ -53,12 +49,11 @@ def _fix_zero_oh(text: str) -> str:
 
     Only unambiguous contexts are corrected to avoid corrupting data.
     """
-    # digit O digit  →  digit 0 digit
+    
     text = re.sub(r"(?<=\d)O(?=\d)", "0", text)
-    # UPPER 0 UPPER  →  UPPER O UPPER
+    
     text = re.sub(r"(?<=[A-Z])0(?=[A-Z])", "O", text)
     return text
-
 
 def _remove_repeated_patterns(text: str, min_repeats: int = 3) -> str:
     """

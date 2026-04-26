@@ -62,8 +62,6 @@ import "./RuleBuilder.css";
 
 const { Text, Title } = Typography;
 
-// â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
 const OPERATORS = [
   { label: "equals (==)",    value: "==" },
   { label: "not equals (!=)", value: "!=" },
@@ -140,8 +138,6 @@ function DecisionBadge({ decision }) {
     </span>
   );
 }
-
-// â”€â”€ Condition Tree â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function LeafRow({ cond, path, onChange, onRemove, fields }) {
   const update = (k, v) => onChange(path, { ...cond, [k]: v });
@@ -234,8 +230,6 @@ function ConditionGroup({ cond, path, onChange, onRemove, fields, depth = 0 }) {
   return inner;
 }
 
-// â”€â”€ Rule Editor (inside Drawer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
 function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
   const [form] = Form.useForm();
   const [conditions, setConditions] = useState(
@@ -286,7 +280,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
 
   return (
     <Form form={form} layout="vertical">
-      {/* â”€â”€ Basics â”€â”€ */}
       <div className="rb-drawer-section">
         <div className="rb-drawer-section-title">Rule details</div>
         <Form.Item name="name" label="Rule name"
@@ -308,7 +301,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
         </div>
       </div>
 
-      {/* â”€â”€ Decision â”€â”€ */}
       <div className="rb-drawer-section">
         <div className="rb-drawer-section-title">Decision / outcome</div>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
@@ -329,7 +321,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
         </div>
       </div>
 
-      {/* â”€â”€ Conditions â”€â”€ */}
       <div className="rb-drawer-section">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div className="rb-drawer-section-title" style={{ marginBottom: 0 }}>Conditions</div>
@@ -343,7 +334,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
         </div>
       </div>
 
-      {/* â”€â”€ JSON preview â”€â”€ */}
       <div className="rb-drawer-section">
         <Collapse ghost size="small" items={[{
           key: "json",
@@ -352,7 +342,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
         }]} />
       </div>
 
-      {/* â”€â”€ Footer â”€â”€ */}
       <div className="rb-drawer-footer">
         <Button onClick={onCancel}>Cancel</Button>
         <Button type="primary" loading={saving} onClick={save}>
@@ -362,8 +351,6 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
     </Form>
   );
 }
-
-// â”€â”€ Test Rules Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function TestPanel({ schemas }) {
   const [docType, setDocType]       = useState(null);
@@ -493,9 +480,35 @@ function TestPanel({ schemas }) {
   );
 }
 
-// ── DocType Card (landing grid) ────────────────────────────────────────────────
+function renderCondNode(node, depth) {
+  if (!node) return null;
+  if ("all" in node || "any" in node) {
+    const mode = "all" in node ? "all" : "any";
+    const kids = node[mode] || [];
+    return (
+      <div className="rb-cond-group" style={{ marginLeft: depth * 14 }}>
+        <span className={`rb-cond-mode rb-cond-mode-${mode}`}>{mode.toUpperCase()}</span>
+        <span className="rb-cond-mode-desc">{mode === "all" ? "— all must pass" : "— any must pass"}</span>
+        <div className="rb-cond-children">
+          {kids.map((c, i) => <div key={i}>{renderCondNode(c, depth + 1)}</div>)}
+          {kids.length === 0 && <span className="rb-cond-empty">empty group</span>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="rb-cond-leaf" style={{ marginLeft: depth * 14 }}>
+      <code className="rb-cond-field">{node.field || "—"}</code>
+      <span className="rb-cond-op">{node.operator}</span>
+      <code className="rb-cond-val">{String(node.value ?? "")}</code>
+    </div>
+  );
+}
 
-function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
+const RULE_PREVIEW = 4;
+
+function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete, onEditRule }) {
+  const [showAll, setShowAll] = useState(false);
   const total    = rules.length;
   const active   = rules.filter((r) => r.is_active).length;
   const inactive = total - active;
@@ -518,7 +531,7 @@ function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
   return (
     <div className="rb-dt-card" onClick={onClick} role="button" tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && onClick()}>
-      {/* Badge showing rule count */}
+
       {total > 0 && (
         <span className="rb-dt-card-badge">{total}</span>
       )}
@@ -570,6 +583,41 @@ function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
         </div>
       )}
 
+      {!isAll && rules.length > 0 && (
+        <div className="rb-dt-card-rules" onClick={(e) => e.stopPropagation()}>
+          {(showAll ? rules : rules.slice(0, RULE_PREVIEW)).map((rule) => (
+            <div
+              key={rule.id}
+              className="rb-dt-card-rule-row"
+              onClick={(e) => { e.stopPropagation(); onEditRule?.(rule); }}
+              title="Click to edit rule"
+            >
+              <span
+                className={`rb-dt-rule-dot${rule.is_active ? "" : " rb-dt-rule-dot-off"}`}
+                style={{ background: rule.is_active ? accentColor(rule.actions?.decision) : undefined }}
+              />
+              <span className="rb-dt-rule-name">{rule.name}</span>
+              <DecisionBadge decision={rule.actions?.decision} />
+              {countConditions(rule.conditions) > 0 && (
+                <span className="rb-dt-rule-conds" title="Condition count">
+                  {countConditions(rule.conditions)}c
+                </span>
+              )}
+            </div>
+          ))}
+          {rules.length > RULE_PREVIEW && (
+            <button
+              className="rb-dt-rules-more"
+              onClick={(e) => { e.stopPropagation(); setShowAll((s) => !s); }}
+            >
+              {showAll
+                ? "Show less"
+                : `+${rules.length - RULE_PREVIEW} more rule${rules.length - RULE_PREVIEW !== 1 ? "s" : ""}`}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="rb-dt-card-footer">
         <span className="rb-dt-card-view-link">
           View rules <span className="rb-dt-card-arrow">&#8594;</span>
@@ -607,9 +655,7 @@ function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
   );
 }
 
-// ── Landing grid ────────────────────────────────────────────────────────────────
-
-function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelete, deletedRules, onRestore, onPurge, gridSearch, gridSort, gridView }) {
+function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelete, deletedRules, onRestore, onPurge, gridSearch, gridSort, gridView, onEditRule }) {
   const allDocTypes = [...new Set([
     ...Object.keys(schemas),
     ...rules.map((r) => r.document_type),
@@ -617,12 +663,10 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
 
   const rulesByType = (dt) => rules.filter((r) => r.document_type === dt);
 
-  // Filter by search
   const filtered = allDocTypes.filter((dt) =>
     dt.toLowerCase().includes((gridSearch || "").toLowerCase())
   );
 
-  // Sort (exclude CTA card — handled separately)
   const sorted = [...filtered].sort((a, b) => {
     if (gridSort === "name")   return a.localeCompare(b);
     if (gridSort === "rules")  return rulesByType(b).length - rulesByType(a).length;
@@ -725,7 +769,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
         </div>
       ) : (
         <div className={viewMode === "list" ? "rb-cards-list" : "rb-cards-grid"}>
-          {/* Add new rule CTA — always first */}
+
           <div className="rb-dt-card rb-dt-card-new"
             onClick={() => onAddRule(null)} role="button" tabIndex={0}
             onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}>
@@ -743,12 +787,12 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
               onClick={() => onSelect(dt)}
               onAddRule={onAddRule}
               onDelete={onSoftDelete}
+              onEditRule={onEditRule}
             />
           ))}
         </div>
       )}
 
-      {/* ── Recycle bin ── */}
       {deletedRules && deletedRules.length > 0 && (
         <div className="rb-recycle-section">
           <div className="rb-recycle-header">
@@ -833,13 +877,10 @@ export default function RuleBuilder() {
     }
   }, []);
 
-  // On mount: silently seed FNMA/FHLMC guidelines (idempotent — skips existing rules),
-  // then load all data so cards populate automatically on first visit.
   useEffect(() => {
     seedGuidelines().catch(() => {}).finally(() => fetchAll());
   }, [fetchAll]);
 
-  // Open drawer — optionally pre-fill a doc type
   const openCreate = (docType = null) => {
     setDrawerDocType(docType);
     setEditingRule(null);
@@ -888,14 +929,12 @@ export default function RuleBuilder() {
     } catch (e) { message.error(e.message); }
   };
 
-  // Navigate from landing card to table
   const handleSelectDocType = (dt) => {
-    setSelectedDocType(dt === undefined ? undefined : dt);  // null = all, string = filtered
+    setSelectedDocType(dt === undefined ? undefined : dt);  
     setSearch("");
     setFilterStatus("all");
   };
 
-  // Rules shown in the table (respects selectedDocType filter + search/status)
   const tableRules = rules.filter((r) => {
     if (selectedDocType !== null && selectedDocType !== undefined && r.document_type !== selectedDocType) return false;
     if (filterStatus === "active"   && !r.is_active) return false;
@@ -931,7 +970,7 @@ export default function RuleBuilder() {
         </div>
       ),
     },
-    // Only show doc type column when viewing "All Rules"
+
     ...(selectedDocType === null ? [{
       title: "Document type",
       dataIndex: "document_type",
@@ -1000,7 +1039,7 @@ export default function RuleBuilder() {
 
   return (
     <div className="rb-page">
-      {/* ── Page header ── */}
+
       <div className="rb-page-header">
         <div className="rb-page-title">
           <div className="rb-page-title-icon"><ThunderboltFilled /></div>
@@ -1073,7 +1112,6 @@ export default function RuleBuilder() {
         )}
       </div>
 
-      {/* ── Breadcrumb when in table view ── */}
       {isInTableView && (
         <div className="rb-breadcrumb">
           <button className="rb-breadcrumb-back" onClick={() => setSelectedDocType(undefined)}>
@@ -1087,9 +1125,8 @@ export default function RuleBuilder() {
         </div>
       )}
 
-      {/* ── Main content ── */}
       {!isInTableView ? (
-        /* Landing grid */
+
         <div className="rb-content">
           <LandingGrid
             rules={rules}
@@ -1104,10 +1141,11 @@ export default function RuleBuilder() {
             gridSearch={gridSearch}
             gridSort={gridSort}
             gridView={gridView}
+            onEditRule={openEdit}
           />
         </div>
       ) : (
-        /* Table view for selected doc type */
+
         <div className="rb-content">
           <div className="rb-rules-tab">
             <div className="rb-toolbar">
@@ -1147,6 +1185,17 @@ export default function RuleBuilder() {
               loading={loading}
               size="middle"
               scroll={{ x: "max-content" }}
+              expandable={{
+                expandedRowRender: (record) => (
+                  <div className="rb-row-expand">
+                    <div className="rb-row-expand-label">Conditions</div>
+                    {record.conditions
+                      ? renderCondNode(record.conditions, 0)
+                      : <span className="rb-cond-empty">No conditions defined</span>}
+                  </div>
+                ),
+                rowExpandable: () => true,
+              }}
               pagination={{
                 pageSize: 20, hideOnSinglePage: true, showSizeChanger: false,
                 showTotal: (total) => `${total} rule${total !== 1 ? "s" : ""}`,
@@ -1170,7 +1219,6 @@ export default function RuleBuilder() {
         </div>
       )}
 
-      {/* ── Rule Editor Drawer ── */}
       <Drawer
         title={
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1211,4 +1259,3 @@ export default function RuleBuilder() {
     </div>
   );
 }
-

@@ -17,7 +17,6 @@ from .database import (
 )
 from .ocr import run_ocr
 
-
 def run_ocr_background(file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> None:
     """
     Run OCR on the file stored in the DB and update the document's status.
@@ -29,7 +28,7 @@ def run_ocr_background(file_id: str, job_id: Optional[str] = None, lang: str = "
     'done' or 'failed' so the standalone worker does not re-process the job.
     """
     try:
-        # Mark job as processing immediately so the worker won't pick it up
+        
         if job_id:
             from .database import get_db
             with get_db() as conn:

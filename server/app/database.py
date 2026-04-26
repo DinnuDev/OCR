@@ -45,18 +45,14 @@ from .crypto import (
     get_storage_key,
 )
 
-# ── SQLCipher (full file encryption) ──────────────────────────────────────────
 try:
-    from sqlcipher3 import dbapi2 as _sqlite_impl  # type: ignore
+    from sqlcipher3 import dbapi2 as _sqlite_impl  
     _SQLCIPHER = True
 except ImportError:
     _sqlite_impl = _std_sqlite
     _SQLCIPHER = False
 
-# ── Paths ──────────────────────────────────────────────────────────────────────
 DB_PATH: Path = DATA_DIR / "ocr_engine.db"
-
-# ── SQLCipher key ──────────────────────────────────────────────────────────────
 
 def _db_key() -> str:
     """Derive a SQLCipher hex key from the master storage key.
@@ -66,8 +62,6 @@ def _db_key() -> str:
     """
     raw = hashlib.sha256(get_storage_key() + b"sqlcipher-db-v1").digest()
     return raw.hex()
-
-# ── Connection ──────────────────────────────────────────────────────────────────
 
 @contextmanager
 def get_db():
@@ -91,7 +85,6 @@ def get_db():
     finally:
         conn.close()
 
-# ── Schema DDL ─────────────────────────────────────────────────────────────────
 _DDL = """
 CREATE TABLE IF NOT EXISTS documents (
     id           TEXT PRIMARY KEY,
@@ -153,8 +146,6 @@ CREATE INDEX IF NOT EXISTS idx_rules_doc_type ON rules(document_type);
 CREATE INDEX IF NOT EXISTS idx_rules_active   ON rules(is_active);
 """
 
-# ── Init + migration ────────────────────────────────────────────────────────────
-
 def init_db() -> None:
     """Create tables and migrate legacy file-based data.
 
@@ -165,21 +156,20 @@ def init_db() -> None:
     print(f"[DB] Using {'SQLCipher (full-file AES-256)' if _SQLCIPHER else 'SQLite (column-level AES-256)'} at {DB_PATH}")
     with get_db() as conn:
         conn.executescript(_DDL)
-    # Add preferences column to existing DBs (idempotent)
+    
     with get_db() as conn:
         try:
             conn.execute("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
         except Exception:
-            pass  # column already exists
-    # Add deleted_at column to existing rules tables (idempotent)
+            pass  
+    
     with get_db() as conn:
         try:
             conn.execute("ALTER TABLE rules ADD COLUMN deleted_at TEXT")
         except Exception:
-            pass  # column already exists
-    # Ensure rules table exists on upgraded DBs (idempotent via IF NOT EXISTS in DDL)
+            pass  
+    
     _migrate_legacy_data()
-
 
 def _migrate_legacy_data() -> None:
     """One-time import of existing JSON/file-system data into the new DB."""
@@ -201,7 +191,7 @@ def _migrate_legacy_data() -> None:
     print("[DB] Migrating legacy data …")
 
     with get_db() as conn:
-        # ── Documents from documents.json ──────────────────────────────────────
+        
         if need_docs and METADATA_FILE.exists():
             try:
                 old = decrypt_json(METADATA_FILE.read_bytes())
@@ -238,7 +228,7 @@ def _migrate_legacy_data() -> None:
             except Exception as exc:
                 print(f"[DB] Warning: document migration failed: {exc}")
 
-        # ── Users from users.json ──────────────────────────────────────────────
+        
         if need_users:
             users_file = DATA_DIR / "users.json"
             if users_file.exists():
@@ -264,18 +254,13 @@ def _migrate_legacy_data() -> None:
                 except Exception as exc:
                     print(f"[DB] Warning: user migration failed: {exc}")
 
-# ── TOTP column helpers ────────────────────────────────────────────────────────
-
 def _encrypt_totp(secret: str) -> str:
     """Encrypt a TOTP secret string to a base64-encoded DB value."""
     return base64.b64encode(encrypt_text(secret)).decode()
 
-
 def _decrypt_totp(stored: str) -> str:
     """Decrypt a base64-encoded TOTP secret from the DB."""
     return decrypt_text(base64.b64decode(stored))
-
-# ── User CRUD ──────────────────────────────────────────────────────────────────
 
 def db_get_all_users() -> dict:
     """Return {username: user_dict} — compatible with legacy load_users()."""
@@ -291,7 +276,6 @@ def db_get_all_users() -> dict:
             "mfa_confirmed": bool(row["mfa_confirmed"]),
         }
     return result
-
 
 def db_save_users(users: dict) -> None:
     """Persist all users to the DB — compatible with legacy save_users()."""
@@ -320,7 +304,6 @@ def db_get_user_preferences(username: str) -> dict:
     except Exception:
         return {}
 
-
 def db_set_user_preferences(username: str, prefs: dict) -> None:
     """Merge and persist user preferences."""
     with get_db() as conn:
@@ -328,8 +311,6 @@ def db_set_user_preferences(username: str, prefs: dict) -> None:
             "UPDATE users SET preferences=? WHERE username=?",
             [json.dumps(prefs), username],
         )
-
-# ── Document CRUD ──────────────────────────────────────────────────────────────
 
 def db_insert_document(
     doc_id: str,
@@ -353,18 +334,15 @@ def db_insert_document(
              status, uploaded_at, lang, encrypted_file_data],
         )
 
-
 def db_get_document(doc_id: str) -> Optional[dict]:
     with get_db() as conn:
         row = conn.execute("SELECT * FROM documents WHERE id=?", [doc_id]).fetchone()
     return _row_to_doc(row) if row else None
 
-
 def db_list_documents() -> list:
     with get_db() as conn:
         rows = conn.execute("SELECT * FROM documents ORDER BY uploaded_at DESC").fetchall()
     return [_row_to_doc(r) for r in rows]
-
 
 def db_update_document(doc_id: str, **fields) -> None:
     """Update arbitrary columns on a document row."""
@@ -375,11 +353,9 @@ def db_update_document(doc_id: str, **fields) -> None:
     with get_db() as conn:
         conn.execute(f"UPDATE documents SET {set_clause} WHERE id=?", values)
 
-
 def db_delete_document(doc_id: str) -> None:
     with get_db() as conn:
         conn.execute("DELETE FROM documents WHERE id=?", [doc_id])
-
 
 def db_get_file_data(doc_id: str) -> Optional[bytes]:
     """Return the encrypted file BLOB (or None if not stored)."""
@@ -387,13 +363,11 @@ def db_get_file_data(doc_id: str) -> Optional[bytes]:
         row = conn.execute("SELECT file_data FROM documents WHERE id=?", [doc_id]).fetchone()
     return bytes(row["file_data"]) if row and row["file_data"] else None
 
-
 def db_get_ocr_blob(doc_id: str) -> Optional[bytes]:
     """Return the encrypted OCR BLOB (or None)."""
     with get_db() as conn:
         row = conn.execute("SELECT ocr_text FROM documents WHERE id=?", [doc_id]).fetchone()
     return bytes(row["ocr_text"]) if row and row["ocr_text"] else None
-
 
 def db_set_ocr_result(doc_id: str, encrypted_ocr: bytes, status: str = "completed") -> None:
     with get_db() as conn:
@@ -402,15 +376,12 @@ def db_set_ocr_result(doc_id: str, encrypted_ocr: bytes, status: str = "complete
             [encrypted_ocr, status, doc_id],
         )
 
-
 def db_set_document_failed(doc_id: str, error: str) -> None:
     with get_db() as conn:
         conn.execute(
             "UPDATE documents SET status='failed', error=? WHERE id=?",
             [error, doc_id],
         )
-
-# ── OCR job queue ──────────────────────────────────────────────────────────────
 
 def db_enqueue_job(doc_id: str, lang: str = "eng") -> str:
     """Add a job to the queue and return its ID."""
@@ -421,7 +392,6 @@ def db_enqueue_job(doc_id: str, lang: str = "eng") -> str:
             [job_id, doc_id, lang, _now()],
         )
     return job_id
-
 
 def db_claim_next_job() -> Optional[tuple]:
     """Atomically claim the oldest queued job.
@@ -441,7 +411,6 @@ def db_claim_next_job() -> Optional[tuple]:
         )
     return job_id, doc_id, lang
 
-
 def db_complete_job(job_id: str) -> None:
     with get_db() as conn:
         conn.execute(
@@ -449,15 +418,12 @@ def db_complete_job(job_id: str) -> None:
             [_now(), job_id],
         )
 
-
 def db_fail_job(job_id: str, error: str) -> None:
     with get_db() as conn:
         conn.execute(
             "UPDATE ocr_jobs SET status='failed', completed_at=?, error=? WHERE id=?",
             [_now(), error, job_id],
         )
-
-# ── Schema CRUD ────────────────────────────────────────────────────────────────
 
 def db_get_all_schemas() -> dict:
     """Return {doc_type: schema_dict} for all stored schemas."""
@@ -471,7 +437,6 @@ def db_get_all_schemas() -> dict:
             pass
     return result
 
-
 def db_upsert_schema(doc_type: str, schema_json: str) -> None:
     with get_db() as conn:
         conn.execute(
@@ -482,13 +447,10 @@ def db_upsert_schema(doc_type: str, schema_json: str) -> None:
             [doc_type, schema_json, _now()],
         )
 
-
 def db_delete_schema(doc_type: str) -> bool:
     with get_db() as conn:
         cur = conn.execute("DELETE FROM schemas WHERE doc_type=?", [doc_type])
     return cur.rowcount > 0
-
-# ── Rule CRUD ──────────────────────────────────────────────────────────────────
 
 def db_get_rules(
     document_type: Optional[str] = None,
@@ -509,7 +471,6 @@ def db_get_rules(
         rows = conn.execute(query, params).fetchall()
     return [_row_to_rule(r) for r in rows]
 
-
 def db_get_deleted_rules(
     document_type: Optional[str] = None,
 ) -> list:
@@ -523,7 +484,6 @@ def db_get_deleted_rules(
     with get_db() as conn:
         rows = conn.execute(query, params).fetchall()
     return [_row_to_rule(r) for r in rows]
-
 
 def db_soft_delete_by_doctype(document_type: str) -> int:
     """Move all active rules for a doc type to the recycle bin.
@@ -539,7 +499,6 @@ def db_soft_delete_by_doctype(document_type: str) -> int:
         )
     return cur.rowcount
 
-
 def db_restore_by_doctype(document_type: str) -> int:
     """Restore all soft-deleted rules for a doc type (clear deleted_at).
 
@@ -554,7 +513,6 @@ def db_restore_by_doctype(document_type: str) -> int:
         )
     return cur.rowcount
 
-
 def db_purge_by_doctype(document_type: str) -> int:
     """Permanently delete all soft-deleted rules for a doc type from the DB.
 
@@ -567,13 +525,11 @@ def db_purge_by_doctype(document_type: str) -> int:
         )
     return cur.rowcount
 
-
 def db_get_rule(rule_id: str) -> Optional[dict]:
     """Return one rule dict or None."""
     with get_db() as conn:
         row = conn.execute("SELECT * FROM rules WHERE id=?", [rule_id]).fetchone()
     return _row_to_rule(row) if row else None
-
 
 def db_insert_rule(
     name: str,
@@ -606,7 +562,6 @@ def db_insert_rule(
         )
     return rule_id
 
-
 def db_update_rule(rule_id: str, **fields) -> bool:
     """
     Update a rule.  *fields* may include: name, document_type, conditions
@@ -618,7 +573,7 @@ def db_update_rule(rule_id: str, **fields) -> bool:
     if not fields:
         return False
 
-    # Serialize dicts to JSON
+    
     for k in ("conditions", "actions"):
         if k in fields and isinstance(fields[k], dict):
             fields[k] = json.dumps(fields[k])
@@ -626,11 +581,11 @@ def db_update_rule(rule_id: str, **fields) -> bool:
     if "is_active" in fields:
         fields["is_active"] = 1 if fields["is_active"] else 0
 
-    # Always bump version + updated_at
-    fields["version"] = None          # placeholder; resolved via SQL
+    
+    fields["version"] = None          
     fields["updated_at"] = _now()
 
-    # Build SET clause; version bumped with SQL expression
+    
     set_parts = []
     params = []
     for k, v in fields.items():
@@ -648,13 +603,11 @@ def db_update_rule(rule_id: str, **fields) -> bool:
         )
     return cur.rowcount > 0
 
-
 def db_delete_rule(rule_id: str) -> bool:
     """Delete a rule.  Returns True if the row existed."""
     with get_db() as conn:
         cur = conn.execute("DELETE FROM rules WHERE id=?", [rule_id])
     return cur.rowcount > 0
-
 
 def _row_to_rule(row) -> dict:
     """Convert a rules DB row to a plain dict."""
@@ -672,11 +625,8 @@ def _row_to_rule(row) -> dict:
         "deleted_at":    row["deleted_at"],
     }
 
-# ── Private helpers ────────────────────────────────────────────────────────────
-
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
 
 def _format_size(size_bytes: int) -> str:
     if size_bytes < 1024:
@@ -684,7 +634,6 @@ def _format_size(size_bytes: int) -> str:
     if size_bytes < 1024 ** 2:
         return f"{size_bytes / 1024:.1f} KB"
     return f"{size_bytes / 1024 ** 2:.1f} MB"
-
 
 def _row_to_doc(row) -> dict:
     """Convert a documents DB row to the metadata dict used by the API."""
@@ -698,6 +647,6 @@ def _row_to_doc(row) -> dict:
         "size_bytes": size_bytes,
         "status": row["status"],
         "uploaded_at": row["uploaded_at"],
-        "file_path": "",   # files are stored in the DB, not on disk
+        "file_path": "",   
         "error": row["error"],
     }

@@ -12,7 +12,6 @@ SchemaLoader.reload()             -> None
 from threading import Lock
 from typing import Dict, List, Optional
 
-
 class SchemaLoader:
     """
     Database-backed schema registry.
@@ -27,7 +26,7 @@ class SchemaLoader:
         self._lock = Lock()
         self._loaded = False
 
-    # ── Public interface ───────────────────────────────────────────────────────
+    
 
     def load(self, doc_type: str) -> dict:
         self._ensure_loaded()
@@ -55,7 +54,7 @@ class SchemaLoader:
             self._loaded = False
         self._ensure_loaded()
 
-    # ── Private helpers ────────────────────────────────────────────────────────
+    
 
     def _ensure_loaded(self) -> None:
         if self._loaded:

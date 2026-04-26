@@ -18,8 +18,6 @@ import tempfile
 from pathlib import Path
 from typing import List, Optional
 
-# ── Optional dependency detection ─────────────────────────────────────────────
-
 try:
     import pytesseract
     from PIL import Image
@@ -35,8 +33,6 @@ try:
 except ImportError:
     convert_from_path = None
     _PDF2IMAGE_AVAILABLE = False
-
-# ── Path discovery ─────────────────────────────────────────────────────────────
 
 _TESSERACT_CANDIDATES: List[str] = [
     r"C:\Program Files\Tesseract-OCR\tesseract.exe",
@@ -55,7 +51,6 @@ _POPPLER_CANDIDATES: List[str] = [
     r"C:\poppler\bin",
 ]
 
-
 def _find_executable(env_var: str, candidates: List[str], which_name: str) -> Optional[str]:
     """Resolve an executable path: env override → candidate list → system PATH."""
     env_val = os.environ.get(env_var, "")
@@ -66,9 +61,7 @@ def _find_executable(env_var: str, candidates: List[str], which_name: str) -> Op
             return candidate
     return shutil.which(which_name)
 
-
 _POPPLER_PATH: Optional[str] = _find_executable("POPPLER_PATH", _POPPLER_CANDIDATES, "pdftoppm")
-
 
 def _init_tesseract() -> Optional[str]:
     """Locate Tesseract, configure pytesseract, and return the path (or None)."""
@@ -89,10 +82,7 @@ def _init_tesseract() -> Optional[str]:
         )
     return path
 
-
 _TESSERACT_PATH: Optional[str] = _init_tesseract()
-
-# ── Dependency guard ───────────────────────────────────────────────────────────
 
 def _require_tesseract() -> None:
     if not _PYTESSERACT_AVAILABLE:
@@ -101,8 +91,6 @@ def _require_tesseract() -> None:
         raise RuntimeError(
             "Tesseract not found. Install from: https://github.com/UB-Mannheim/tesseract/wiki"
         )
-
-# ── Core OCR function ──────────────────────────────────────────────────────────
 
 def ocr_image(image, lang: str = "eng") -> str:
     """
@@ -138,13 +126,10 @@ def ocr_image(image, lang: str = "eng") -> str:
         except OSError:
             pass
 
-
 def _ocr_pages(images: list, lang: str) -> str:
     """OCR a list of PIL images and concatenate results with page headers."""
     pages = [f"--- Page {i + 1} ---\n{ocr_image(img, lang)}" for i, img in enumerate(images)]
     return "\n\n".join(pages)
-
-# ── Format-specific handlers ───────────────────────────────────────────────────
 
 def ocr_pdf(file_path: str, lang: str = "eng", dpi: int = 300) -> str:
     """Rasterise every page of a PDF and run OCR on each."""
@@ -153,7 +138,6 @@ def ocr_pdf(file_path: str, lang: str = "eng", dpi: int = 300) -> str:
         raise RuntimeError("pdf2image not installed. Run: pip install pdf2image")
     images = convert_from_path(file_path, dpi=dpi, poppler_path=_POPPLER_PATH)
     return _ocr_pages(images, lang)
-
 
 def ocr_tiff(file_path: str, lang: str = "eng") -> str:
     """Extract text from a (possibly multi-page) TIFF file."""
@@ -170,7 +154,6 @@ def ocr_tiff(file_path: str, lang: str = "eng") -> str:
             break
 
     return _ocr_pages(images, lang)
-
 
 def run_ocr(file_path: str, lang: str = "eng") -> str:
     """
@@ -191,9 +174,8 @@ def run_ocr(file_path: str, lang: str = "eng") -> str:
     if ext in (".tiff", ".tif"):
         return ocr_tiff(file_path, lang)
 
-    # Images (PNG, JPEG, BMP, WebP, GIF, etc.)
+    
     return ocr_image(PILImage.open(file_path), lang)
-
 
 def ocr_region(
     file_path: str,
@@ -245,8 +227,6 @@ def ocr_region(
 
     return ocr_image(image.crop(box), lang)
 
-# ── Public helpers ─────────────────────────────────────────────────────────────
-
 def check_tesseract_installed() -> bool:
     """Return True when Tesseract is reachable and reports a version."""
     if not _PYTESSERACT_AVAILABLE or not _TESSERACT_PATH:
@@ -256,7 +236,6 @@ def check_tesseract_installed() -> bool:
         return True
     except Exception:
         return False
-
 
 def get_supported_languages() -> List[str]:
     """Return a list of installed Tesseract language codes."""

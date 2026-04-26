@@ -78,20 +78,18 @@ export default function Documents() {
   const [searchText, setSearchText] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [viewMode, setViewMode] = useState("cards"); // table | cards | list
+  const [viewMode, setViewMode] = useState("cards"); 
   const [selectedRows, setSelectedRows] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [schemas, setSchemas] = useState({});
 
-  // Extraction modal state
   const [extractModal, setExtractModal] = useState({ open: false, doc: null });
   const [selectedSchema, setSelectedSchema] = useState(null);
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState(null);
   const [extractError, setExtractError] = useState(null);
 
-  // Load documents on mount and provide refresh capability
   const loadDocuments = useCallback(async () => {
     setLoading(true);
     try {
@@ -201,7 +199,7 @@ export default function Documents() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      // Revoke shortly after so the browser finishes the download
+
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       message.success("Download started");
     } catch (err) {
@@ -436,7 +434,6 @@ export default function Documents() {
           </Col>
         </Row>
 
-        {/* Table View */}
         {viewMode === "table" && (
           <Table
             className="document-table"
@@ -457,7 +454,6 @@ export default function Documents() {
           />
         )}
 
-        {/* Cards View - Amazon Style Product Cards */}
         {viewMode === "cards" && (
           <Row gutter={[16, 16]}>
             {filteredDocuments.length === 0 ? (
@@ -609,7 +605,6 @@ export default function Documents() {
           </Row>
         )}
 
-        {/* List View - Compact List */}
         {viewMode === "list" && (
           <div className="document-list">
             {filteredDocuments.length === 0 ? (
@@ -626,7 +621,7 @@ export default function Documents() {
                   <div
                     style={{ display: "flex", alignItems: "center", gap: 16 }}
                   >
-                    {/* Thumbnail */}
+
                     <div
                       style={{
                         width: 60,
@@ -664,7 +659,6 @@ export default function Documents() {
                       )}
                     </div>
 
-                    {/* Document Info */}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <Text
                         strong
@@ -692,7 +686,6 @@ export default function Documents() {
                       </Space>
                     </div>
 
-                    {/* Actions */}
                     <Space size={8}>
                       <Tooltip title="View">
                         <Button
@@ -748,7 +741,6 @@ export default function Documents() {
         )}
       </Card>
 
-      {/* ── Extraction Modal ── */}
       <Modal
         title={
           <Space>

@@ -53,8 +53,6 @@ import "./SchemaBuilder.css";
 
 const { Title, Text } = Typography;
 
-// ── Constants ──────────────────────────────────────────────────────────────────
-
 const FIELD_TYPES = [
   { value: "string", label: "String" },
   { value: "number", label: "Number" },
@@ -71,8 +69,6 @@ const EMPTY_FIELD = {
 };
 
 const TYPE_COLOR = { number: "blue", date: "green", string: "default" };
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
 
 const formatSchemaName = (s) =>
   s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -92,8 +88,6 @@ const rowsToFields = (rows = []) => {
   });
   return out;
 };
-
-// ── FieldEditorModal ───────────────────────────────────────────────────────────
 
 function FieldEditorModal({ open, initial, onOk, onCancel }) {
   const [form] = Form.useForm();
@@ -191,8 +185,6 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
   );
 }
 
-// ── SchemaEditor ───────────────────────────────────────────────────────────────
-
 function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   const [docType, setDocType] = useState(schema?.document_type || "");
   const [hints, setHints] = useState(schema?.classifier_hints || []);
@@ -204,14 +196,10 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   const isNew = !schema?.document_type;
   const isDirty = useRef(false);
 
-  // Notify parent that editor is mounted (clears skeleton)
   useEffect(() => {
-    // no-op: switching is now cleared by timeout in parent
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
-  // Keep tbody height fixed so pagination always shows at bottom
-  // Use dynamic measurement so actual pagination margin/size is accounted for
   useEffect(() => {
     const el = tableWrapRef.current;
     if (!el) return;
@@ -235,7 +223,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
     compute();
     const ro = new ResizeObserver(compute);
     ro.observe(el);
-    // Re-compute when pagination appears/disappears (row count crosses pageSize)
+
     const mo = new MutationObserver(compute);
     mo.observe(el, { childList: true, subtree: false });
     return () => { ro.disconnect(); mo.disconnect(); };
@@ -369,7 +357,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   return (
     <div className="schema-editor">
 
-      {/* ── Compact top bar ─────────────────────────────────────────────── */}
       <div className="schema-editor-topbar">
         <div className="schema-editor-title">
           <FileTextOutlined style={{ color: "#1677ff", fontSize: 16 }} />
@@ -439,7 +426,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
         </Space>
       </div>
 
-      {/* ── Fields table (fills all remaining height) ──────────── */}
       <div className="schema-editor-table-wrap" ref={tableWrapRef}>
         <Table
           dataSource={rows}
@@ -460,7 +446,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
         />
       </div>
 
-      {/* ── Schema Settings Modal ────────────────────────────────────────── */}
       <Modal
         title={
           <Space size={8}>
@@ -517,8 +502,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
     </div>
   );
 }
-
-// ── TestPanel ──────────────────────────────────────────────────────────────────
 
 function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
   const [documents, setDocuments] = useState([]);
@@ -679,8 +662,6 @@ function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
   );
 }
 
-// ── Main page ──────────────────────────────────────────────────────────────────
-
 export default function SchemaBuilderPage() {
   const [schemas, setSchemas] = useState({});
   const [loading, setLoading] = useState(true);
@@ -704,7 +685,7 @@ export default function SchemaBuilderPage() {
     try {
       const data = await getSchemas();
       setSchemas(data);
-      // Auto-select first schema on initial load
+
       setSelected((prev) => {
         if (prev === null) {
           const keys = Object.keys(data).sort();
@@ -719,13 +700,10 @@ export default function SchemaBuilderPage() {
     }
   }, []);
 
-  // On mount: trigger a server-side reload so any schema files added
-  // while the server was running are picked up immediately.
   useEffect(() => {
     reloadSchemas().catch(() => {}).then(() => fetchSchemas());
   }, [fetchSchemas]);
 
-  // Clear skeleton after selection — data is already in memory, just visual feedback
   useEffect(() => {
     if (!switching) return;
     const t = setTimeout(() => setSwitching(false), 180);
@@ -772,7 +750,6 @@ export default function SchemaBuilderPage() {
       )
     : allTypes;
 
-  // ── Mobile layout (navigation pattern: list ↔ editor) ──────────────────────
   if (isMobile) {
     return (
       <div className="schema-builder-page">
@@ -795,7 +772,7 @@ export default function SchemaBuilderPage() {
         </div>
 
         {selected === null ? (
-          /* ── Schema list ─────────────────────────────────────────────── */
+
           <div className="sb-mobile-list-wrap">
             <div className="sb-mobile-search">
               <Input
@@ -862,7 +839,7 @@ export default function SchemaBuilderPage() {
             )}
           </div>
         ) : (
-          /* ── Schema editor ───────────────────────────────────────────── */
+
           <div className="sb-mobile-editor-wrap">
             <div className="sb-mobile-back-bar">
               <Button
@@ -901,7 +878,6 @@ export default function SchemaBuilderPage() {
           </div>
         )}
 
-        {/* Test Extraction — bottom Drawer */}
         {selected && selected !== "__new__" && (
           <Drawer
             title={
@@ -929,10 +905,9 @@ export default function SchemaBuilderPage() {
     );
   }
 
-  // ── Desktop layout ───────────────────────────────────────────────────────────
   return (
     <div className="schema-builder-page">
-      {/* Page header */}
+
       <div className="schema-builder-page-header">
         <Space align="center" size={10}>
           <ApartmentOutlined style={{ fontSize: 22, color: "#1677ff" }} />
@@ -964,9 +939,9 @@ export default function SchemaBuilderPage() {
       </div>
 
       <div className="schema-builder-layout">
-        {/* Left sidebar */}
+
         <div className={`schema-sidebar${sidebarCollapsed ? " collapsed" : ""}`}>
-          {/* Collapse toggle header */}
+
           <div className="schema-sidebar-header">
             <Tooltip
               title={sidebarCollapsed ? "Expand schema list" : "Collapse schema list"}
@@ -1072,7 +1047,6 @@ export default function SchemaBuilderPage() {
           )}
         </div>
 
-        {/* Right content */}
         <div className="schema-main">
           {loading && selected === null ? (
             <div className="schema-editor-skeleton">

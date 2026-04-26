@@ -8,13 +8,12 @@ export default function ThumbnailSidebar({
   totalPages,
   currentPage,
   onPageSelect,
-  // scale = 0.2, // For future custom thumbnail sizing
+
 }) {
   const [loadedPages, setLoadedPages] = useState(new Set([1]));
   const containerRef = useRef(null);
   const observerRef = useRef(null);
 
-  // Lazy load thumbnails using Intersection Observer
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -34,7 +33,6 @@ export default function ThumbnailSidebar({
       },
     );
 
-    // Observe all thumbnail placeholders
     const placeholders = containerRef.current.querySelectorAll(
       ".thumbnail-placeholder",
     );
@@ -47,7 +45,6 @@ export default function ThumbnailSidebar({
     };
   }, [totalPages]);
 
-  // Scroll to current page
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -65,7 +62,6 @@ export default function ThumbnailSidebar({
     [onPageSelect],
   );
 
-  // For PDF files, use react-pdf for thumbnails
   if (fileType === "pdf") {
     return (
       <div className="thumbnail-container" ref={containerRef}>
@@ -128,7 +124,6 @@ export default function ThumbnailSidebar({
     );
   }
 
-  // For other multi-page documents (like TIFF), show simple numbered thumbnails
   return (
     <div className="thumbnail-container" ref={containerRef}>
       {Array.from({ length: totalPages }, (_, index) => {

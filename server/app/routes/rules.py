@@ -43,11 +43,7 @@ from ..rules.validator import validate_conditions, validate_rule
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/rules", tags=["Rules"])
 
-# Module-level engine instance (shared, thread-safe)
 _engine = RuleEngine()
-
-
-# â”€â”€ Request / Response models â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class RuleCreate(BaseModel):
     name:          str
@@ -73,7 +69,6 @@ class RuleCreate(BaseModel):
             raise ValueError("actions must not be empty")
         return v
 
-
 class RuleUpdate(BaseModel):
     name:          Optional[str] = None
     document_type: Optional[str] = None
@@ -92,15 +87,11 @@ class RuleUpdate(BaseModel):
                 raise ValueError(str(exc)) from exc
         return v
 
-
 class TestRulesRequest(BaseModel):
     document_type: str
     extracted_fields: Dict[str, Any]
     mode: str = "FIRST_MATCH"
     conflict_strategy: str = "PRIORITY_BASED"
-
-
-# â”€â”€ Endpoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @router.get("")
 async def list_rules(
@@ -110,7 +101,6 @@ async def list_rules(
     """List rules, optionally filtered by document_type and/or active status."""
     rules = db_get_rules(document_type=document_type, active_only=active_only)
     return {"rules": rules, "count": len(rules)}
-
 
 @router.post("", status_code=201)
 async def create_rule(body: RuleCreate):
@@ -133,16 +123,12 @@ async def create_rule(body: RuleCreate):
     logger.info("Created rule %s (%s)", rule_id, body.name)
     return rule
 
-
-# ── Recycle bin (must be before /{rule_id} dynamic routes) ───────────────────
-
 @router.delete("/doctype/{doc_type}")
 async def soft_delete_doctype(doc_type: str):
     """Move all active rules for a document type into the recycle bin (soft-delete)."""
     count = db_soft_delete_by_doctype(doc_type)
     _engine.invalidate(doc_type)
     return {"doc_type": doc_type, "soft_deleted": count}
-
 
 @router.get("/bin")
 async def get_recycle_bin(doc_type: Optional[str] = Query(None, alias="doc_type")):
@@ -153,7 +139,6 @@ async def get_recycle_bin(doc_type: Optional[str] = Query(None, alias="doc_type"
         grouped.setdefault(r["document_type"], []).append(r)
     return {"rules": rules, "count": len(rules), "by_doc_type": grouped}
 
-
 @router.post("/bin/{doc_type}/restore")
 async def restore_doctype(doc_type: str):
     """Restore all soft-deleted rules for a document type from the recycle bin."""
@@ -163,7 +148,6 @@ async def restore_doctype(doc_type: str):
     _engine.invalidate(doc_type)
     return {"doc_type": doc_type, "restored": count}
 
-
 @router.delete("/bin/{doc_type}")
 async def purge_doctype(doc_type: str):
     """Permanently delete all soft-deleted rules for a document type from the DB."""
@@ -172,9 +156,6 @@ async def purge_doctype(doc_type: str):
         raise HTTPException(status_code=404, detail=f"No deleted rules found for '{doc_type}'")
     return {"doc_type": doc_type, "purged": count}
 
-
-# ── Per-rule CRUD (/{rule_id} dynamic — keep AFTER all static-prefix routes) ──
-
 @router.get("/{rule_id}")
 async def get_rule(rule_id: str):
     """Fetch a single rule by ID."""
@@ -182,7 +163,6 @@ async def get_rule(rule_id: str):
     if rule is None:
         raise HTTPException(status_code=404, detail="Rule not found")
     return rule
-
 
 @router.put("/{rule_id}")
 async def update_rule(rule_id: str, body: RuleUpdate):
@@ -193,7 +173,7 @@ async def update_rule(rule_id: str, body: RuleUpdate):
 
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
     if not updates:
-        return existing  # nothing changed
+        return existing  
 
     if "conditions" in updates:
         try:
@@ -210,7 +190,6 @@ async def update_rule(rule_id: str, body: RuleUpdate):
     logger.info("Updated rule %s", rule_id)
     return rule
 
-
 @router.delete("/{rule_id}", status_code=204)
 async def delete_rule(rule_id: str):
     """Permanently delete a rule."""
@@ -220,7 +199,6 @@ async def delete_rule(rule_id: str):
     db_delete_rule(rule_id)
     _engine.invalidate(existing["document_type"])
     logger.info("Deleted rule %s", rule_id)
-
 
 @router.patch("/{rule_id}/toggle")
 async def toggle_rule(rule_id: str):
@@ -232,7 +210,6 @@ async def toggle_rule(rule_id: str):
     db_update_rule(rule_id, is_active=new_state)
     _engine.invalidate(rule["document_type"])
     return {"rule_id": rule_id, "is_active": new_state}
-
 
 @router.post("/test")
 async def test_rules(body: TestRulesRequest):
@@ -282,37 +259,26 @@ async def test_rules(body: TestRulesRequest):
         "conflict_resolution":  conflict,
     }
 
-
 @router.post("/cache/invalidate")
 async def invalidate_cache(document_type: Optional[str] = Query(None)):
     """Manually flush the compiled-rule cache (for all or one document type)."""
     _engine.invalidate(document_type)
     return {"invalidated": document_type or "ALL"}
 
-
-# ── Guidelines data loader ─────────────────────────────────────────────────────
-# Schemas and rules are stored in server/data/ as JSON so they can be edited
-# without touching Python source code.
-
 import json as _json_lib
 import pathlib as _pathlib
 
 _GUIDELINES_DATA_DIR = _pathlib.Path(__file__).parent.parent.parent / "data"
-
 
 def _load_guidelines_schemas() -> dict:
     """Load document-type field schemas from JSON."""
     fp = _GUIDELINES_DATA_DIR / "guidelines_schemas.json"
     return _json_lib.loads(fp.read_text(encoding="utf-8"))
 
-
 def _load_guidelines_rules() -> dict:
     """Load FNMA/FHLMC underwriting rules from JSON."""
     fp = _GUIDELINES_DATA_DIR / "guidelines_rules.json"
     return _json_lib.loads(fp.read_text(encoding="utf-8"))
-
-
-# ── Seed endpoint ──────────────────────────────────────────────────────────────
 
 @router.post("/seed/guidelines", status_code=201)
 async def seed_guidelines():
@@ -332,7 +298,7 @@ async def seed_guidelines():
     guidelines_schemas = _load_guidelines_schemas()
     guidelines_rules   = _load_guidelines_rules()
 
-    # Upsert all schemas
+    
     for doc_type, schema_obj in guidelines_schemas.items():
         try:
             with get_db() as conn:
@@ -345,7 +311,7 @@ async def seed_guidelines():
         except Exception as exc:
             logger.warning("Could not upsert schema for %s: %s", doc_type, exc)
 
-    # Insert missing rules per document type
+    
     total_created = 0
     total_skipped = 0
     by_doc_type: dict[str, dict] = {}
@@ -388,9 +354,6 @@ async def seed_guidelines():
         "by_doc_type": by_doc_type,
     }
 
-
-# ── Legacy 1003-only seed (backwards compatibility) ───────────────────────────
-
 @router.post("/seed/1003", status_code=201)
 async def seed_1003_demo():
     """
@@ -404,5 +367,4 @@ async def seed_1003_demo():
         "skipped_count": doc_data.get("skipped", 0),
         "rule_ids": [],
     }
-
 

@@ -9,10 +9,6 @@ register_keywords(doc_type, keywords)  -> None
 
 from typing import Dict, List, Optional
 
-# Default keyword hints per document type.
-# These are intentionally distinct phrases that strongly signal each type.
-# The OCRProcessor can call register_keywords() to extend this registry
-# for newly added schemas.
 _KEYWORD_HINTS: Dict[str, List[str]] = {
     "invoice": [
         "invoice",
@@ -43,7 +39,6 @@ _KEYWORD_HINTS: Dict[str, List[str]] = {
         "check box",
     ],
 }
-
 
 def classify_document(text: str, schema_types: Optional[List[str]] = None) -> str:
     """
@@ -77,7 +72,6 @@ def classify_document(text: str, schema_types: Optional[List[str]] = None) -> st
         return "unknown"
 
     return max(scores, key=lambda k: scores[k])
-
 
 def register_keywords(doc_type: str, keywords: List[str]) -> None:
     """

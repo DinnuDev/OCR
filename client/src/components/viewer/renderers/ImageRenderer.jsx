@@ -3,7 +3,7 @@ import { forwardRef, useRef, useState } from "react";
 
 const ImageRenderer = forwardRef(function ImageRenderer(
   { file, scale, onLoad, onError },
-  ref, // eslint-disable-line no-unused-vars
+  ref, 
 ) {
   const [imageSrc, setImageSrc] = useState(null);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -14,13 +14,11 @@ const ImageRenderer = forwardRef(function ImageRenderer(
   const [prevScale, setPrevScale] = useState(scale);
   const containerRef = useRef(null);
 
-  // Handle file change - React 19 pattern for derived state
   if (file !== prevFile) {
     setPrevFile(file);
     setImageLoaded(false);
     setPosition({ x: 0, y: 0 });
 
-    // Process file synchronously during render
     if (typeof file === "string") {
       setImageSrc(file);
     } else if (file instanceof File) {
@@ -34,7 +32,6 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     }
   }
 
-  // Handle scale change - reset position when zooming out below 1
   if (scale !== prevScale) {
     if (scale <= 1 && prevScale > 1) {
       setPosition({ x: 0, y: 0 });
@@ -53,7 +50,6 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     onError?.(new Error("Failed to load image"));
   };
 
-  // Pan functionality
   const handleMouseDown = (e) => {
     if (scale > 1) {
       setIsDragging(true);
