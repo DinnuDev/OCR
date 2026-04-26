@@ -219,7 +219,7 @@ function ConditionGroup({ cond, path, onChange, onRemove, fields, depth = 0 }) {
         })}
         {children.length === 0 && (
           <div style={{ textAlign: "center", padding: "8px 0", color: "var(--text-secondary, #aaa)", fontSize: 12 }}>
-            No conditions yet â€” add one below
+            No conditions yet  add one below
           </div>
         )}
       </div>
@@ -291,7 +291,7 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
         <div className="rb-drawer-section-title">Rule details</div>
         <Form.Item name="name" label="Rule name"
           rules={[{ required: true, message: "Enter a name" }]} style={{ marginBottom: 12 }}>
-          <Input placeholder="e.g. Reject â€” Credit Score Below 580" />
+          <Input placeholder="e.g. Reject  Credit Score Below 580" />
         </Form.Item>
         <div className="rb-drawer-grid-3">
           <Form.Item name="document_type" label="Document type"
@@ -418,7 +418,7 @@ function TestPanel({ schemas }) {
       <div>
         <div className="rb-field-label">
           Extracted fields (JSON)
-          {docType && <span style={{ marginLeft: 8, fontWeight: 400, color: "var(--text-secondary)" }}>â€” edit values to test different scenarios</span>}
+          {docType && <span style={{ marginLeft: 8, fontWeight: 400, color: "var(--text-secondary)" }}> edit values to test different scenarios</span>}
         </div>
         <Input.TextArea rows={5} value={fieldsJson} onChange={(e) => setFieldsJson(e.target.value)}
           style={{ fontFamily: "'Fira Code', monospace", fontSize: 12 }}
