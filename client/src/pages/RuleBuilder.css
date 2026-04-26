@@ -1092,6 +1092,126 @@ html[data-theme="dark"] .rb-drawer-section {
   gap: 18px;
 }
 
+/* List view */
+.rb-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rb-cards-list .rb-dt-card {
+  min-height: unset;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+}
+
+.rb-cards-list .rb-dt-card-header {
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-cards-list .rb-dt-card-stats {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.rb-cards-list .rb-dt-card-decisions {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.rb-cards-list .rb-dt-card-footer {
+  flex-shrink: 0;
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+.rb-cards-list .rb-dt-card-empty-hint {
+  display: none;
+}
+
+.rb-cards-list .rb-dt-card-badge {
+  display: none;
+}
+
+.rb-cards-list .rb-dt-card-new {
+  flex-direction: row;
+  min-height: unset;
+  justify-content: flex-start;
+  padding: 14px 20px;
+  gap: 12px;
+}
+
+.rb-cards-list .rb-dt-card-new-hint {
+  display: none;
+}
+
+/* Landing toolbar */
+.rb-landing-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.rb-landing-search {
+  flex: 1;
+  max-width: 280px;
+}
+
+.rb-landing-sort {
+  width: 160px;
+}
+
+.rb-landing-view-toggle {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-primary, #e8e8e8);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.rb-view-btn {
+  background: none;
+  border: none;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-secondary, #888);
+  display: flex;
+  align-items: center;
+  transition: background 0.15s, color 0.15s;
+  line-height: 1;
+}
+
+.rb-view-btn:hover {
+  color: #2f54eb;
+  background: rgba(47, 84, 235, 0.06);
+}
+
+.rb-view-btn-active {
+  color: #2f54eb;
+  background: rgba(47, 84, 235, 0.08);
+}
+
+/* Dark theme — toolbar */
+html[data-theme="dark"] .rb-landing-view-toggle {
+  border-color: #2e2e46;
+}
+
+html[data-theme="dark"] .rb-view-btn:hover {
+  color: #818cf8;
+  background: rgba(129, 140, 248, 0.1);
+}
+
+html[data-theme="dark"] .rb-view-btn-active {
+  color: #818cf8;
+  background: rgba(129, 140, 248, 0.12);
+}
+
 /* ── DocType Card ─────────────────────────────────────────────── */
 .rb-dt-card {
   background: var(--surface-card, #fff);

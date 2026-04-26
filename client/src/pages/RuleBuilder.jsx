@@ -34,6 +34,9 @@ import {
   ReloadOutlined,
   RestOutlined,
   SearchOutlined,
+  SortAscendingOutlined,
+  AppstoreOutlined,
+  BarsOutlined,
   ThunderboltFilled,
   ThunderboltOutlined,
   WarningFilled,
@@ -605,13 +608,28 @@ function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
 
 // ── Landing grid ────────────────────────────────────────────────────────────────
 
-function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelete, deletedRules, onRestore, onPurge }) {
-  const docTypes = [...new Set([
+function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelete, deletedRules, onRestore, onPurge, gridSearch, gridSort, gridView }) {
+  const allDocTypes = [...new Set([
     ...Object.keys(schemas),
     ...rules.map((r) => r.document_type),
-  ])].sort();
+  ])];
 
   const rulesByType = (dt) => rules.filter((r) => r.document_type === dt);
+
+  // Filter by search
+  const filtered = allDocTypes.filter((dt) =>
+    dt.toLowerCase().includes((gridSearch || "").toLowerCase())
+  );
+
+  // Sort (exclude CTA card — handled separately)
+  const sorted = [...filtered].sort((a, b) => {
+    if (gridSort === "name")   return a.localeCompare(b);
+    if (gridSort === "rules")  return rulesByType(b).length - rulesByType(a).length;
+    if (gridSort === "active") return rulesByType(b).filter((r) => r.is_active).length - rulesByType(a).filter((r) => r.is_active).length;
+    return 0;
+  });
+
+  const viewMode = gridView || "grid";
 
   if (loading) {
     return (
@@ -629,7 +647,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
 
   return (
     <div className="rb-landing">
-      <div className="rb-cards-grid">
+      <div className={viewMode === "list" ? "rb-cards-list" : "rb-cards-grid"}>
         {/* Add new rule CTA — always first */}
         <div className="rb-dt-card rb-dt-card-new"
           onClick={() => onAddRule(null)} role="button" tabIndex={0}
@@ -640,7 +658,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
           <div className="rb-dt-card-new-label">New Rule</div>
           <div className="rb-dt-card-new-hint">Create from scratch</div>
         </div>
-        {docTypes.map((dt) => (
+        {sorted.map((dt) => (
           <DocTypeCard
             key={dt}
             docType={dt}
@@ -719,6 +737,9 @@ export default function RuleBuilder() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [selectedDocType, setSelectedDocType] = useState(undefined);
   const [deletedRules, setDeletedRules] = useState([]);
+  const [gridSearch, setGridSearch]   = useState("");
+  const [gridSort, setGridSort]       = useState("name");
+  const [gridView, setGridView]       = useState("grid");
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -923,7 +944,47 @@ export default function RuleBuilder() {
             <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading} />
           </Space>
         ) : (
-          <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>Refresh</Button>
+          <Space align="center">
+            <Input
+              prefix={<SearchOutlined style={{ color: "var(--text-secondary, #aaa)" }} />}
+              placeholder="Search types…"
+              value={gridSearch}
+              onChange={(e) => setGridSearch(e.target.value)}
+              allowClear
+              style={{ width: 180 }}
+              size="small"
+            />
+            <Select
+              value={gridSort}
+              onChange={setGridSort}
+              suffixIcon={<SortAscendingOutlined />}
+              popupMatchSelectWidth={false}
+              size="small"
+              style={{ width: 150 }}
+              options={[
+                { value: "name",   label: "Sort: Name" },
+                { value: "rules",  label: "Sort: Most rules" },
+                { value: "active", label: "Sort: Most active" },
+              ]}
+            />
+            <div className="rb-landing-view-toggle">
+              <button
+                className={`rb-view-btn${gridView === "grid" ? " rb-view-btn-active" : ""}`}
+                onClick={() => setGridView("grid")}
+                title="Grid view"
+              >
+                <AppstoreOutlined />
+              </button>
+              <button
+                className={`rb-view-btn${gridView === "list" ? " rb-view-btn-active" : ""}`}
+                onClick={() => setGridView("list")}
+                title="List view"
+              >
+                <BarsOutlined />
+              </button>
+            </div>
+            <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>Refresh</Button>
+          </Space>
         )}
       </div>
 
@@ -955,6 +1016,9 @@ export default function RuleBuilder() {
             deletedRules={deletedRules}
             onRestore={handleRestore}
             onPurge={handlePurge}
+            gridSearch={gridSearch}
+            gridSort={gridSort}
+            gridView={gridView}
           />
         </div>
       ) : (
