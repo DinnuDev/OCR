@@ -548,3 +548,12 @@ html[data-theme="dark"] .doc-table-row:hover td {
 html[data-theme="dark"] .quick-action-card {
   border-color: rgba(255, 255, 255, 0.1);
 }
+
+html[data-theme="dark"] .quick-action-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 12px rgba(47, 84, 235, 0.2);
+}
+
+html[data-theme="dark"] .engine-row-label {
+  color: #666;
+}

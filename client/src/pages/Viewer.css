@@ -356,6 +356,10 @@ html[data-theme="dark"] .viewer-main {
   background: #0d0d0d;
 }
 
+html[data-theme="dark"] .viewer-content {
+  background: #111;
+}
+
 html[data-theme="dark"] .viewer-toolbar {
   background: #141414;
   border-bottom-color: rgba(255, 255, 255, 0.08);
@@ -399,4 +403,29 @@ html[data-theme="dark"] .search-result-item:hover {
 
 html[data-theme="dark"] .ocr-panel {
   background: #141414;
+}
+
+html[data-theme="dark"] .ocr-panel-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .ocr-text {
+  color: #ccc;
+}
+
+html[data-theme="dark"] .extract-field-label {
+  color: #aaa;
+}
+
+html[data-theme="dark"] .extract-field-label:hover,
+html[data-theme="dark"] .extract-field-label.extract-field-active {
+  color: #69b1ff;
+}
+
+html[data-theme="dark"] .extract-field-value {
+  color: #e0e0e0;
+}
+
+html[data-theme="dark"] .extract-descriptions .ant-descriptions-item-label {
+  background: #1a1a1a;
 }

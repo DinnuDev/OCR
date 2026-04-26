@@ -32,6 +32,14 @@
 }
 
 /* ===== Dark Mode ===== */
+html[data-theme="dark"] .empty-state {
+  color: #666;
+}
+
+html[data-theme="dark"] .empty-state-icon {
+  color: #444;
+}
+
 html[data-theme="dark"] .document-card .ant-card-cover > div {
   background: linear-gradient(135deg, #1a1f2e 0%, #111827 100%) !important;
 }
