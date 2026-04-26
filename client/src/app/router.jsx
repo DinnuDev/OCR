@@ -10,6 +10,7 @@ import Documents from "../pages/Documents.jsx";
 import SchemaBuilder from "../pages/SchemaBuilder.jsx";
 import UploadPage from "../pages/Upload.jsx";
 import Viewer from "../pages/Viewer.jsx";
+import RuleBuilder from "../pages/RuleBuilder.jsx";
 import AppLayout from "./AppLayout.jsx";
 
 /** Redirects to /login when no valid access token is present. */
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
           { path: "documents", element: <Documents /> },
           { path: "viewer/:id", element: <Viewer /> },
           { path: "schemas", element: <SchemaBuilder /> },
+          { path: "rules", element: <RuleBuilder /> },
         ],
       },
     ],

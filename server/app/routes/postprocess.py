@@ -56,6 +56,7 @@ class ProcessResult(BaseModel):
     candidates: dict = {}
     valid: bool
     errors: list
+    rule_result: Optional[dict] = None
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────

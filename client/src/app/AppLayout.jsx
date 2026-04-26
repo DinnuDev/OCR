@@ -11,6 +11,7 @@ import {
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
   SyncOutlined,
+  ThunderboltOutlined,
   UploadOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -35,6 +36,7 @@ const menuItems = [
   { key: "/upload", icon: <UploadOutlined />, label: "Upload" },
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
   { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
+  { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
 ];
 
 const breadcrumbConfig = {
@@ -43,6 +45,7 @@ const breadcrumbConfig = {
   "/documents": { title: "Documents", icon: <FileTextOutlined /> },
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
+  "/rules":   { title: "Rule Engine",    icon: <ThunderboltOutlined /> },
 };
 
 function FloatingActions() {

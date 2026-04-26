@@ -23,7 +23,7 @@ from .crypto import encrypt_for_session
 from .database import init_db
 from .ocr import check_tesseract_installed, get_supported_languages
 from .tasks import run_ocr_background
-from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes
+from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 
 
 async def _require_auth(request: Request):
@@ -112,6 +112,7 @@ app.include_router(documents.router,   dependencies=[Depends(_require_auth)])
 app.include_router(ocr.router,         dependencies=[Depends(_require_auth)])
 app.include_router(aus.router,         dependencies=[Depends(_require_auth)])
 app.include_router(postprocess.router, dependencies=[Depends(_require_auth)])
+app.include_router(rules_routes.router,  dependencies=[Depends(_require_auth)])
 
 
 @app.on_event("startup")

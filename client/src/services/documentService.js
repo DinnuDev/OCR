@@ -474,6 +474,77 @@ export const postProcessDocument = async (documentId, documentType = null) => {
   return res.json();
 };
 
+// ── Rule Engine ───────────────────────────────────────────────────────────────
+
+export const getRules = async (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
+  ).toString();
+  const res = await encryptedFetch(`${API_BASE}/rules${qs ? `?${qs}` : ""}`);
+  if (!res.ok) throw new Error("Failed to fetch rules");
+  return res.json(); // { rules, count }
+};
+
+export const createRule = async (rule) => {
+  const res = await encryptedFetch(`${API_BASE}/rules`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(rule),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create rule");
+  }
+  return res.json();
+};
+
+export const updateRule = async (id, updates) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update rule");
+  }
+  return res.json();
+};
+
+export const deleteRule = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete rule");
+  }
+};
+
+export const toggleRule = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}/toggle`, {
+    method: "PATCH",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to toggle rule");
+  }
+  return res.json(); // { rule_id, is_active }
+};
+
+export const testRules = async ({ document_type, extracted_fields, mode = "FIRST_MATCH", conflict_strategy = "PRIORITY_BASED" }) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_type, extracted_fields, mode, conflict_strategy }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to test rules");
+  }
+  return res.json();
+};
+
 export default {
   uploadDocument,
   getDocuments,
@@ -496,4 +567,10 @@ export default {
   reloadSchemas,
   postProcessText,
   postProcessDocument,
+  getRules,
+  createRule,
+  updateRule,
+  deleteRule,
+  toggleRule,
+  testRules,
 };

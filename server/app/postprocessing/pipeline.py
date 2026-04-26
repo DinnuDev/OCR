@@ -17,6 +17,16 @@ from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
 
+# Lazy singleton — avoids circular import at module load time
+_rule_engine_instance = None
+
+def _get_rule_engine():
+    global _rule_engine_instance
+    if _rule_engine_instance is None:
+        from ..rules import RuleEngine
+        _rule_engine_instance = RuleEngine()
+    return _rule_engine_instance
+
 
 class ProcessResult:
     """
@@ -30,7 +40,7 @@ class ProcessResult:
         errors:        List of validation error messages (empty when valid).
     """
 
-    __slots__ = ("document_type", "data", "candidates", "valid", "errors")
+    __slots__ = ("document_type", "data", "candidates", "valid", "errors", "rule_result")
 
     def __init__(
         self,
@@ -39,21 +49,26 @@ class ProcessResult:
         valid: bool,
         errors: List[str],
         candidates: Optional[Dict[str, List[str]]] = None,
+        rule_result: Optional[Dict[str, Any]] = None,
     ) -> None:
         self.document_type = document_type
         self.data = data
         self.candidates: Dict[str, List[str]] = candidates if candidates is not None else {}
         self.valid = valid
         self.errors = errors
+        self.rule_result: Optional[Dict[str, Any]] = rule_result
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "document_type": self.document_type,
             "data": self.data,
             "candidates": self.candidates,
             "valid": self.valid,
             "errors": self.errors,
         }
+        if self.rule_result is not None:
+            d["rule_result"] = self.rule_result
+        return d
 
 
 class OCRProcessor:
@@ -136,7 +151,31 @@ class OCRProcessor:
         raw_fields, raw_candidates = extract_fields_with_candidates(text, schema)
         cleaned = clean_data(raw_fields, schema)
         valid, errors = self._validator.validate(cleaned, schema)
-        return ProcessResult(doc_type, cleaned, valid, errors, candidates=raw_candidates)
+
+        # Stage 6: rule engine (after validation, non-blocking)
+        rule_result: Optional[Dict[str, Any]] = None
+        try:
+            from ..rules import RuleEngine, resolve_conflicts
+            from ..database import db_get_rules
+            raw_rules = db_get_rules(document_type=doc_type, active_only=True)
+            if raw_rules:
+                engine = _get_rule_engine()
+                eval_out = engine.evaluate(doc_type, cleaned, raw_rules, mode="ALL_MATCH")
+                matched = [r for r in eval_out["matched_rules"] if r.get("matched")]
+                conflict = resolve_conflicts(matched, strategy="PRIORITY_BASED")
+                rule_result = {
+                    "decision":           conflict.get("decision"),
+                    "winning_rule":       conflict.get("winning_rule"),
+                    "matched_rule_count": len(matched),
+                    "conflict_resolution": conflict,
+                    "evaluation_trace":   eval_out["matched_rules"],
+                }
+        except Exception as _re_exc:  # rule engine never crashes the pipeline
+            import logging as _log
+            _log.getLogger(__name__).warning("Rule engine skipped: %s", _re_exc)
+
+        return ProcessResult(doc_type, cleaned, valid, errors,
+                             candidates=raw_candidates, rule_result=rule_result)
 
     def _try_all_schemas(self, text: str) -> ProcessResult:
         """

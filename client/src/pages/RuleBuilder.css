@@ -1,0 +1,1058 @@
+/* ============================================================
+   RuleBuilder — Modern Rule Engine UI
+   ============================================================ */
+
+/* ── Page shell ─────────────────────────────────────────────── */
+.rb-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--header-height, 56px) - var(--content-margin, 12px) * 2 - var(--content-padding, 16px) * 2);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rb-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rb-page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rb-page-title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2f54eb 0%, #722ed1 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(47, 84, 235, 0.3);
+}
+
+.rb-stats-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rb-stat-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+
+.rb-stat-chip.total   { background: rgba(47,84,235,0.08);   color: #2f54eb;  border-color: rgba(47,84,235,0.15); }
+.rb-stat-chip.active  { background: rgba(82,196,26,0.08);   color: #389e0d;  border-color: rgba(82,196,26,0.2);  }
+.rb-stat-chip.inactive{ background: rgba(0,0,0,0.04);       color: #888;     border-color: #e0e0e0;             }
+
+/* ── Main layout ─────────────────────────────────────────────── */
+.rb-layout {
+  flex: 1;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-primary, #fff);
+  box-shadow: 0 1px 8px rgba(0,0,0,0.08);
+  border: 1px solid var(--border-primary, #f0f0f0);
+  min-height: 0;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────── */
+.rb-sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-primary, #f0f0f0);
+  background: var(--surface-secondary, #fafafa);
+  overflow: hidden;
+}
+
+.rb-sidebar-top {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-primary, #f0f0f0);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rb-filter-row {
+  display: flex;
+  gap: 4px;
+}
+
+.rb-filter-btn {
+  flex: 1;
+  border-radius: 6px !important;
+  font-size: 12px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-primary, #e8e8e8) !important;
+  background: transparent !important;
+  color: var(--text-secondary, #888) !important;
+  transition: all 0.15s;
+}
+
+.rb-filter-btn.active {
+  background: var(--color-primary-bg, rgba(47,84,235,0.08)) !important;
+  border-color: var(--color-primary, #2f54eb) !important;
+  color: var(--color-primary, #2f54eb) !important;
+  font-weight: 500;
+}
+
+.rb-rule-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rb-rule-list::-webkit-scrollbar { width: 4px; }
+.rb-rule-list::-webkit-scrollbar-track { background: transparent; }
+.rb-rule-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+
+/* ── Rule card ─────────────────────────────────────────────── */
+.rb-rule-card {
+  border-radius: 8px;
+  border: 1px solid var(--border-primary, #ebebeb);
+  background: var(--surface-primary, #fff);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.rb-rule-card:hover {
+  border-color: #c0c8ff;
+  box-shadow: 0 2px 8px rgba(47,84,235,0.10);
+  transform: translateY(-1px);
+}
+
+.rb-rule-card.selected {
+  border-color: var(--color-primary, #2f54eb);
+  box-shadow: 0 0 0 2px rgba(47,84,235,0.12);
+}
+
+.rb-rule-card-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 8px 0 0 8px;
+}
+
+.rb-rule-card-body {
+  padding: 10px 10px 10px 14px;
+}
+
+.rb-rule-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #1a1a1a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 5px;
+  line-height: 1.3;
+}
+
+.rb-rule-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.rb-rule-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-primary, #f0f0f0);
+}
+
+.rb-rule-card-actions .ant-switch {
+  flex-shrink: 0;
+}
+
+.rb-rule-card-actions-spacer { flex: 1; }
+
+/* ── Decision badge ─────────────────────────────────────────── */
+.rb-decision-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.rb-decision-badge.approve { background: rgba(82,196,26,0.10);  color: #389e0d; border: 1px solid rgba(82,196,26,0.3);  }
+.rb-decision-badge.pass    { background: rgba(82,196,26,0.10);  color: #389e0d; border: 1px solid rgba(82,196,26,0.3);  }
+.rb-decision-badge.reject  { background: rgba(255,77,79,0.10);  color: #cf1322; border: 1px solid rgba(255,77,79,0.25); }
+.rb-decision-badge.flag    { background: rgba(250,173,20,0.12); color: #ad6800; border: 1px solid rgba(250,173,20,0.3); }
+.rb-decision-badge.manual_review { background: rgba(250,140,22,0.10); color: #d46b08; border: 1px solid rgba(250,140,22,0.3); }
+.rb-decision-badge.default { background: rgba(47,84,235,0.08);  color: #2f54eb; border: 1px solid rgba(47,84,235,0.2);  }
+
+/* ── Main content area ──────────────────────────────────────── */
+.rb-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.rb-main-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-secondary, #aaa);
+  padding: 40px;
+  text-align: center;
+}
+
+.rb-main-empty-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--surface-secondary, #f5f5f5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: var(--text-secondary, #bbb);
+  margin-bottom: 8px;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────── */
+.rb-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.rb-tabs .ant-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.rb-tabs .ant-tabs-content-holder {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.rb-tabs .ant-tabs-content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.rb-tabs .ant-tabs-tabpane {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.rb-tabs .ant-tabs-tabpane::-webkit-scrollbar { width: 5px; }
+.rb-tabs .ant-tabs-tabpane::-webkit-scrollbar-track { background: transparent; }
+.rb-tabs .ant-tabs-tabpane::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+
+.rb-tabs .ant-tabs-nav {
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-primary, #f0f0f0);
+  flex-shrink: 0;
+  background: var(--surface-primary, #fff);
+}
+
+/* ── Editor ──────────────────────────────────────────────────── */
+.rb-editor {
+  padding: 20px 24px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rb-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary, #888);
+  margin-bottom: 0;
+}
+
+.rb-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.rb-fields-grid-4 {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 80px auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.rb-decision-select-wrap {
+  position: relative;
+}
+
+/* ── Condition Builder ───────────────────────────────────────── */
+.rb-condition-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rb-cond-group {
+  border-radius: 8px;
+  border: 1.5px solid var(--border-primary, #e8e8e8);
+  background: var(--surface-primary, #fff);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.rb-cond-group:hover {
+  border-color: #c0c8ff;
+}
+
+.rb-cond-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-secondary, #fafafa);
+  border-bottom: 1px solid var(--border-primary, #f0f0f0);
+  min-height: 38px;
+}
+
+.rb-cond-group-header-label {
+  font-size: 11px;
+  color: var(--text-secondary, #888);
+  font-weight: 500;
+}
+
+.rb-mode-toggle .ant-radio-button-wrapper {
+  font-size: 11px;
+  font-weight: 600;
+  height: 24px;
+  line-height: 22px;
+  padding: 0 10px;
+  letter-spacing: 0.5px;
+}
+
+.rb-cond-group-children {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rb-cond-group-nested {
+  margin-left: 12px;
+  position: relative;
+}
+
+.rb-cond-group-nested::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-primary-bg, rgba(47,84,235,0.15));
+  border-radius: 2px;
+}
+
+.rb-cond-group-footer {
+  padding: 6px 10px 8px;
+  display: flex;
+  gap: 6px;
+  border-top: 1px dashed var(--border-primary, #f0f0f0);
+}
+
+/* ── Leaf condition row ──────────────────────────────────────── */
+.rb-leaf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface-page, #f8f8f8);
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.rb-leaf:hover {
+  border-color: #c8d0ff;
+  background: rgba(47,84,235,0.03);
+}
+
+.rb-leaf-field  { flex: 1.5; min-width: 0; }
+.rb-leaf-op     { flex: 1;   min-width: 0; }
+.rb-leaf-value  { flex: 1.5; min-width: 0; }
+
+.rb-leaf .ant-select-selector,
+.rb-leaf .ant-input {
+  font-size: 12px !important;
+}
+
+/* ── JSON preview ────────────────────────────────────────────── */
+.rb-json-preview {
+  font-size: 11.5px;
+  font-family: "Fira Code", "JetBrains Mono", "Consolas", monospace;
+  background: var(--surface-page, #f8f9fb);
+  border-radius: 8px;
+  padding: 12px 14px;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre;
+  color: var(--text-primary, #1a1a1a);
+  border: 1px solid var(--border-primary, #e8e8e8);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.rb-json-preview::-webkit-scrollbar { height: 4px; width: 4px; }
+.rb-json-preview::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 4px; }
+
+/* ── Editor footer ───────────────────────────────────────────── */
+.rb-editor-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border-primary, #f0f0f0);
+  background: var(--surface-primary, #fff);
+}
+
+/* ── Test panel ──────────────────────────────────────────────── */
+.rb-test-panel {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.rb-test-config {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.rb-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary, #666);
+  margin-bottom: 5px;
+}
+
+.rb-test-result {
+  border-radius: 10px;
+  border: 1px solid var(--border-primary, #f0f0f0);
+  overflow: hidden;
+}
+
+.rb-test-result-header {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--border-primary, #f0f0f0);
+  background: var(--surface-secondary, #fafafa);
+}
+
+.rb-test-decision-label {
+  font-size: 12px;
+  color: var(--text-secondary, #888);
+  font-weight: 500;
+}
+
+.rb-test-decision-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rb-test-result-body {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rb-matched-rule {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-primary, #f0f0f0);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-primary, #fff);
+  transition: border-color 0.15s;
+}
+
+.rb-matched-rule.winner {
+  border-color: rgba(82,196,26,0.35);
+  background: rgba(82,196,26,0.04);
+}
+
+.rb-matched-rule-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #1a1a1a);
+  margin-bottom: 4px;
+}
+
+.rb-trace-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.rb-trace-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: monospace;
+  background: var(--surface-page, #f3f4f6);
+  color: var(--text-secondary, #555);
+  border: 1px solid var(--border-primary, #e8e8e8);
+}
+
+.rb-trace-chip.pass { background: rgba(82,196,26,0.08);  color: #389e0d; border-color: rgba(82,196,26,0.25);  }
+.rb-trace-chip.fail { background: rgba(255,77,79,0.08);  color: #cf1322; border-color: rgba(255,77,79,0.2);   }
+
+/* ── Empty sidebar list ──────────────────────────────────────── */
+.rb-list-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-secondary, #bbb);
+}
+
+/* ── Sidebar new-rule CTA ────────────────────────────────────── */
+.rb-sidebar-footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-primary, #f0f0f0);
+  flex-shrink: 0;
+}
+
+/* ── Dark theme ──────────────────────────────────────────────── */
+html[data-theme="dark"] .rb-layout {
+  background: #141414;
+  border-color: #2a2a2a;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.3);
+}
+
+html[data-theme="dark"] .rb-sidebar {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-sidebar-top {
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-rule-card {
+  background: #1e1e1e;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-rule-card:hover {
+  border-color: #3a4aff55;
+  box-shadow: 0 2px 8px rgba(47,84,235,0.15);
+}
+
+html[data-theme="dark"] .rb-rule-card.selected {
+  border-color: #4c67f0;
+  box-shadow: 0 0 0 2px rgba(47,84,235,0.2);
+}
+
+html[data-theme="dark"] .rb-rule-card-name {
+  color: #e8e8e8;
+}
+
+html[data-theme="dark"] .rb-rule-card-actions {
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-cond-group {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-cond-group-header {
+  background: #141414;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-cond-group-footer {
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-leaf {
+  background: #141414;
+}
+
+html[data-theme="dark"] .rb-leaf:hover {
+  border-color: #3a4aff44;
+  background: rgba(47,84,235,0.06);
+}
+
+html[data-theme="dark"] .rb-json-preview {
+  background: #0d0d0d;
+  border-color: #2a2a2a;
+  color: #c8d0e0;
+}
+
+html[data-theme="dark"] .rb-editor-footer {
+  background: #141414;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-test-result {
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-test-result-header {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-matched-rule {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-matched-rule.winner {
+  background: rgba(82,196,26,0.07);
+  border-color: rgba(82,196,26,0.25);
+}
+
+html[data-theme="dark"] .rb-trace-chip {
+  background: #1a1a1a;
+  border-color: #333;
+  color: #aaa;
+}
+
+html[data-theme="dark"] .rb-filter-btn {
+  border-color: #2a2a2a !important;
+  color: #888 !important;
+}
+
+html[data-theme="dark"] .rb-filter-btn.active {
+  border-color: #4c67f0 !important;
+  color: #7b93ff !important;
+  background: rgba(47,84,235,0.12) !important;
+}
+
+html[data-theme="dark"] .rb-stat-chip.total   { background: rgba(47,84,235,0.12);  color: #7b93ff; border-color: rgba(47,84,235,0.25); }
+html[data-theme="dark"] .rb-stat-chip.active  { background: rgba(82,196,26,0.10);  color: #73d13d; border-color: rgba(82,196,26,0.2);  }
+html[data-theme="dark"] .rb-stat-chip.inactive{ background: rgba(255,255,255,0.04); color: #555;  border-color: #2a2a2a;             }
+
+html[data-theme="dark"] .rb-main-empty-icon {
+  background: #1e1e1e;
+  color: #444;
+}
+
+html[data-theme="dark"] .rb-tabs .ant-tabs-nav {
+  background: #141414;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rb-sidebar-footer {
+  border-color: #2a2a2a;
+}
+
+
+/* ── Rule List ──────────────────────────────────────────────────────────── */
+.rule-list-item {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 10px 12px;
+  transition: background 0.15s, border-color 0.15s;
+  border: 1px solid var(--border-primary, #e8e8e8);
+}
+
+.rule-list-item:hover {
+  background: var(--surface-secondary, #fafafa);
+}
+
+.rule-list-item.selected {
+  border-color: var(--color-primary, #2f54eb);
+  background: var(--color-primary-bg, rgba(47, 84, 235, 0.06));
+}
+
+.rule-list-item-name {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--text-primary, #1a1a1a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rule-list-item-meta {
+  font-size: 11px;
+  color: var(--text-secondary, #888);
+  margin-top: 2px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ── Condition Builder ──────────────────────────────────────────────────── */
+.condition-group {
+  border: 1px solid var(--border-primary, #e0e0e0);
+  border-radius: 8px;
+  padding: 12px;
+  position: relative;
+  background: var(--surface-primary, #fff);
+}
+
+.condition-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.condition-group-children {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--color-primary-bg, rgba(47, 84, 235, 0.2));
+}
+
+.condition-leaf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.condition-leaf .ant-select,
+.condition-leaf .ant-input {
+  font-size: 13px;
+}
+
+.condition-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* ── JSON Preview ───────────────────────────────────────────────────────── */
+.json-preview {
+  font-size: 12px;
+  font-family: "Fira Code", "JetBrains Mono", monospace;
+  background: var(--surface-page, #f8f8f8);
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 250px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary, #1a1a1a);
+  border: 1px solid var(--border-primary, #e0e0e0);
+}
+
+/* ── Test Panel ─────────────────────────────────────────────────────────── */
+.rule-test-section {
+  border-top: 1px solid var(--border-primary, #e0e0e0);
+  padding-top: 16px;
+}
+
+.test-result-decision {
+  font-size: 18px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.test-result-trace {
+  max-height: 280px;
+  overflow: auto;
+}
+
+/* ── Matched rule rows ──────────────────────────────────────────────────── */
+.matched-rule-row {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface-secondary, #f5f5f5);
+  margin-bottom: 4px;
+}
+
+.matched-rule-row.winner {
+  background: var(--color-success-bg, rgba(82, 196, 26, 0.1));
+}
+
+/* ── Empty state ────────────────────────────────────────────────────────── */
+.rule-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary, #aaa);
+  gap: 12px;
+  padding: 40px;
+}
+
+/* ── Dark theme overrides ───────────────────────────────────────────────── */
+html[data-theme="dark"] .rule-list-item {
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .rule-list-item:hover {
+  background: #1e1e1e;
+}
+
+html[data-theme="dark"] .rule-list-item.selected {
+  background: rgba(47, 84, 235, 0.15);
+}
+
+html[data-theme="dark"] .rule-list-item-name {
+  color: #e8e8e8;
+}
+
+html[data-theme="dark"] .condition-group {
+  background: #141414;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .json-preview {
+  background: #0a0a0a;
+  border-color: #2a2a2a;
+  color: #d4d4d4;
+}
+
+html[data-theme="dark"] .matched-rule-row {
+  background: #1a1a1a;
+}
+
+html[data-theme="dark"] .matched-rule-row.winner {
+  background: rgba(82, 196, 26, 0.12);
+}
+
+html[data-theme="dark"] .rule-test-section {
+  border-color: #2a2a2a;
+}
+
+
+/* ── Toolbar (above table) ──────────────────────────────────── */
+.rb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-primary, #e8e8e8);
+  background: var(--surface-card, #fff);
+  flex-wrap: wrap;
+}
+
+html[data-theme="dark"] .rb-toolbar {
+  border-color: #2a2a2a;
+  background: #161616;
+}
+
+/* ── Rules tab container ────────────────────────────────────── */
+.rb-rules-tab {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ── Table ──────────────────────────────────────────────────── */
+.rb-table .ant-table {
+  background: var(--surface-card, #fff);
+}
+
+.rb-table .ant-table-thead > tr > th {
+  background: var(--surface-hover, #fafafa);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #888);
+}
+
+html[data-theme="dark"] .rb-table .ant-table-thead > tr > th {
+  background: #1a1a1a;
+  color: #666;
+}
+
+html[data-theme="dark"] .rb-table .ant-table-tbody > tr > td {
+  border-color: #222;
+}
+
+html[data-theme="dark"] .rb-table .ant-table-tbody > tr:hover > td {
+  background: #1e1e1e !important;
+}
+
+/* ── Table empty state ──────────────────────────────────────── */
+.rb-table-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px;
+  color: var(--text-secondary, #888);
+}
+
+/* ── Row dot (decision accent) ──────────────────────────────── */
+.rb-row-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* ── Clickable rule name ─────────────────────────────────────── */
+.rb-rule-name-link {
+  cursor: pointer;
+  color: var(--color-primary, #2f54eb);
+  font-weight: 500;
+  font-size: 13px;
+  transition: color 0.15s;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-rule-name-link:hover {
+  color: var(--color-primary-hover, #1d39c4);
+  text-decoration: underline;
+}
+
+html[data-theme="dark"] .rb-rule-name-link {
+  color: #4e74e0;
+}
+
+/* ── Main content & tabs ────────────────────────────────────── */
+.rb-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rb-main-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rb-main-tabs .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* ── Drawer sections ─────────────────────────────────────────── */
+.rb-drawer-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-primary, #f0f0f0);
+}
+
+.rb-drawer-section:last-child {
+  border-bottom: none;
+}
+
+html[data-theme="dark"] .rb-drawer-section {
+  border-color: #222;
+}
+
+.rb-drawer-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary, #aaa);
+  margin-bottom: 12px;
+}
+
+/* ── Drawer 3-col grid ───────────────────────────────────────── */
+.rb-drawer-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 80px auto;
+  gap: 12px;
+  align-items: start;
+}
+
+/* ── Drawer sticky footer ────────────────────────────────────── */
+.rb-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  margin-top: 4px;
+}

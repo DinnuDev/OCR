@@ -134,6 +134,22 @@ CREATE TABLE IF NOT EXISTS users (
     preferences   TEXT NOT NULL DEFAULT '{}',
     created_at    TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS rules (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    document_type TEXT NOT NULL,
+    conditions    TEXT NOT NULL,
+    actions       TEXT NOT NULL,
+    priority      INTEGER NOT NULL DEFAULT 100,
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    version       INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rules_doc_type ON rules(document_type);
+CREATE INDEX IF NOT EXISTS idx_rules_active   ON rules(is_active);
 """
 
 # ── Init + migration ────────────────────────────────────────────────────────────
@@ -154,6 +170,7 @@ def init_db() -> None:
             conn.execute("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
         except Exception:
             pass  # column already exists
+    # Ensure rules table exists on upgraded DBs (idempotent via IF NOT EXISTS in DDL)
     _migrate_legacy_data()
 
 
@@ -463,6 +480,132 @@ def db_delete_schema(doc_type: str) -> bool:
     with get_db() as conn:
         cur = conn.execute("DELETE FROM schemas WHERE doc_type=?", [doc_type])
     return cur.rowcount > 0
+
+# ── Rule CRUD ──────────────────────────────────────────────────────────────────
+
+def db_get_rules(
+    document_type: Optional[str] = None,
+    active_only: bool = False,
+) -> list:
+    """Return a list of rule dicts, optionally filtered by doc_type and status."""
+    query = "SELECT * FROM rules"
+    params: list = []
+    clauses: list = []
+    if document_type:
+        clauses.append("document_type=?")
+        params.append(document_type)
+    if active_only:
+        clauses.append("is_active=1")
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    query += " ORDER BY priority ASC"
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_row_to_rule(r) for r in rows]
+
+
+def db_get_rule(rule_id: str) -> Optional[dict]:
+    """Return one rule dict or None."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM rules WHERE id=?", [rule_id]).fetchone()
+    return _row_to_rule(row) if row else None
+
+
+def db_insert_rule(
+    name: str,
+    document_type: str,
+    conditions: dict,
+    actions: dict,
+    priority: int = 100,
+    is_active: bool = True,
+) -> str:
+    """Insert a new rule and return its generated ID."""
+    rule_id = str(uuid.uuid4())
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO rules
+               (id, name, document_type, conditions, actions,
+                priority, is_active, version, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,0,?,?)""",
+            [
+                rule_id,
+                name,
+                document_type,
+                json.dumps(conditions),
+                json.dumps(actions),
+                priority,
+                1 if is_active else 0,
+                now,
+                now,
+            ],
+        )
+    return rule_id
+
+
+def db_update_rule(rule_id: str, **fields) -> bool:
+    """
+    Update a rule.  *fields* may include: name, document_type, conditions
+    (dict), actions (dict), priority, is_active.
+
+    Automatically bumps the version counter and updated_at.
+    Returns True if the row existed.
+    """
+    if not fields:
+        return False
+
+    # Serialize dicts to JSON
+    for k in ("conditions", "actions"):
+        if k in fields and isinstance(fields[k], dict):
+            fields[k] = json.dumps(fields[k])
+
+    if "is_active" in fields:
+        fields["is_active"] = 1 if fields["is_active"] else 0
+
+    # Always bump version + updated_at
+    fields["version"] = None          # placeholder; resolved via SQL
+    fields["updated_at"] = _now()
+
+    # Build SET clause; version bumped with SQL expression
+    set_parts = []
+    params = []
+    for k, v in fields.items():
+        if k == "version":
+            set_parts.append("version = version + 1")
+        else:
+            set_parts.append(f"{k}=?")
+            params.append(v)
+    params.append(rule_id)
+
+    with get_db() as conn:
+        cur = conn.execute(
+            f"UPDATE rules SET {', '.join(set_parts)} WHERE id=?",
+            params,
+        )
+    return cur.rowcount > 0
+
+
+def db_delete_rule(rule_id: str) -> bool:
+    """Delete a rule.  Returns True if the row existed."""
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM rules WHERE id=?", [rule_id])
+    return cur.rowcount > 0
+
+
+def _row_to_rule(row) -> dict:
+    """Convert a rules DB row to a plain dict."""
+    return {
+        "id":            row["id"],
+        "name":          row["name"],
+        "document_type": row["document_type"],
+        "conditions":    json.loads(row["conditions"] or "{}"),
+        "actions":       json.loads(row["actions"] or "{}"),
+        "priority":      row["priority"],
+        "is_active":     bool(row["is_active"]),
+        "version":       row["version"],
+        "created_at":    row["created_at"],
+        "updated_at":    row["updated_at"],
+    }
 
 # ── Private helpers ────────────────────────────────────────────────────────────
 
