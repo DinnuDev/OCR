@@ -88,12 +88,12 @@
   display: block;
 }
 
-html[data-theme="dark"] .app-header-logo-svg {
+html[data-theme="dark"] .app-header-logo-svg .sg-dark {
   filter: brightness(0) invert(1);
 }
 
-html[data-theme="dark"] .app-header-logo-svg .sg-bg {
-  fill: none;
+html[data-theme="dark"] .app-header-logo-svg .sg-counter {
+  fill: #141414;
 }
 
 @media (max-width: 768px) {
