@@ -1116,15 +1116,29 @@ export default function WorkflowBuilder() {
               className="wfb-tabs"
               tabBarExtraContent={
                 activeTab === "canvas" && !isReadonly && (
-                  <Space size={4} className="u-pr-8">
-                    {Object.entries(NODE_TYPES_META).map(([type, meta]) => (
-                      <Button key={type} size="small"
-                        style={{ borderColor: meta.color, color: meta.color }}
-                        icon={<PlusOutlined />} onClick={() => addNode(type)}>
-                        {meta.label}
-                      </Button>
-                    ))}
-                  </Space>
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      items: Object.entries(NODE_TYPES_META).map(([type, meta]) => ({
+                        key: type,
+                        icon: (
+                          <span className="wfb-addmenu-dot" style={{ background: meta.color }} />
+                        ),
+                        label: (
+                          <span className="wfb-addmenu-item">
+                            <span className="wfb-addmenu-icon" style={{ color: meta.color }}>{meta.icon}</span>
+                            {meta.label}
+                          </span>
+                        ),
+                        onClick: () => addNode(type),
+                      })),
+                    }}
+                    placement="bottomRight"
+                  >
+                    <Button size="small" type="primary" icon={<PlusOutlined />} className="wfb-addnode-btn">
+                      Add Node
+                    </Button>
+                  </Dropdown>
                 )
               }
             >
