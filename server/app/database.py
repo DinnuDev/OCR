@@ -172,6 +172,21 @@ CREATE TABLE IF NOT EXISTS workflow_executions (
 CREATE INDEX IF NOT EXISTS idx_wf_doc_type    ON workflows(document_type);
 CREATE INDEX IF NOT EXISTS idx_wfex_workflow  ON workflow_executions(workflow_id);
 CREATE INDEX IF NOT EXISTS idx_wfex_status    ON workflow_executions(status);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id          TEXT PRIMARY KEY,
+    username    TEXT NOT NULL,
+    type        TEXT NOT NULL DEFAULT 'info',
+    title       TEXT NOT NULL,
+    message     TEXT NOT NULL DEFAULT '',
+    link_type   TEXT,
+    link_id     TEXT,
+    is_read     INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notif_user    ON notifications(username);
+CREATE INDEX IF NOT EXISTS idx_notif_unread  ON notifications(username, is_read);
 """
 
 def init_db() -> None:
@@ -195,8 +210,26 @@ def init_db() -> None:
         try:
             conn.execute("ALTER TABLE rules ADD COLUMN deleted_at TEXT")
         except Exception:
-            pass  
-    
+            pass
+
+    # Ensure notifications table exists (safe on existing DBs via DDL IF NOT EXISTS)
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                id          TEXT PRIMARY KEY,
+                username    TEXT NOT NULL,
+                type        TEXT NOT NULL DEFAULT 'info',
+                title       TEXT NOT NULL,
+                message     TEXT NOT NULL DEFAULT '',
+                link_type   TEXT,
+                link_id     TEXT,
+                is_read     INTEGER NOT NULL DEFAULT 0,
+                created_at  TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_notif_user   ON notifications(username);
+            CREATE INDEX IF NOT EXISTS idx_notif_unread ON notifications(username, is_read);
+        """)
+
     _migrate_legacy_data()
 
 def _migrate_legacy_data() -> None:
@@ -812,4 +845,73 @@ def db_list_executions(workflow_id: str) -> list:
             [workflow_id],
         ).fetchall()
     return [_row_to_execution(r) for r in rows]
+
+
+# ── Notifications ─────────────────────────────────────────────────────────────
+
+def _row_to_notification(row) -> dict:
+    return {
+        "id":         row["id"],
+        "username":   row["username"],
+        "type":       row["type"],
+        "title":      row["title"],
+        "message":    row["message"],
+        "link_type":  row["link_type"],
+        "link_id":    row["link_id"],
+        "is_read":    bool(row["is_read"]),
+        "created_at": row["created_at"],
+    }
+
+
+def db_insert_notification(
+    username: str,
+    title: str,
+    message: str = "",
+    notif_type: str = "info",
+    link_type: Optional[str] = None,
+    link_id: Optional[str] = None,
+) -> str:
+    notif_id = str(uuid.uuid4())
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO notifications (id, username, type, title, message, link_type, link_id, is_read, created_at) "
+            "VALUES (?,?,?,?,?,?,?,0,?)",
+            [notif_id, username, notif_type, title, message, link_type, link_id, now],
+        )
+    return notif_id
+
+
+def db_list_notifications(username: str, unread_only: bool = False) -> list:
+    with get_db() as conn:
+        if unread_only:
+            rows = conn.execute(
+                "SELECT * FROM notifications WHERE username=? AND is_read=0 ORDER BY created_at DESC",
+                [username],
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM notifications WHERE username=? ORDER BY created_at DESC LIMIT 100",
+                [username],
+            ).fetchall()
+    return [_row_to_notification(r) for r in rows]
+
+
+def db_mark_notifications_read(username: str, notif_ids: Optional[list] = None) -> None:
+    """Mark specific notifications read, or all for a user if notif_ids is None."""
+    with get_db() as conn:
+        if notif_ids:
+            placeholders = ",".join("?" * len(notif_ids))
+            conn.execute(
+                f"UPDATE notifications SET is_read=1 WHERE username=? AND id IN ({placeholders})",
+                [username] + notif_ids,
+            )
+        else:
+            conn.execute("UPDATE notifications SET is_read=1 WHERE username=?", [username])
+
+
+def db_delete_notifications(username: str) -> None:
+    """Delete all read notifications for a user."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM notifications WHERE username=? AND is_read=1", [username])
 

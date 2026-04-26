@@ -74,6 +74,7 @@ import {
   seedResumeWorkflow,
   updateWorkflow,
 } from "../services/documentService";
+import { useAuth } from "../contexts/AuthContext.jsx";
 import "./WorkflowBuilder.css";
 
 /** Read a CSS custom property defined in WorkflowBuilder.css at runtime. */
@@ -372,6 +373,7 @@ function parseExecHighlights(trace) {
 }
 
 export default function WorkflowBuilder() {
+  const { user } = useAuth();
   const [workflows, setWorkflows]     = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [seedingGse, setSeedingGse]   = useState(false);
@@ -431,6 +433,11 @@ export default function WorkflowBuilder() {
     try {
       const data = await getWorkflows();
       setWorkflows(data);
+      // Restore persisted lock state from definition._meta.locked
+      const locked = new Set(
+        data.filter((w) => w.definition?._meta?.locked).map((w) => w.id)
+      );
+      setLockedWorkflows(locked);
       await ensureGsePipelines(new Set(data.map((w) => w.name)));
     } catch {
       message.error("Failed to load workflows");
@@ -484,7 +491,8 @@ export default function WorkflowBuilder() {
       setExecHighlight({ nodes: new Set(), edges: new Set() });
       setTestResult(null);
       setExecDocId(null);
-      setWfViewMode(false);
+      // Restore persisted lock state for this workflow
+      setWfViewMode(wf.definition?._meta?.locked === true);
     } catch {
       message.error("Failed to load workflow");
     }
@@ -645,14 +653,38 @@ export default function WorkflowBuilder() {
     setWfFormOpen(true);
   };
 
-  const toggleWfLock = (wfId, e) => {
+  const toggleWfLock = async (wfId, e) => {
     e.stopPropagation();
+    const wf = workflows.find((w) => w.id === wfId);
+    if (!wf) return;
+    const nextLocked = !lockedWorkflows.has(wfId);
+    // Optimistic UI update
     setLockedWorkflows((prev) => {
       const next = new Set(prev);
       if (next.has(wfId)) next.delete(wfId); else next.add(wfId);
       return next;
     });
-    if (activeWf?.id === wfId) setWfViewMode((v) => !v);
+    if (activeWf?.id === wfId) setWfViewMode(nextLocked);
+    // Persist in DB via definition._meta.locked
+    try {
+      const updated = await updateWorkflow(wfId, {
+        definition: {
+          ...(wf.definition || {}),
+          _meta: { ...(wf.definition?._meta || {}), locked: nextLocked },
+        },
+      });
+      setWorkflows((prev) => prev.map((w) => (w.id === wfId ? updated : w)));
+      if (activeWf?.id === wfId) setActiveWf(updated);
+    } catch {
+      // Rollback optimistic update on failure
+      setLockedWorkflows((prev) => {
+        const next = new Set(prev);
+        if (nextLocked) next.delete(wfId); else next.add(wfId);
+        return next;
+      });
+      if (activeWf?.id === wfId) setWfViewMode(!nextLocked);
+      message.error("Failed to save lock state");
+    }
   };
 
   const submitWfForm = () => {
@@ -742,7 +774,7 @@ export default function WorkflowBuilder() {
     setRfNodes((prev) => prev.map((n) => ({ ...n, data: { ...n.data, execStatus: null } })));
     setRfEdges((prev) => prev.map((e) => ({ ...e, animated: false, style: { strokeWidth: 2 } })));
     try {
-      const result = await executeWorkflow({ workflow_id: activeWf.id, data });
+      const result = await executeWorkflow({ workflow_id: activeWf.id, data, username: user?.username });
       setTestResult(result);
       // Highlight traversed path on canvas
       const hl = parseExecHighlights(result.trace);
@@ -1112,7 +1144,7 @@ export default function WorkflowBuilder() {
             {}
             <Tabs
               activeKey={activeTab}
-              onChange={setActiveTab}
+              onChange={(key) => { setActiveTab(key); if (key === "executions") loadExecutions(); }}
               className="wfb-tabs"
               tabBarExtraContent={
                 activeTab === "canvas" && !isReadonly && (

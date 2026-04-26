@@ -23,10 +23,16 @@ const uploadSlice = createSlice({
         if (f.status === "uploading") f.status = "interrupted";
       });
     },
+
+    clearFinished(state) {
+      state.queue = state.queue.filter(
+        (f) => f.status !== "done" && f.status !== "error"
+      );
+    },
   },
 });
 
-export const { addFile, updateFile, removeFile, markInterrupted } =
+export const { addFile, updateFile, removeFile, markInterrupted, clearFinished } =
   uploadSlice.actions;
 
 export default uploadSlice.reducer;

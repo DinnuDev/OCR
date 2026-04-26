@@ -100,3 +100,42 @@ export async function setUserPreferences(token, prefs) {
     })
   );
 }
+
+export async function getNotifications(token, unreadOnly = false) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/notifications${unreadOnly ? "?unread_only=true" : ""}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function createNotification(token, notif) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/notifications`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(notif),
+    })
+  );
+}
+
+export async function dismissAllNotifications(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/notifications`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function markAllNotificationsRead(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/notifications/read-all`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}

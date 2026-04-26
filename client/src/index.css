@@ -64,7 +64,7 @@
   --sp-12: 48px;
 
   /* Content spacing (overridden per breakpoint below) */
-  --content-padding: 24px;
+  --content-padding: 8px;
   --content-margin: 24px;
 
   /* Fluid typography */
@@ -167,14 +167,14 @@ body {
 /* ── Responsive content spacing ── */
 @media (max-width: 1024px) {
   :root {
-    --content-padding: 16px;
+    --content-padding: 8px;
     --content-margin: 16px;
   }
 }
 
 @media (max-width: 768px) {
   :root {
-    --content-padding: 12px;
+    --content-padding: 8px;
     --content-margin: 12px;
   }
 

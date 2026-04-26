@@ -16,6 +16,8 @@ from ..database import (
     db_update_workflow,
     db_insert_execution,
     db_update_execution,
+    db_insert_notification,
+    db_list_notifications,
 )
 from ..workflows import execute_workflow, resume_execution
 
@@ -48,6 +50,7 @@ class ExecuteRequest(BaseModel):
     workflow_id: Optional[str] = None
     definition:  Optional[Dict[str, Any]] = None
     data:        Dict[str, Any] = {}
+    username:    Optional[str] = None   # for notification creation
 
 
 class ResumeRequest(BaseModel):
@@ -109,6 +112,24 @@ def run_workflow(body: ExecuteRequest):
             raise HTTPException(status_code=404, detail=str(exc))
         except RuntimeError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+        # Persist notification if caller supplied username
+        if body.username:
+            wf = db_get_workflow(body.workflow_id)
+            wf_name = wf["name"] if wf else body.workflow_id
+            verdict = result.get("final_result") or result.get("status") or "completed"
+            notif_type = "success" if verdict in ("approved", "completed") else ("error" if verdict in ("declined", "failed") else "warning")
+            ex_id = result.get("execution_id") or result.get("id")
+            try:
+                db_insert_notification(
+                    username=body.username,
+                    title=f'Workflow "{wf_name}" executed',
+                    message=f"Result: {verdict}",
+                    notif_type=notif_type,
+                    link_type="workflow_execution",
+                    link_id=f"{body.workflow_id}:{ex_id}" if ex_id else body.workflow_id,
+                )
+            except Exception:
+                pass
         return result
 
     if body.definition:

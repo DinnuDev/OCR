@@ -1,12 +1,13 @@
 import {
   ApartmentOutlined,
+  BellOutlined,
   BulbFilled,
   BulbOutlined,
   CheckCircleOutlined,
-  ClockCircleOutlined,
   CloseCircleOutlined,
   CloudServerOutlined,
   DashboardOutlined,
+  DeleteOutlined,
   DeploymentUnitOutlined,
   ExclamationCircleOutlined,
   FileExcelOutlined,
@@ -16,7 +17,6 @@ import {
   FilePptOutlined,
   FileTextOutlined,
   FileWordOutlined,
-  LoadingOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -28,16 +28,23 @@ import {
   UserOutlined,
   WarningFilled,
 } from "@ant-design/icons";
-import { Badge, Breadcrumb, Button, Divider, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
+import { Badge, Breadcrumb, Button, Divider, Drawer, Empty, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import { Component, useCallback, useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
-import { getUserPreferences, setUserPreferences } from "../services/authService";
+import { clearFinished, removeFile } from "../store/uploadSlice";
+import {
+  createNotification,
+  dismissAllNotifications,
+  getNotifications,
+  getUserPreferences,
+  setUserPreferences,
+} from "../services/authService";
 import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
@@ -152,56 +159,140 @@ const STATUS_META = {
   interrupted: { label: "Interrupted", color: "default",    stroke: "#faad14" },
 };
 
+const NOTIF_ICON = {
+  success: <CheckCircleOutlined style={{ color: "#52c41a" }} />,
+  error:   <CloseCircleOutlined style={{ color: "#ff4d4f" }} />,
+  warning: <ExclamationCircleOutlined style={{ color: "#faad14" }} />,
+  info:    <BellOutlined style={{ color: "#1677ff" }} />,
+};
+
 function FloatingActions() {
   const { isDark, toggleTheme } = useTheme();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [serverDocs, setServerDocs] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [dismissing, setDismissing] = useState(false);
+  const [dismissingNotifId, setDismissingNotifId] = useState(null);
+  const prevDocStatuses = useRef({});
   const queue = useSelector((state) => state.upload?.queue ?? []);
 
   const handleToggleTheme = async () => {
     toggleTheme();
     if (token) {
-      try {
-        await setUserPreferences(token, { theme: isDark ? "light" : "dark" });
-      } catch {}
+      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {}
     }
   };
 
+  // Poll server docs + auto-create notifications when a doc becomes "completed"
   useEffect(() => {
     const poll = async () => {
       try {
         const docs = await getDocuments();
-        setServerDocs(docs.filter((d) => d.status === "processing" || d.status === "pending"));
+        const active = docs.filter((d) => d.status === "processing" || d.status === "pending");
+        setServerDocs(active);
+
+        // Detect newly-completed docs and push a notification
+        if (token) {
+          for (const doc of docs) {
+            const prev = prevDocStatuses.current[doc.id];
+            if (prev && prev !== "completed" && doc.status === "completed") {
+              try {
+                await createNotification(token, {
+                  title: `"${doc.name}" processed`,
+                  message: "OCR completed successfully. Click to view.",
+                  type: "success",
+                  link_type: "document",
+                  link_id: doc.id,
+                });
+              } catch {}
+            }
+            prevDocStatuses.current[doc.id] = doc.status;
+          }
+          // Refresh notification list
+          const notifs = await getNotifications(token);
+          setNotifications(notifs);
+        }
       } catch {}
     };
     poll();
     const interval = setInterval(poll, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [token]);
 
-  // Separate queue into active and recent-finished
-  const activeQueue = queue.filter((f) => f.status === "uploading" || f.status === "processing" || f.status === "interrupted");
-  const finishedQueue = queue.filter((f) => f.status === "done" || f.status === "error").slice(-8);
+  // Load notifications on mount / drawer open
+  useEffect(() => {
+    if (!token) return;
+    getNotifications(token).then(setNotifications).catch(() => {});
+  }, [token, drawerOpen]);
 
-  // Server docs not already represented in the upload queue
+  const handleDismissAll = async () => {
+    if (!token) return;
+    setDismissing(true);
+    try {
+      await dismissAllNotifications(token);
+      setNotifications([]);
+    } catch {} finally {
+      setDismissing(false);
+    }
+  };
+
+  const handleDismissNotif = async (e, notifId) => {
+    e.stopPropagation();
+    if (!token) return;
+    setDismissingNotifId(notifId);
+    try {
+      // Mark single notification read via read-all (server only supports read-all),
+      // then remove it locally for immediate feedback
+      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      // Fire-and-forget: mark all read on server (lightweight)
+      dismissAllNotifications(token).catch(() => {});
+    } finally {
+      setDismissingNotifId(null);
+    }
+  };
+
+  const handleNotifClick = (notif, closeDrawer) => {
+    if (notif.link_type === "document") {
+      navigate(`/viewer/${notif.link_id}`);
+      closeDrawer();
+    } else if (notif.link_type === "workflow_execution") {
+      // link_id = "workflowId:execId"
+      const [wfId] = (notif.link_id || "").split(":");
+      navigate(`/workflows${wfId ? `?wf=${wfId}` : ""}`);
+      closeDrawer();
+    } else if (notif.link_type === "upload") {
+      navigate("/upload");
+      closeDrawer();
+    }
+  };
+
+  // Separate upload queue
+  const activeQueue  = queue.filter((f) => f.status === "uploading" || f.status === "processing" || f.status === "interrupted");
+  const finishedQueue = queue.filter((f) => f.status === "done" || f.status === "error").slice(-6);
+
+  // Server docs not already in upload queue
   const queueDocIds = new Set(queue.map((f) => f.documentId).filter(Boolean));
   const orphanServerDocs = serverDocs.filter((d) => !queueDocIds.has(d.id));
 
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
   const totalActive = activeQueue.length + orphanServerDocs.length;
-  const isSpinning = totalActive > 0;
+  const badgeCount  = totalActive > 0 ? totalActive : (unreadCount > 0 ? unreadCount : 0);
+  const isSpinning  = totalActive > 0;
 
   return (
     <>
       <div className="fab-group">
-        <Tooltip title="Activity &amp; Uploads" placement="left">
-          <Badge count={totalActive} offset={[-4, 4]} color="#1677ff" overflowCount={99}>
+        <Tooltip title="Activity &amp; Notifications" placement="left">
+          <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
             <Button
               className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
               shape="circle"
               size="large"
               type={isSpinning ? "primary" : "default"}
-              icon={isSpinning ? <SyncOutlined spin /> : <ClockCircleOutlined />}
+              icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
               onClick={() => setDrawerOpen(true)}
             />
           </Badge>
@@ -219,55 +310,73 @@ function FloatingActions() {
 
       <Drawer
         title={
-          <Space>
-            {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <ClockCircleOutlined />}
-            <span>Activity</span>
-            {totalActive > 0 && <Badge count={totalActive} color="#1677ff" />}
-          </Space>
+          <div className="act-drawer-header">
+            <Space>
+              {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
+              <span>Activity</span>
+              {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
+            </Space>
+            <Space size={6}>
+              {finishedQueue.length > 0 && (
+                <Button size="small" icon={<DeleteOutlined />} onClick={() => dispatch(clearFinished())}>
+                  Clear uploads
+                </Button>
+              )}
+              {notifications.length > 0 && (
+                <Button size="small" danger icon={<DeleteOutlined />} loading={dismissing} onClick={handleDismissAll}>
+                  Dismiss all
+                </Button>
+              )}
+            </Space>
+          </div>
         }
         placement="right"
         width={400}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        styles={{ body: { padding: "12px 16px" } }}
+        styles={{ body: { padding: "12px 16px" }, header: { padding: "12px 16px" } }}
       >
-        {/* ── Upload Queue ── */}
+        {/* ── Active Upload Queue ── */}
         {(activeQueue.length > 0 || finishedQueue.length > 0) && (
           <>
             <div className="act-section-title">
-              <UploadOutlined /> Upload Queue
-              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 8 }}>{activeQueue.length} active</Tag>}
+              <UploadOutlined /> Uploads
+              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
             </div>
             <div className="act-list">
               {[...activeQueue, ...finishedQueue].map((f) => {
                 const { icon, color } = getFileIcon(f.name);
                 const sm = STATUS_META[f.status] || { label: f.status, color: "default", stroke: "#8c8c8c" };
                 const showBar = f.status === "uploading" || f.status === "processing";
+                const isClickable = f.status === "done" && f.documentId;
+                const isDismissable = f.status === "done" || f.status === "error";
                 return (
-                  <div key={f.uid} className="act-item">
+                  <div
+                    key={f.uid}
+                    className={`act-item${isClickable ? " act-item-link" : ""}`}
+                    onClick={isClickable ? () => { navigate(`/viewer/${f.documentId}`); setDrawerOpen(false); } : undefined}
+                  >
                     <div className="act-item-icon" style={{ color, background: `${color}18` }}>{icon}</div>
                     <div className="act-item-body">
                       <div className="act-item-row">
                         <Text strong ellipsis className="act-item-name" title={f.name}>{f.name}</Text>
-                        <Tag color={sm.color} className="act-item-tag">{sm.label}</Tag>
+                        <Space size={4}>
+                          <Tag color={sm.color} className="act-item-tag">{sm.label}</Tag>
+                          {isDismissable && (
+                            <button
+                              className="act-dismiss-btn"
+                              title="Dismiss"
+                              onClick={(e) => { e.stopPropagation(); dispatch(removeFile(f.uid)); }}
+                            >×</button>
+                          )}
+                        </Space>
                       </div>
-                      {f.error && (
-                        <Text type="danger" className="act-item-sub"><ExclamationCircleOutlined /> {f.error}</Text>
-                      )}
+                      {f.error && <Text type="danger" className="act-item-sub"><ExclamationCircleOutlined /> {f.error}</Text>}
                       {showBar && (
-                        <Progress
-                          percent={f.percent ?? 0}
-                          status="active"
-                          size="small"
-                          showInfo
-                          strokeColor={sm.stroke}
-                          className="act-item-progress"
-                        />
+                        <Progress percent={f.percent ?? 0} status="active" size="small" showInfo strokeColor={sm.stroke} className="act-item-progress" />
                       )}
                       {!showBar && !f.error && f.status === "done" && (
-                        <Text type="secondary" className="act-item-sub">
-                          <CheckCircleOutlined style={{ color: "#52c41a", marginRight: 4 }} />Completed
-                        </Text>
+                        <Text type="secondary" className="act-item-sub"><CheckCircleOutlined style={{ color: "#52c41a", marginRight: 4 }} />Completed — click to view</Text>
                       )}
                     </div>
                   </div>
@@ -277,13 +386,13 @@ function FloatingActions() {
           </>
         )}
 
-        {/* ── Server-side Processing (docs not in queue) ── */}
+        {/* ── Server Processing (orphan docs) ── */}
         {orphanServerDocs.length > 0 && (
           <>
             {(activeQueue.length > 0 || finishedQueue.length > 0) && <Divider style={{ margin: "12px 0" }} />}
             <div className="act-section-title">
-              <SyncOutlined spin={orphanServerDocs.length > 0} /> Server Processing
-              <Tag color="warning" style={{ marginLeft: 8 }}>{orphanServerDocs.length} active</Tag>
+              <SyncOutlined spin /> Server Processing
+              <Tag color="warning" style={{ marginLeft: 6 }}>{orphanServerDocs.length}</Tag>
             </div>
             <div className="act-list">
               {orphanServerDocs.map((doc) => {
@@ -294,19 +403,55 @@ function FloatingActions() {
                     <div className="act-item-body">
                       <div className="act-item-row">
                         <Text strong ellipsis className="act-item-name" title={doc.name}>{doc.name}</Text>
-                        <Tag color={doc.status === "processing" ? "processing" : "warning"} className="act-item-tag">
-                          {doc.status}
-                        </Tag>
+                        <Tag color={doc.status === "processing" ? "processing" : "warning"} className="act-item-tag">{doc.status}</Tag>
                       </div>
                       <Text type="secondary" className="act-item-sub">{dayjs(doc.uploadedAt).fromNow()}</Text>
-                      <Progress
-                        percent={doc.status === "processing" ? 60 : 15}
-                        status="active"
-                        size="small"
-                        showInfo={false}
-                        strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"}
-                        className="act-item-progress"
-                      />
+                      <Progress percent={doc.status === "processing" ? 60 : 15} status="active" size="small" showInfo={false}
+                        strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"} className="act-item-progress" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Notifications ── */}
+        {notifications.length > 0 && (
+          <>
+            {(activeQueue.length > 0 || finishedQueue.length > 0 || orphanServerDocs.length > 0) && <Divider style={{ margin: "12px 0" }} />}
+            <div className="act-section-title">
+              <BellOutlined /> Notifications
+              {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+            </div>
+            <div className="act-list">
+              {notifications.map((n) => {
+                const hasLink = n.link_type;
+                return (
+                  <div
+                    key={n.id}
+                    className={`act-item${!n.is_read ? " act-item-unread" : ""}${hasLink ? " act-item-link" : ""}`}
+                    onClick={hasLink ? () => handleNotifClick(n, () => setDrawerOpen(false)) : undefined}
+                  >
+                    <div className="act-item-icon" style={{
+                      background: n.type === "success" ? "#f6ffed" : n.type === "error" ? "#fff1f0" : n.type === "warning" ? "#fffbe6" : "#e6f4ff",
+                    }}>
+                      {NOTIF_ICON[n.type] || NOTIF_ICON.info}
+                    </div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong className="act-item-name">{n.title}</Text>
+                        <Space size={4}>
+                          {!n.is_read && <span className="act-unread-dot" />}
+                          <button
+                            className="act-dismiss-btn"
+                            title="Dismiss"
+                            onClick={(e) => handleDismissNotif(e, n.id)}
+                          >×</button>
+                        </Space>
+                      </div>
+                      {n.message && <Text type="secondary" className="act-item-sub">{n.message}</Text>}
+                      <Text type="secondary" className="act-item-sub">{dayjs(n.created_at).fromNow()}</Text>
                     </div>
                   </div>
                 );
@@ -316,12 +461,8 @@ function FloatingActions() {
         )}
 
         {/* ── Empty state ── */}
-        {activeQueue.length === 0 && finishedQueue.length === 0 && orphanServerDocs.length === 0 && (
-          <div className="act-empty">
-            <CheckCircleOutlined className="act-empty-icon" />
-            <Text strong>All caught up!</Text>
-            <Text type="secondary" className="u-fs-13">No uploads or processing jobs running.</Text>
-          </div>
+        {activeQueue.length === 0 && finishedQueue.length === 0 && orphanServerDocs.length === 0 && notifications.length === 0 && (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<Text type="secondary">No activity yet</Text>} style={{ margin: "40px 0" }} />
         )}
       </Drawer>
     </>

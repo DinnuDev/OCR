@@ -584,11 +584,13 @@ export const deleteWorkflow = async (id) => {
   }
 };
 
-export const executeWorkflow = async ({ workflow_id, definition, data = {} }) => {
+export const executeWorkflow = async ({ workflow_id, definition, data = {}, username }) => {
+  const body = { workflow_id, definition, data };
+  if (username) body.username = username;
   const res = await encryptedFetch(`${API_BASE}/workflows/execute`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ workflow_id, definition, data }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

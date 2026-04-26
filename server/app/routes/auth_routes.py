@@ -22,7 +22,14 @@ from ..auth import (
     verify_token,
     verify_totp,
 )
-from ..database import db_get_user_preferences, db_set_user_preferences
+from ..database import (
+    db_get_user_preferences,
+    db_set_user_preferences,
+    db_insert_notification,
+    db_list_notifications,
+    db_mark_notifications_read,
+    db_delete_notifications,
+)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -200,3 +207,52 @@ async def set_preferences(req: PreferencesRequest, request: Request):
     existing.update(req.model_dump())
     db_set_user_preferences(username, existing)
     return existing
+
+
+# ── Notifications ─────────────────────────────────────────────────────────────
+
+class NotificationCreateRequest(BaseModel):
+    title: str
+    message: str = ""
+    type: str = "info"
+    link_type: str | None = None
+    link_id: str | None = None
+
+
+@router.get("/me/notifications")
+async def get_notifications(request: Request, unread_only: bool = False):
+    """Return notifications for the authenticated user."""
+    payload = _bearer_token(request, "access")
+    return db_list_notifications(payload["sub"], unread_only=unread_only)
+
+
+@router.post("/me/notifications")
+async def create_notification(req: NotificationCreateRequest, request: Request):
+    """Create a notification for the authenticated user."""
+    payload = _bearer_token(request, "access")
+    notif_id = db_insert_notification(
+        username=payload["sub"],
+        title=req.title,
+        message=req.message,
+        notif_type=req.type,
+        link_type=req.link_type,
+        link_id=req.link_id,
+    )
+    return {"id": notif_id}
+
+
+@router.put("/me/notifications/read-all")
+async def mark_all_read(request: Request):
+    """Mark all notifications as read for the authenticated user."""
+    payload = _bearer_token(request, "access")
+    db_mark_notifications_read(payload["sub"])
+    return {"ok": True}
+
+
+@router.delete("/me/notifications")
+async def dismiss_notifications(request: Request):
+    """Delete all read notifications for the authenticated user."""
+    payload = _bearer_token(request, "access")
+    db_mark_notifications_read(payload["sub"])   # mark all read first
+    db_delete_notifications(payload["sub"])
+    return {"ok": True}
