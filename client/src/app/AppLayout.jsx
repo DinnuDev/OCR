@@ -5,20 +5,23 @@ import {
   CheckCircleOutlined,
   CloudServerOutlined,
   DashboardOutlined,
+  DeploymentUnitOutlined,
   FileTextOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
+  ReloadOutlined,
   SyncOutlined,
   ThunderboltOutlined,
   UploadOutlined,
   UserOutlined,
+  WarningFilled,
 } from "@ant-design/icons";
 import { Badge, Breadcrumb, Button, Drawer, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
@@ -27,7 +30,72 @@ import { getUserPreferences, setUserPreferences } from "../services/authService"
 import "./AppLayout.css";
 
 dayjs.extend(relativeTime);
-const { Text } = Typography;
+const { Text, Title } = Typography;
+
+function ErrorFallback({ error, onReset }) {
+  const navigate = useNavigate();
+  const isDev = typeof import.meta !== "undefined" && import.meta.env?.DEV;
+
+  const handleGoHome = () => {
+    onReset();
+    navigate("/");
+  };
+
+  return (
+    <div className="app-error-boundary">
+      <div className="app-error-card">
+        <div className="app-error-icon-wrap">
+          <WarningFilled className="app-error-icon" />
+        </div>
+        <Title level={3} className="app-error-title">Something went wrong</Title>
+        <Text type="secondary" className="app-error-message">
+          {error?.message || "An unexpected error occurred in this page."}
+        </Text>
+        {isDev && error?.stack && (
+          <details className="app-error-stack">
+            <summary>Stack trace</summary>
+            <pre>{error.stack}</pre>
+          </details>
+        )}
+        <div className="app-error-actions">
+          <Button icon={<ReloadOutlined />} onClick={onReset} size="large">
+            Try again
+          </Button>
+          <Button type="primary" icon={<DashboardOutlined />} onClick={handleGoHome} size="large">
+            Go to Dashboard
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("[AppLayout ErrorBoundary]", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <ErrorFallback
+          error={this.state.error}
+          onReset={() => this.setState({ hasError: false, error: null })}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const { Header, Sider, Content } = Layout;
 
@@ -37,6 +105,7 @@ const menuItems = [
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
   { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
   { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
+  { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
 ];
 
 const breadcrumbConfig = {
@@ -45,7 +114,8 @@ const breadcrumbConfig = {
   "/documents": { title: "Documents", icon: <FileTextOutlined /> },
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
-  "/rules":   { title: "Rule Engine",    icon: <ThunderboltOutlined /> },
+  "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
+  "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
 };
 
 function FloatingActions() {
@@ -373,14 +443,16 @@ export default function AppLayout() {
               <Button
                 type="text"
                 icon={<QuestionCircleOutlined />}
-                style={{ color: "#999" }}
+                className="app-header-icon-btn"
               />
             </Tooltip>
           </div>
         </Header>
 
         <Content className="app-content">
-          <Outlet />
+          <ErrorBoundary key={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </Content>
       </Layout>
     </Layout>

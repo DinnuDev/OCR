@@ -532,3 +532,119 @@ export default {
   restoreDocType,
   purgeDocType,
 };
+
+export const getWorkflows = async (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
+  ).toString();
+  const res = await encryptedFetch(`${API_BASE}/workflows${qs ? `?${qs}` : ""}`);
+  if (!res.ok) throw new Error("Failed to fetch workflows");
+  return res.json();
+};
+
+export const getWorkflow = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new Error("Workflow not found");
+  return res.json();
+};
+
+export const createWorkflow = async (workflow) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(workflow),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create workflow");
+  }
+  return res.json();
+};
+
+export const updateWorkflow = async (id, updates) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update workflow");
+  }
+  return res.json();
+};
+
+export const deleteWorkflow = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete workflow");
+  }
+};
+
+export const executeWorkflow = async ({ workflow_id, definition, data = {} }) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/execute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workflow_id, definition, data }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Workflow execution failed");
+  }
+  return res.json();
+};
+
+export const getWorkflowExecutions = async (workflowId) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(workflowId)}/executions`);
+  if (!res.ok) throw new Error("Failed to fetch executions");
+  return res.json();
+};
+
+export const getExecution = async (execId) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/executions/${encodeURIComponent(execId)}`);
+  if (!res.ok) throw new Error("Execution not found");
+  return res.json();
+};
+
+export const resumeExecution = async (execId, data = {}) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/executions/${encodeURIComponent(execId)}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to resume execution");
+  }
+  return res.json();
+};
+
+export const seedDemoWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/demo`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed demo workflow");
+  }
+  return res.json();
+};
+
+export const seedFreddieMacWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/freddie-mac`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Freddie Mac workflow");
+  }
+  return res.json();
+};
+
+export const seedFannieMaeWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/fannie-mae`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Fannie Mae workflow");
+  }
+  return res.json();
+};

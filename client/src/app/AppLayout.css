@@ -261,6 +261,88 @@ html[data-theme="dark"] .fab-progress-item {
   border-color: rgba(255,255,255,0.08);
 }
 
+/* ===== Header — icon button ===== */
+.app-header-icon-btn {
+  color: rgba(0, 0, 0, 0.45) !important;
+  transition: color 0.2s, background 0.2s !important;
+}
+
+.app-header-icon-btn:hover {
+  color: rgba(0, 0, 0, 0.85) !important;
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+/* ===== Header — collapse button ===== */
+.app-header .ant-btn-text {
+  transition: color 0.2s, background 0.2s !important;
+}
+
+.app-header .ant-btn-text:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+/* ===== Dark mode — header text & icons ===== */
+html[data-theme="dark"] .app-header {
+  background: #141414 !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="dark"] .app-header-icon-btn {
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+
+html[data-theme="dark"] .app-header-icon-btn:hover {
+  color: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .app-header .ant-btn-text {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html[data-theme="dark"] .app-header .ant-btn-text:hover {
+  color: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ===== Dark mode — breadcrumb ===== */
+html[data-theme="dark"] .app-header .ant-breadcrumb-link,
+html[data-theme="dark"] .app-header .ant-breadcrumb-separator {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+html[data-theme="dark"] .app-header .ant-breadcrumb-link a,
+html[data-theme="dark"] .app-header .ant-breadcrumb a {
+  color: rgba(255, 255, 255, 0.55);
+  transition: color 0.2s;
+}
+
+html[data-theme="dark"] .app-header .ant-breadcrumb-link a:hover,
+html[data-theme="dark"] .app-header .ant-breadcrumb a:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Last breadcrumb item (current page) */
+html[data-theme="dark"] .app-header .ant-breadcrumb li:last-child .ant-breadcrumb-link {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ===== Dark mode — FAB hover shadow ===== */
+html[data-theme="dark"] .fab-btn:hover {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* ===== Typography — use CSS vars ===== */
+.sider-footer-inner,
+.sider-user-row {
+  font-size: var(--fs-xs, 11px);
+}
+
+.app-version-badge {
+  font-size: var(--fs-xs, 10px);
+}
+
 /* ===== Responsive text ===== */
 @media (max-width: 768px) {
   body {
@@ -274,4 +356,121 @@ html[data-theme="dark"] .fab-progress-item {
   .ant-breadcrumb {
     display: none;
   }
+}
+
+/* ===== Error Boundary ===== */
+.app-error-boundary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - var(--header-height, 64px) - var(--content-margin, 24px) * 2 - var(--content-padding, 24px) * 2);
+  padding: var(--content-padding, 24px);
+}
+
+.app-error-card {
+  background: var(--surface-primary, #fff);
+  border-radius: var(--radius-xl, 16px);
+  padding: clamp(32px, 5vw, 56px) clamp(24px, 5vw, 48px);
+  max-width: 540px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  transition: background 0.3s;
+}
+
+html[data-theme="dark"] .app-error-card {
+  background: #141414;
+  border-color: rgba(255, 77, 79, 0.18);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
+}
+
+.app-error-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--color-error-bg, #fff2f0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
+
+.app-error-icon {
+  font-size: 34px;
+  color: var(--color-error, #ff4d4f);
+}
+
+.app-error-title {
+  margin-bottom: 8px !important;
+}
+
+.app-error-message {
+  display: block;
+  margin-bottom: 24px;
+  line-height: 1.6;
+  word-break: break-word;
+  font-size: var(--fs-base, 14px);
+}
+
+.app-error-stack {
+  text-align: left;
+  margin-bottom: 24px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-secondary, #fafafa);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+html[data-theme="dark"] .app-error-stack {
+  background: #1a1a1a;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.app-error-stack summary {
+  padding: 8px 14px;
+  font-size: var(--fs-sm, 12px);
+  cursor: pointer;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.5);
+  user-select: none;
+  list-style: none;
+  transition: background 0.15s;
+}
+
+html[data-theme="dark"] .app-error-stack summary {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.app-error-stack summary:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+html[data-theme="dark"] .app-error-stack summary:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-error-stack pre {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 11px;
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  color: var(--color-error, #ff4d4f);
+  max-height: 220px;
+  overflow-y: auto;
+  line-height: 1.55;
+}
+
+html[data-theme="dark"] .app-error-stack pre {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.app-error-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
 }

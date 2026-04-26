@@ -11,6 +11,7 @@ import SchemaBuilder from "../pages/SchemaBuilder.jsx";
 import UploadPage from "../pages/Upload.jsx";
 import Viewer from "../pages/Viewer.jsx";
 import RuleBuilder from "../pages/RuleBuilder.jsx";
+import WorkflowBuilder from "../pages/WorkflowBuilder.jsx";
 import AppLayout from "./AppLayout.jsx";
 
 function AuthGuard() {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
           { path: "viewer/:id", element: <Viewer /> },
           { path: "schemas", element: <SchemaBuilder /> },
           { path: "rules", element: <RuleBuilder /> },
+          { path: "workflows", element: <WorkflowBuilder /> },
         ],
       },
     ],

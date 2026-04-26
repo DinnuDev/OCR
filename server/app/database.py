@@ -144,6 +144,34 @@ CREATE TABLE IF NOT EXISTS rules (
 
 CREATE INDEX IF NOT EXISTS idx_rules_doc_type ON rules(document_type);
 CREATE INDEX IF NOT EXISTS idx_rules_active   ON rules(is_active);
+
+CREATE TABLE IF NOT EXISTS workflows (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    document_type TEXT NOT NULL DEFAULT '',
+    definition    TEXT NOT NULL DEFAULT '{}',
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    version       INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workflow_executions (
+    id              TEXT PRIMARY KEY,
+    workflow_id     TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    current_node    TEXT,
+    input_data      TEXT NOT NULL DEFAULT '{}',
+    execution_trace TEXT NOT NULL DEFAULT '[]',
+    final_result    TEXT,
+    error           TEXT,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_wf_doc_type    ON workflows(document_type);
+CREATE INDEX IF NOT EXISTS idx_wfex_workflow  ON workflow_executions(workflow_id);
+CREATE INDEX IF NOT EXISTS idx_wfex_status    ON workflow_executions(status);
 """
 
 def init_db() -> None:
@@ -647,6 +675,141 @@ def _row_to_doc(row) -> dict:
         "size_bytes": size_bytes,
         "status": row["status"],
         "uploaded_at": row["uploaded_at"],
-        "file_path": "",   
+        "file_path": "",
         "error": row["error"],
     }
+
+
+def _row_to_workflow(row) -> dict:
+    return {
+        "id":            row["id"],
+        "name":          row["name"],
+        "document_type": row["document_type"],
+        "definition":    json.loads(row["definition"] or "{}"),
+        "is_active":     bool(row["is_active"]),
+        "version":       row["version"],
+        "created_at":    row["created_at"],
+        "updated_at":    row["updated_at"],
+    }
+
+
+def _row_to_execution(row) -> dict:
+    return {
+        "id":              row["id"],
+        "workflow_id":     row["workflow_id"],
+        "status":          row["status"],
+        "current_node":    row["current_node"],
+        "input_data":      json.loads(row["input_data"] or "{}"),
+        "execution_trace": json.loads(row["execution_trace"] or "[]"),
+        "final_result":    row["final_result"],
+        "error":           row["error"],
+        "created_at":      row["created_at"],
+        "updated_at":      row["updated_at"],
+    }
+
+
+def db_insert_workflow(name: str, document_type: str, definition: dict, is_active: bool = True) -> str:
+    wf_id = str(uuid.uuid4())
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO workflows (id, name, document_type, definition, is_active, version, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,1,?,?)",
+            [wf_id, name, document_type, json.dumps(definition), 1 if is_active else 0, now, now],
+        )
+    return wf_id
+
+
+def db_get_workflow(wf_id: str) -> Optional[dict]:
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM workflows WHERE id=?", [wf_id]).fetchone()
+    return _row_to_workflow(row) if row else None
+
+
+def db_list_workflows(document_type: Optional[str] = None, active_only: bool = False) -> list:
+    query = "SELECT * FROM workflows"
+    params: list = []
+    conditions: list = []
+    if document_type:
+        conditions.append("document_type=?")
+        params.append(document_type)
+    if active_only:
+        conditions.append("is_active=1")
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += " ORDER BY updated_at DESC"
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_row_to_workflow(r) for r in rows]
+
+
+def db_update_workflow(wf_id: str, **fields) -> bool:
+    if not fields:
+        return False
+    if "definition" in fields and isinstance(fields["definition"], dict):
+        fields["definition"] = json.dumps(fields["definition"])
+    if "is_active" in fields:
+        fields["is_active"] = 1 if fields["is_active"] else 0
+    fields["version"] = None
+    fields["updated_at"] = _now()
+    set_parts = []
+    params = []
+    for k, v in fields.items():
+        if k == "version":
+            set_parts.append("version = version + 1")
+        else:
+            set_parts.append(f"{k}=?")
+            params.append(v)
+    params.append(wf_id)
+    with get_db() as conn:
+        cur = conn.execute(f"UPDATE workflows SET {', '.join(set_parts)} WHERE id=?", params)
+    return cur.rowcount > 0
+
+
+def db_delete_workflow(wf_id: str) -> bool:
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM workflows WHERE id=?", [wf_id])
+    return cur.rowcount > 0
+
+
+def db_insert_execution(workflow_id: str, input_data: dict) -> str:
+    ex_id = str(uuid.uuid4())
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO workflow_executions "
+            "(id, workflow_id, status, input_data, execution_trace, created_at, updated_at) "
+            "VALUES (?,?,'pending',?,?,?,?)",
+            [ex_id, workflow_id, json.dumps(input_data), "[]", now, now],
+        )
+    return ex_id
+
+
+def db_update_execution(ex_id: str, **fields) -> None:
+    if not fields:
+        return
+    if "input_data" in fields and isinstance(fields["input_data"], dict):
+        fields["input_data"] = json.dumps(fields["input_data"])
+    if "execution_trace" in fields and isinstance(fields["execution_trace"], list):
+        fields["execution_trace"] = json.dumps(fields["execution_trace"])
+    fields["updated_at"] = _now()
+    set_clause = ", ".join(f"{k}=?" for k in fields)
+    params = list(fields.values()) + [ex_id]
+    with get_db() as conn:
+        conn.execute(f"UPDATE workflow_executions SET {set_clause} WHERE id=?", params)
+
+
+def db_get_execution(ex_id: str) -> Optional[dict]:
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM workflow_executions WHERE id=?", [ex_id]).fetchone()
+    return _row_to_execution(row) if row else None
+
+
+def db_list_executions(workflow_id: str) -> list:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM workflow_executions WHERE workflow_id=? ORDER BY created_at DESC",
+            [workflow_id],
+        ).fetchall()
+    return [_row_to_execution(r) for r in rows]
+

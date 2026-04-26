@@ -1,0 +1,932 @@
+﻿import { useCallback, useEffect, useRef, useState } from "react";
+import ReactFlow, {
+  addEdge,
+  Background,
+  Controls,
+  MiniMap,
+  useEdgesState,
+  useNodesState,
+  MarkerType,
+  Handle,
+  Position,
+} from "reactflow";
+import "reactflow/dist/style.css";
+import {
+  Button,
+  Drawer,
+  Form,
+  Input,
+  message,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Spin,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from "antd";
+import {
+  ApartmentOutlined,
+  CaretRightOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  ExclamationCircleOutlined,
+  LockOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  RestOutlined,
+  SaveOutlined,
+  ThunderboltOutlined,
+} from "@ant-design/icons";
+import {
+  createWorkflow,
+  deleteWorkflow,
+  getWorkflow,
+  getWorkflowExecutions,
+  getWorkflows,
+  getRules,
+  seedFannieMaeWorkflow,
+  seedFreddieMacWorkflow,
+  updateWorkflow,
+} from "../services/documentService";
+import "./WorkflowBuilder.css";
+
+const { Title, Text } = Typography;
+const { Option } = Select;
+const { TabPane } = Tabs;
+
+const GSE_NAMES = {
+  freddie: "Freddie Mac Underwriting Pipeline",
+  fannie:  "Fannie Mae Underwriting Pipeline",
+};
+const GSE_SET = new Set(Object.values(GSE_NAMES));
+const isGse   = (wf) => Boolean(wf && GSE_SET.has(wf.name));
+
+const GSE_META = {
+  [GSE_NAMES.freddie]: { code: "FHLMC", color: "#c0392b", label: "Freddie Mac", sub: "Home Possible Â· LPA" },
+  [GSE_NAMES.fannie]:  { code: "FNMA",  color: "#1565c0", label: "Fannie Mae",  sub: "HomeReady Â· DU" },
+};
+
+const NODE_TYPES_META = {
+  rule:          { label: "Rule",     color: "#1677ff", icon: <ThunderboltOutlined /> },
+  decision:      { label: "Decision", color: "#722ed1", icon: <ApartmentOutlined /> },
+  action:        { label: "Action",   color: "#52c41a", icon: <CaretRightOutlined /> },
+  human:         { label: "Human",    color: "#fa8c16", icon: <ClockCircleOutlined /> },
+  end:           { label: "End",      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
+  doc_type_eval: { label: "Doc Eval", color: "#0958d9", icon: <ExclamationCircleOutlined /> },
+};
+
+const DECISION_CONFIG = {
+  approved:              { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED" },
+  approved_after_review: { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED (UW)" },
+  declined:              { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED" },
+  declined_after_review: { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED (UW)" },
+  manual_review:         { color: "#fa8c16", bg: "#fff7e6", border: "#ffd591", label: "MANUAL REVIEW" },
+  flag:                  { color: "#faad14", bg: "#fffbe6", border: "#ffe58f", label: "FLAGGED" },
+  pending:               { color: "#1677ff", bg: "#e6f4ff", border: "#91caff", label: "PENDING UW" },
+};
+
+const RULE_DECISION_COLOR = {
+  reject: "red", manual_review: "orange", flag: "gold", approve: "green", no_match: "default",
+};
+
+const DEFAULT_CONDITION = { all: [{ field: "", operator: "equals", value: "" }] };
+
+function UnderwritingResultDisplay({ result }) {
+  const isUW = result.trace?.some((t) => t.type === "doc_type_eval");
+
+  if (!isUW) {
+    return (
+      <>
+        <div className="wfb-exec-status">
+          <CheckCircleOutlined style={{ color: "#52c41a" }} />
+          <Text strong> {result.status || "completed"}</Text>
+          {result.final_result && <Tag color="blue" style={{ marginLeft: 8 }}>{result.final_result}</Tag>}
+        </div>
+        <pre className="wfb-exec-trace">{JSON.stringify(result.trace, null, 2)}</pre>
+      </>
+    );
+  }
+
+  const finalResult = result.final_result || "pending";
+  const cfg = DECISION_CONFIG[finalResult] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: finalResult.toUpperCase() };
+  const docEntries = (result.trace || []).filter((t) => t.type === "doc_type_eval");
+
+  return (
+    <div className="wfb-uw-result">
+      <div className="wfb-uw-verdict" style={{ background: cfg.bg, border: `2px solid ${cfg.border}` }}>
+        <div className="wfb-uw-verdict-label">Underwriting Decision</div>
+        <div className="wfb-uw-verdict-value" style={{ color: cfg.color }}>{cfg.label}</div>
+      </div>
+
+      <div className="wfb-uw-docs-label">Document Evaluation</div>
+      {docEntries.map((entry, i) => {
+        const dcfg = DECISION_CONFIG[entry.result] || { color: "#666", bg: "#fafafa", border: "#d9d9d9", label: (entry.result || "?").toUpperCase() };
+        const ruleDecisions = entry.rule_decisions || {};
+        const matchedRules = entry.matched_rules || [];
+        return (
+          <div key={i} className="wfb-uw-doc-row" style={{ borderLeft: `4px solid ${dcfg.color}` }}>
+            <div className="wfb-uw-doc-header">
+              <span className="wfb-uw-doc-type">{entry.document_type || entry.node}</span>
+              <span className="wfb-uw-doc-label">{entry.node}</span>
+              <Tag color={dcfg.color} style={{ marginLeft: "auto" }}>{dcfg.label}</Tag>
+            </div>
+            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated Â· {matchedRules.length} matched</div>
+            {matchedRules.length > 0 && (
+              <div className="wfb-uw-rules-list">
+                {matchedRules.map((ruleName, ri) => (
+                  <div key={ri} className="wfb-uw-rule-item">
+                    <Tag color={RULE_DECISION_COLOR[ruleDecisions[ruleName]] || "default"} style={{ fontSize: 10 }}>
+                      {ruleDecisions[ruleName] || "?"}
+                    </Tag>
+                    <span className="wfb-uw-rule-name">{ruleName}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      <div className="wfb-uw-trace-toggle">
+        <Button size="small" type="link" onClick={() => Modal.info({
+          title: "Full Execution Trace",
+          width: 700,
+          content: <pre style={{ fontSize: 11, maxHeight: 500, overflow: "auto" }}>{JSON.stringify(result.trace, null, 2)}</pre>,
+        })}>
+          View full trace
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function NodeCard({ data }) {
+  const meta = NODE_TYPES_META[data.nodeType] || NODE_TYPES_META.action;
+  return (
+    <div
+      className={`wfb-node wfb-node-${data.nodeType}${data.isStart ? " wfb-node-start" : ""}`}
+      onClick={() => data.onEdit?.(data.nodeId)}
+    >
+      <Handle type="target" position={Position.Top} />
+      <div className="wfb-node-header" style={{ background: meta.color }}>
+        {meta.icon}
+        <span>{meta.label}</span>
+        {data.isStart && <Tag className="wfb-start-tag">START</Tag>}
+      </div>
+      <div className="wfb-node-body">
+        <div className="wfb-node-label">{data.label || data.nodeId}</div>
+        {data.subtitle && <div className="wfb-node-sub">{data.subtitle}</div>}
+      </div>
+      <Handle type="source" position={Position.Bottom} />
+    </div>
+  );
+}
+
+const CUSTOM_NODE_TYPES = { workflowNode: NodeCard };
+
+function buildReactFlowData(definition, startNode, rules, onEdit) {
+  const { nodes = [], edges = [] } = definition;
+  const ruleMap = Object.fromEntries((rules || []).map((r) => [r.id, r.name]));
+
+  const rfNodes = nodes.map((n, i) => {
+    let subtitle = "";
+    if (n.type === "rule" && n.rule_id)             subtitle = ruleMap[n.rule_id] || n.rule_id;
+    if (n.type === "end" && n.result)               subtitle = `Result: ${n.result}`;
+    if (n.type === "action" && n.action?.type)      subtitle = n.action.type;
+    if (n.type === "doc_type_eval" && n.document_type) subtitle = n.document_type;
+
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    return {
+      id: n.id,
+      type: "workflowNode",
+      position: n.position || { x: 60 + col * 220, y: 60 + row * 160 },
+      data: { nodeId: n.id, nodeType: n.type, label: n.label || n.id, subtitle, isStart: n.id === startNode, onEdit },
+    };
+  });
+
+  const rfEdges = edges.map((e, i) => ({
+    id: `e-${i}`,
+    source: e.from,
+    target: e.to,
+    label: e.condition != null ? String(e.condition) : "",
+    markerEnd: { type: MarkerType.ArrowClosed },
+    style: { strokeWidth: 2 },
+    labelStyle: { fontSize: 11 },
+    animated: false,
+  }));
+
+  return { rfNodes, rfEdges };
+}
+
+function definitionFromFlow(rfNodes, rfEdges, startNode, originalDef) {
+  const origNodeMap = Object.fromEntries((originalDef?.nodes || []).map((n) => [n.id, n]));
+  const nodes = rfNodes.map((n) => ({
+    ...(origNodeMap[n.id] || {}),
+    id: n.id,
+    position: n.position,
+    label: n.data.label,
+    type: n.data.nodeType,
+  }));
+  const edges = rfEdges.map((e) => ({
+    from: e.source,
+    to: e.target,
+    condition: e.label !== "" && e.label !== undefined ? e.label : undefined,
+  }));
+  return { start_node: startNode, nodes, edges };
+}
+
+export default function WorkflowBuilder() {
+  const [workflows, setWorkflows]     = useState([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [seedingGse, setSeedingGse]   = useState(false);
+  const [activeWf, setActiveWf]       = useState(null);
+  const [rules, setRules]             = useState([]);
+
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState([]);
+  const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState([]);
+  const [startNode, setStartNode]            = useState("");
+
+  const [drawerOpen, setDrawerOpen]   = useState(false);
+  const [editingNode, setEditingNode] = useState(null);
+  const [nodeForm]                    = Form.useForm();
+
+  const [wfFormOpen, setWfFormOpen]   = useState(false);
+  const [editingWf, setEditingWf]     = useState(null);
+  const [wfForm]                      = Form.useForm();
+
+  const [executions, setExecutions]     = useState([]);
+  const [loadingExec, setLoadingExec]   = useState(false);
+  const [activeTab, setActiveTab]       = useState("canvas");
+
+  const [deletedWorkflows, setDeletedWorkflows] = useState([]);
+  const [binOpen, setBinOpen]                   = useState(false);
+  const [sidebarOpen, setSidebarOpen]           = useState(true);
+
+  const nodeIdCounter = useRef(1);
+
+  const gseWorkflows    = workflows.filter((w) => GSE_SET.has(w.name));
+  const customWorkflows = workflows.filter((w) => !GSE_SET.has(w.name));
+
+  useEffect(() => {
+    loadWorkflows();
+    loadRules();
+  }, []);
+
+  const loadWorkflows = async () => {
+    setLoadingList(true);
+    try {
+      const data = await getWorkflows();
+      setWorkflows(data);
+      await ensureGsePipelines(new Set(data.map((w) => w.name)));
+    } catch {
+      message.error("Failed to load workflows");
+    } finally {
+      setLoadingList(false);
+    }
+  };
+
+  const ensureGsePipelines = async (existingNames) => {
+    const seeders = [];
+    if (!existingNames.has(GSE_NAMES.freddie)) seeders.push(seedFreddieMacWorkflow);
+    if (!existingNames.has(GSE_NAMES.fannie))  seeders.push(seedFannieMaeWorkflow);
+    if (!seeders.length) return;
+    setSeedingGse(true);
+    try {
+      const results = await Promise.all(seeders.map((fn) => fn()));
+      const fresh = results.filter((r) => r.created).map((r) => r.workflow);
+      if (fresh.length) setWorkflows((prev) => [...fresh, ...prev]);
+    } catch {
+      } finally {
+      setSeedingGse(false);
+    }
+  };
+
+  const loadRules = async () => {
+    try {
+      const data = await getRules();
+      setRules(Array.isArray(data) ? data : (data.rules || []));
+    } catch {
+      setRules([]);
+    }
+  };
+
+  const openWorkflow = async (wfId) => {
+    try {
+      const wf = await getWorkflow(wfId);
+      setActiveWf(wf);
+      setStartNode(wf.definition?.start_node || "");
+      const { rfNodes: n, rfEdges: e } = buildReactFlowData(
+        wf.definition || {},
+        wf.definition?.start_node || "",
+        rules,
+        openNodeEditor,
+      );
+      setRfNodes(n);
+      setRfEdges(e);
+      setExecutions([]);
+      setActiveTab("canvas");
+    } catch {
+      message.error("Failed to load workflow");
+    }
+  };
+
+  const openNodeEditor = useCallback((nodeId) => {
+    if (!activeWf || isGse(activeWf)) return;
+    const nodeData = (activeWf.definition?.nodes || []).find((n) => n.id === nodeId);
+    if (!nodeData) return;
+    setEditingNode({ ...nodeData });
+    nodeForm.setFieldsValue({
+      label:        nodeData.label || nodeData.id,
+      nodeType:     nodeData.type,
+      rule_id:      nodeData.rule_id,
+      result:       nodeData.result,
+      action_type:  nodeData.action?.type || "log",
+      action_field: nodeData.action?.field,
+      action_value: nodeData.action?.value != null ? String(nodeData.action.value) : "",
+      condition:    nodeData.condition
+        ? JSON.stringify(nodeData.condition, null, 2)
+        : JSON.stringify(DEFAULT_CONDITION, null, 2),
+    });
+    setDrawerOpen(true);
+  }, [activeWf, nodeForm]);
+
+  useEffect(() => {
+    if (!activeWf) return;
+    const { rfNodes: n, rfEdges: e } = buildReactFlowData(
+      activeWf.definition || {},
+      startNode,
+      rules,
+      openNodeEditor,
+    );
+    setRfNodes(n);
+    setRfEdges(e);
+  }, [activeWf, startNode, rules, openNodeEditor]);
+
+  const saveNodeEdit = () => {
+    nodeForm.validateFields().then((vals) => {
+      const updated = { ...editingNode, type: vals.nodeType, label: vals.label };
+      if (vals.nodeType === "rule")     updated.rule_id = vals.rule_id;
+      if (vals.nodeType === "end")      updated.result = vals.result;
+      if (vals.nodeType === "decision") {
+        try { updated.condition = JSON.parse(vals.condition); }
+        catch { message.error("Invalid JSON in condition"); return; }
+      }
+      if (vals.nodeType === "action") {
+        updated.action = { type: vals.action_type };
+        if (vals.action_type === "set_field") {
+          updated.action.field = vals.action_field;
+          updated.action.value = vals.action_value;
+        }
+      }
+      const nodes = (activeWf.definition?.nodes || []).map((n) => n.id === updated.id ? updated : n);
+      setActiveWf((prev) => ({ ...prev, definition: { ...prev.definition, nodes } }));
+      setDrawerOpen(false);
+    });
+  };
+
+  const addNode = (type) => {
+    if (isGse(activeWf)) return;
+    const id = `node_${nodeIdCounter.current++}`;
+    const newNode = {
+      id, type,
+      label: `${NODE_TYPES_META[type]?.label} ${id}`,
+      ...(type === "end"      ? { result: "approved" }       : {}),
+      ...(type === "decision" ? { condition: DEFAULT_CONDITION } : {}),
+      ...(type === "action"   ? { action: { type: "log" } }  : {}),
+      position: { x: 80 + Math.random() * 300, y: 80 + Math.random() * 200 },
+    };
+    setActiveWf((prev) => ({
+      ...prev,
+      definition: { ...prev.definition, nodes: [...(prev.definition?.nodes || []), newNode] },
+    }));
+  };
+
+  const removeNode = (nodeId) => {
+    if (isGse(activeWf)) return;
+    setActiveWf((prev) => ({
+      ...prev,
+      definition: {
+        ...prev.definition,
+        nodes: (prev.definition?.nodes || []).filter((n) => n.id !== nodeId),
+        edges: (prev.definition?.edges || []).filter((e) => e.from !== nodeId && e.to !== nodeId),
+      },
+    }));
+    if (startNode === nodeId) setStartNode("");
+  };
+
+  const onConnect = useCallback((params) => {
+    const label = window.prompt("Edge condition (leave blank for unconditional):", "") ?? "";
+    const edge = { ...params, label, markerEnd: { type: MarkerType.ArrowClosed }, style: { strokeWidth: 2 } };
+    setRfEdges((eds) => addEdge(edge, eds));
+    const newEdge = { from: params.source, to: params.target };
+    if (label) newEdge.condition = label;
+    setActiveWf((prev) => ({
+      ...prev,
+      definition: { ...prev.definition, edges: [...(prev.definition?.edges || []), newEdge] },
+    }));
+  }, []);
+
+  const onNodeDragStop = useCallback((_, node) => {
+    setActiveWf((prev) => ({
+      ...prev,
+      definition: {
+        ...prev.definition,
+        nodes: (prev.definition?.nodes || []).map((n) => n.id === node.id ? { ...n, position: node.position } : n),
+      },
+    }));
+  }, []);
+
+  const saveWorkflow = async () => {
+    if (!activeWf || isGse(activeWf)) return;
+    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
+    def.start_node = startNode;
+    try {
+      if (activeWf.id && !activeWf._new) {
+        const updated = await updateWorkflow(activeWf.id, {
+          name:          activeWf.name,
+          document_type: activeWf.document_type,
+          definition:    def,
+          is_active:     activeWf.is_active,
+        });
+        setActiveWf(updated);
+        setWorkflows((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+        message.success("Workflow saved");
+      }
+    } catch (err) {
+      message.error(err.message);
+    }
+  };
+
+  const openCreateForm = () => {
+    setEditingWf(null);
+    wfForm.resetFields();
+    setWfFormOpen(true);
+  };
+
+  const openEditForm = (wf) => {
+    setEditingWf(wf);
+    wfForm.setFieldsValue({ name: wf.name, document_type: wf.document_type, is_active: wf.is_active });
+    setWfFormOpen(true);
+  };
+
+  const submitWfForm = () => {
+    wfForm.validateFields().then(async (vals) => {
+      try {
+        if (editingWf) {
+          const updated = await updateWorkflow(editingWf.id, vals);
+          setWorkflows((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+          if (activeWf?.id === updated.id) setActiveWf(updated);
+          message.success("Workflow updated");
+        } else {
+          const created = await createWorkflow({
+            ...vals,
+            definition: { start_node: "", nodes: [], edges: [] },
+          });
+          setWorkflows((prev) => [...prev, created]);
+          setActiveWf(created);
+          setStartNode("");
+          setRfNodes([]);
+          setRfEdges([]);
+          message.success("Workflow created â€” add nodes on the canvas");
+        }
+        setWfFormOpen(false);
+      } catch (err) {
+        message.error(err.message);
+      }
+    });
+  };
+
+  const handleDelete = async (wfId) => {
+    const wf = workflows.find((w) => w.id === wfId);
+    try {
+      await deleteWorkflow(wfId);
+      setWorkflows((prev) => prev.filter((w) => w.id !== wfId));
+      if (wf) setDeletedWorkflows((prev) => [{ ...wf, deletedAt: new Date().toISOString() }, ...prev]);
+      if (activeWf?.id === wfId) { setActiveWf(null); setRfNodes([]); setRfEdges([]); }
+      message.success("Moved to recycle bin");
+    } catch (err) {
+      message.error(err.message);
+    }
+  };
+
+  const restoreWorkflow = async (wf) => {
+    try {
+      const { deletedAt: _d, ...wfData } = wf;
+      const created = await createWorkflow({
+        name:          wfData.name,
+        document_type: wfData.document_type,
+        definition:    wfData.definition || { start_node: "", nodes: [], edges: [] },
+        is_active:     false,
+      });
+      setWorkflows((prev) => [...prev, created]);
+      setDeletedWorkflows((prev) => prev.filter((w) => w.id !== wf.id));
+      message.success(`"${wf.name}" restored`);
+    } catch (err) {
+      message.error("Restore failed: " + err.message);
+    }
+  };
+
+  const emptyBin = () => {
+    setDeletedWorkflows([]);
+    message.info("Recycle bin emptied");
+  };
+
+  const loadExecutions = async () => {
+    if (!activeWf?.id) return;
+    setLoadingExec(true);
+    try {
+      const data = await getWorkflowExecutions(activeWf.id);
+      setExecutions(data);
+    } catch {
+      message.error("Failed to load executions");
+    } finally {
+      setLoadingExec(false);
+    }
+  };
+
+  const execCols = [
+    { title: "ID", dataIndex: "id", key: "id", ellipsis: true, width: 120 },
+    {
+      title: "Status", dataIndex: "status", key: "status", width: 110,
+      render: (s) => {
+        const colors = { completed: "success", running: "processing", pending: "warning", failed: "error" };
+        return <Tag color={colors[s] || "default"}>{s}</Tag>;
+      },
+    },
+    { title: "Result", dataIndex: "final_result", key: "final_result", width: 140 },
+    { title: "Created", dataIndex: "created_at", key: "created_at", ellipsis: true },
+    {
+      title: "Trace", key: "trace",
+      render: (_, row) => (
+        <Button size="small" onClick={() => Modal.info({
+          title: "Execution Trace",
+          width: 700,
+          content: <pre style={{ fontSize: 11, maxHeight: 500, overflow: "auto" }}>{JSON.stringify(row.execution_trace, null, 2)}</pre>,
+        })}>View</Button>
+      ),
+    },
+  ];
+
+  const activeGseMeta = activeWf ? GSE_META[activeWf.name] : null;
+
+  return (
+    <div className="wfb-root">
+
+      {}
+      <div className={`wfb-sidebar${sidebarOpen ? "" : " wfb-sidebar-closed"}`}>
+
+        {}
+        <div className="wfb-section-head">
+          <span className="wfb-section-head-title">GSE Evaluations</span>
+          {seedingGse && <Spin size="small" />}
+        </div>
+
+        {loadingList && gseWorkflows.length === 0 ? (
+          <div className="wfb-gse-loading"><Spin size="small" /></div>
+        ) : (
+          Object.values(GSE_NAMES).map((name) => {
+            const meta = GSE_META[name];
+            const wf = gseWorkflows.find((w) => w.name === name);
+            if (!wf && !loadingList && !seedingGse) return null;
+            return (
+              <div
+                key={name}
+                className={`wfb-gse-item${activeWf?.name === name ? " active" : ""}${!wf ? " loading" : ""}`}
+                style={{ borderLeftColor: meta.color }}
+                onClick={() => wf && openWorkflow(wf.id)}
+              >
+                <div className="wfb-gse-badge" style={{ background: meta.color }}>{meta.code}</div>
+                <div className="wfb-gse-info">
+                  <div className="wfb-gse-name">{meta.label}</div>
+                  <div className="wfb-gse-sub">{meta.sub}</div>
+                </div>
+                {wf && (
+                  <Tag color={wf.is_active ? "green" : "default"} style={{ fontSize: 10, flexShrink: 0, marginLeft: "auto" }}>
+                    {wf.is_active ? "on" : "off"}
+                  </Tag>
+                )}
+                {!wf && <Spin size="small" style={{ marginLeft: "auto" }} />}
+              </div>
+            );
+          })
+        )}
+
+        {}
+        <div className="wfb-section-head wfb-section-head-custom">
+          <span className="wfb-section-head-title">Custom Workflows</span>
+          <Button
+            size="small" type="text" icon={<PlusOutlined />}
+            onClick={openCreateForm}
+            style={{ marginLeft: "auto", padding: "0 6px" }}
+          />
+        </div>
+
+        <div className="wfb-wf-list">
+          {loadingList ? (
+            <Spin style={{ margin: "16px auto", display: "block" }} />
+          ) : customWorkflows.length === 0 ? (
+            <div className="wfb-empty">No custom workflows</div>
+          ) : (
+            customWorkflows.map((wf) => (
+              <div
+                key={wf.id}
+                className={`wfb-wf-item${activeWf?.id === wf.id ? " active" : ""}`}
+                onClick={() => openWorkflow(wf.id)}
+              >
+                <div className="wfb-wf-item-name">{wf.name}</div>
+                <div className="wfb-wf-item-meta">
+                  <Tag color={wf.is_active ? "green" : "default"} style={{ fontSize: 10 }}>
+                    {wf.is_active ? "active" : "inactive"}
+                  </Tag>
+                  {wf.document_type && <Tag style={{ fontSize: 10 }}>{wf.document_type}</Tag>}
+                </div>
+                <div className="wfb-wf-item-actions">
+                  <Button size="small" type="text" icon={<EditOutlined />}
+                    onClick={(e) => { e.stopPropagation(); openEditForm(wf); }} />
+                  <Popconfirm
+                    title="Delete this workflow?"
+                    onConfirm={() => handleDelete(wf.id)}
+                    okText="Delete" okButtonProps={{ danger: true }}
+                  >
+                    <Button size="small" type="text" danger icon={<DeleteOutlined />}
+                      onClick={(e) => e.stopPropagation()} />
+                  </Popconfirm>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {}
+        <div
+          className="wfb-section-head wfb-section-bin"
+          onClick={() => setBinOpen((o) => !o)}
+        >
+          <DeleteOutlined style={{ fontSize: 11, color: "#bbb" }} />
+          <span className="wfb-section-head-title">Recycle Bin</span>
+          {deletedWorkflows.length > 0 && (
+            <Tag style={{ fontSize: 9, lineHeight: "14px", marginLeft: 4 }}>{deletedWorkflows.length}</Tag>
+          )}
+          <span style={{ marginLeft: "auto", color: "#ccc", fontSize: 11 }}>{binOpen ? "▴" : "▾"}</span>
+        </div>
+        {binOpen && (
+          <div className="wfb-bin-list">
+            {deletedWorkflows.length === 0 ? (
+              <div className="wfb-empty" style={{ padding: "10px 14px" }}>Empty</div>
+            ) : (
+              <>
+                <div style={{ display: "flex", justifyContent: "flex-end", padding: "4px 14px 0" }}>
+                  <Button size="small" type="link" danger onClick={emptyBin} style={{ fontSize: 11, padding: 0 }}>
+                    Empty bin
+                  </Button>
+                </div>
+                {deletedWorkflows.map((wf) => (
+                  <div key={`${wf.id}-${wf.deletedAt}`} className="wfb-bin-item">
+                    <span className="wfb-bin-item-name" title={wf.name}>{wf.name}</span>
+                    <Button
+                      size="small" type="text" icon={<RestOutlined />}
+                      onClick={() => restoreWorkflow(wf)}
+                      title="Restore"
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {}
+      <div className="wfb-main">
+        {!activeWf ? (
+          <div className="wfb-no-selection">
+            <ApartmentOutlined style={{ fontSize: 52, opacity: 0.15 }} />
+            <div className="wfb-no-selection-title">No Workflow Selected</div>
+            <div className="wfb-no-selection-sub">Choose a GSE evaluation pipeline or a custom workflow from the sidebar</div>
+          </div>
+        ) : (
+          <>
+            {}
+            <div className="wfb-toolbar">
+              <div className="wfb-toolbar-left">
+                <Button
+                  type="text" size="small"
+                  icon={sidebarOpen ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+                  onClick={() => setSidebarOpen((o) => !o)}
+                  title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                />
+                {activeGseMeta && (
+                  <div className="wfb-toolbar-gse-badge" style={{ background: activeGseMeta.color }}>
+                    {activeGseMeta.code}
+                  </div>
+                )}
+                <Title level={5} style={{ margin: 0 }}>{activeWf.name}</Title>
+                <Tag color={activeWf.is_active ? "green" : "default"}>
+                  {activeWf.is_active ? "active" : "inactive"}
+                </Tag>
+              </div>
+              <div className="wfb-toolbar-right">
+                <Text type="secondary" style={{ fontSize: 12 }}>Start:</Text>
+                <Select
+                  size="small" style={{ width: 180 }}
+                  value={startNode || undefined}
+                  placeholder="Set start node"
+                  onChange={(v) => {
+                    setStartNode(v);
+                    setActiveWf((prev) => ({ ...prev, definition: { ...prev.definition, start_node: v } }));
+                  }}
+                  allowClear
+                >
+                  {(activeWf.definition?.nodes || []).map((n) => (
+                    <Option key={n.id} value={n.id}>{n.label || n.id}</Option>
+                  ))}
+                </Select>
+                {isGse(activeWf) ? (
+                  <Tag icon={<LockOutlined />} color="default" style={{ marginLeft: 4 }}>Read-only</Tag>
+                ) : (
+                  <Button size="small" icon={<SaveOutlined />} type="primary" onClick={saveWorkflow}>Save</Button>
+                )}
+              </div>
+            </div>
+
+            {}
+            <Tabs
+              activeKey={activeTab}
+              onChange={setActiveTab}
+              className="wfb-tabs"
+              tabBarExtraContent={
+                activeTab === "canvas" && !isGse(activeWf) && (
+                  <Space size={4} style={{ paddingRight: 8 }}>
+                    {Object.entries(NODE_TYPES_META).map(([type, meta]) => (
+                      <Button key={type} size="small"
+                        style={{ borderColor: meta.color, color: meta.color }}
+                        icon={<PlusOutlined />} onClick={() => addNode(type)}>
+                        {meta.label}
+                      </Button>
+                    ))}
+                  </Space>
+                )
+              }
+            >
+              <TabPane tab="Canvas" key="canvas">
+                <div className="wfb-canvas-wrap">
+                  <ReactFlow
+                    nodes={rfNodes} edges={rfEdges}
+                    onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+                    onConnect={isGse(activeWf) ? undefined : onConnect}
+                    onNodeDragStop={isGse(activeWf) ? undefined : onNodeDragStop}
+                    nodesDraggable={!isGse(activeWf)}
+                    nodeTypes={CUSTOM_NODE_TYPES} fitView
+                  >
+                    <Background />
+                    <Controls />
+                    <MiniMap
+                      nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || "#999"}
+                      maskColor="rgba(120,120,120,0.15)"
+                      style={{ border: "1px solid var(--border-color,#e8e8e8)", borderRadius: 6 }}
+                    />
+                  </ReactFlow>
+                </div>
+              </TabPane>
+
+              <TabPane tab="Nodes" key="nodes">
+                <div className="wfb-nodes-table">
+                  <Table size="small" dataSource={activeWf.definition?.nodes || []} rowKey="id" pagination={false}
+                    columns={[
+                      { title: "ID", dataIndex: "id", key: "id", width: 140 },
+                      { title: "Type", dataIndex: "type", key: "type", width: 110,
+                        render: (t) => <Tag color={NODE_TYPES_META[t]?.color}>{t}</Tag> },
+                      { title: "Label", dataIndex: "label", key: "label" },
+                      { title: "Actions", key: "actions", width: 100,
+                        render: (_, row) => isGse(activeWf) ? null : (
+                          <Space>
+                            <Button size="small" icon={<EditOutlined />} onClick={() => openNodeEditor(row.id)} />
+                            <Popconfirm title="Remove node?" onConfirm={() => removeNode(row.id)} okButtonProps={{ danger: true }}>
+                              <Button size="small" danger icon={<DeleteOutlined />} />
+                            </Popconfirm>
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+              </TabPane>
+
+              <TabPane tab="JSON" key="json">
+                <pre className="wfb-json-preview">
+                  {JSON.stringify(definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition), null, 2)}
+                </pre>
+              </TabPane>
+
+              <TabPane tab="Executions" key="executions"
+                tabBarExtraContent={
+                  <Button size="small" icon={<ReloadOutlined />} onClick={loadExecutions}>Refresh</Button>
+                }
+              >
+                <Table size="small" dataSource={executions} rowKey="id"
+                  columns={execCols} loading={loadingExec} pagination={{ pageSize: 10 }} />
+              </TabPane>
+            </Tabs>
+          </>
+        )}
+      </div>
+
+      {}
+      <Drawer
+        title={`Edit Node â€” ${editingNode?.id || ""}`}
+        open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
+        footer={
+          <Space style={{ float: "right" }}>
+            <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
+            <Button type="primary" onClick={saveNodeEdit}>Apply</Button>
+          </Space>
+        }
+      >
+        <Form form={nodeForm} layout="vertical">
+          <Form.Item label="Label" name="label"><Input /></Form.Item>
+          <Form.Item label="Type" name="nodeType">
+            <Select disabled>
+              {Object.entries(NODE_TYPES_META).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
+            </Select>
+          </Form.Item>
+
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.nodeType !== cur.nodeType}>
+            {({ getFieldValue }) => {
+              const t = getFieldValue("nodeType");
+              return (
+                <>
+                  {t === "rule" && (
+                    <Form.Item label="Rule" name="rule_id" rules={[{ required: true, message: "Select a rule" }]}>
+                      <Select showSearch optionFilterProp="children" placeholder="Select rule">
+                        {rules.map((r) => <Option key={r.id} value={r.id}>{r.name}</Option>)}
+                      </Select>
+                    </Form.Item>
+                  )}
+                  {t === "end" && (
+                    <Form.Item label="Result value" name="result">
+                      <Input placeholder="e.g. approved" />
+                    </Form.Item>
+                  )}
+                  {t === "decision" && (
+                    <Form.Item label="Condition (JSON)" name="condition"
+                      rules={[{ validator: (_, v) => { try { JSON.parse(v); return Promise.resolve(); } catch { return Promise.reject("Invalid JSON"); } } }]}
+                    >
+                      <Input.TextArea rows={6} style={{ fontFamily: "monospace", fontSize: 12 }} />
+                    </Form.Item>
+                  )}
+                  {t === "action" && (
+                    <>
+                      <Form.Item label="Action type" name="action_type">
+                        <Select>
+                          <Option value="log">Log</Option>
+                          <Option value="set_field">Set field</Option>
+                        </Select>
+                      </Form.Item>
+                      <Form.Item noStyle shouldUpdate={(p, c) => p.action_type !== c.action_type}>
+                        {({ getFieldValue: gfv }) => gfv("action_type") === "set_field" && (
+                          <>
+                            <Form.Item label="Field name" name="action_field"><Input placeholder="field" /></Form.Item>
+                            <Form.Item label="Value" name="action_value"><Input placeholder="value" /></Form.Item>
+                          </>
+                        )}
+                      </Form.Item>
+                    </>
+                  )}
+                </>
+              );
+            }}
+          </Form.Item>
+        </Form>
+      </Drawer>
+
+      {}
+      <Modal
+        title={editingWf ? "Edit Workflow" : "New Workflow"}
+        open={wfFormOpen} onOk={submitWfForm} onCancel={() => setWfFormOpen(false)}
+        okText={editingWf ? "Update" : "Create"}
+      >
+        <Form form={wfForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item label="Name" name="name" rules={[{ required: true, message: "Enter a name" }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item label="Document type" name="document_type">
+            <Input placeholder="e.g. invoice, loan_application" />
+          </Form.Item>
+          <Form.Item label="Active" name="is_active" valuePropName="checked" initialValue={true}>
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+    </div>
+  );
+}
