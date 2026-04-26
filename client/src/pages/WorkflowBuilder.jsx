@@ -20,6 +20,7 @@ import {
   message,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Space,
   Spin,
@@ -27,6 +28,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import {
@@ -34,11 +36,15 @@ import {
   CaretRightOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  CloseCircleOutlined,
+  CodeOutlined,
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
+  FileSearchOutlined,
+  FileTextOutlined,
   LockOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -48,16 +54,20 @@ import {
   RestOutlined,
   SaveOutlined,
   ThunderboltOutlined,
+  UnorderedListOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
 import {
   createWorkflow,
   deleteWorkflow,
   executeWorkflow,
+  getDocuments,
+  getOCR,
   getWorkflow,
   getWorkflowExecutions,
   getWorkflows,
   getRules,
+  postProcessDocument,
   seedFannieMaeWorkflow,
   seedFreddieMacWorkflow,
   updateWorkflow,
@@ -86,6 +96,7 @@ const GSE_META = {
 
 const NODE_TYPES_META = {
   rule:          { label: "Rule",     color: cssVar("--wfb-node-rule"),     icon: <ThunderboltOutlined /> },
+  rule_set:      { label: "Rule Set", color: cssVar("--wfb-node-rule-set"), icon: <UnorderedListOutlined /> },
   decision:      { label: "Decision", color: cssVar("--wfb-node-decision"), icon: <ApartmentOutlined /> },
   action:        { label: "Action",   color: cssVar("--wfb-node-action"),   icon: <CaretRightOutlined /> },
   human:         { label: "Human",    color: cssVar("--wfb-node-human"),    icon: <ClockCircleOutlined /> },
@@ -106,6 +117,20 @@ const DECISION_CONFIG = {
 const RULE_DECISION_COLOR = {
   reject: "red", manual_review: "orange", flag: "gold", approve: "green", no_match: "default",
 };
+
+const EVAL_MODES = [
+  { label: "First match only", value: "FIRST_MATCH" },
+  { label: "Evaluate all rules", value: "ALL_MATCH" },
+];
+
+const CONFLICT_STRATEGIES = [
+  { label: "Priority-based",  value: "PRIORITY_BASED",     description: "Lowest priority number wins" },
+  { label: "Action-weighted", value: "ACTION_WEIGHTED",    description: "Highest-severity action wins" },
+  { label: "Most specific",   value: "MOST_SPECIFIC_RULE", description: "Most conditions evaluated wins" },
+  { label: "Combine all",     value: "COMBINE_ACTIONS",    description: "Collect all matched actions" },
+];
+
+const RULE_SET_OUTCOMES = ["approve", "reject", "manual_review", "flag", "no_match"];
 
 const DEFAULT_CONDITION = { all: [{ field: "", operator: "equals", value: "" }] };
 
@@ -179,10 +204,11 @@ function UnderwritingResultDisplay({ result }) {
 }
 
 function NodeCard({ data }) {
-  const meta = NODE_TYPES_META[data.nodeType] || NODE_TYPES_META.action;
+  const meta    = NODE_TYPES_META[data.nodeType] || NODE_TYPES_META.action;
+  const execCls = data.execStatus === "traversed" ? " wfb-node-exec-traversed" : "";
   return (
     <div
-      className={`wfb-node wfb-node-${data.nodeType}${data.isStart ? " wfb-node-start" : ""}`}
+      className={`wfb-node wfb-node-${data.nodeType}${data.isStart ? " wfb-node-start" : ""}${execCls}`}
       onClick={() => data.onEdit?.(data.nodeId)}
     >
       <Handle type="target" position={Position.Top} />
@@ -190,6 +216,11 @@ function NodeCard({ data }) {
         {meta.icon}
         <span>{meta.label}</span>
         {data.isStart && <Tag className="wfb-start-tag">START</Tag>}
+        {data.execStatus === "traversed" && (
+          <Tooltip title="Traversed in last run">
+            <span className="wfb-node-exec-dot" />
+          </Tooltip>
+        )}
       </div>
       <div className="wfb-node-body">
         <div className="wfb-node-label">{data.label || data.nodeId}</div>
@@ -209,6 +240,7 @@ function buildReactFlowData(definition, startNode, rules, onEdit) {
   const rfNodes = nodes.map((n, i) => {
     let subtitle = "";
     if (n.type === "rule" && n.rule_id)             subtitle = ruleMap[n.rule_id] || n.rule_id;
+    if (n.type === "rule_set" && n.rule_ids?.length) subtitle = `${n.rule_ids.length} rule${n.rule_ids.length !== 1 ? "s" : ""} · ${(n.eval_mode || "FIRST_MATCH").replace("_", " ").toLowerCase()}`;
     if (n.type === "end" && n.result)               subtitle = `Result: ${n.result}`;
     if (n.type === "action" && n.action?.type)      subtitle = n.action.type;
     if (n.type === "doc_type_eval" && n.document_type) subtitle = n.document_type;
@@ -261,8 +293,10 @@ function definitionToXml(def, name = "") {
     const kids = [];
     if (n.condition) kids.push(`\n      <condition><![CDATA[${JSON.stringify(n.condition)}]]></condition>`);
     if (n.action)    kids.push(`\n      <action type="${esc(n.action.type)}"${n.action.field ? ` field="${esc(n.action.field)}"` : ""}${n.action.value != null ? ` value="${esc(n.action.value)}"` : ""} />`);
+    if (n.rule_ids?.length) kids.push(`\n      <rule_ids>${n.rule_ids.map((id) => `<id>${esc(id)}</id>`).join("")}</rule_ids>`);
     const inner = kids.length ? kids.join("") + "\n    " : "";
-    return `    <node id="${esc(n.id)}" type="${esc(n.type)}" label="${esc(n.label || n.id)}"${n.rule_id ? ` rule_id="${esc(n.rule_id)}"` : ""}${n.result ? ` result="${esc(n.result)}"` : ""}>${inner ? inner : ""}</node>`;
+    const ruleSetAttrs = n.type === "rule_set" ? `${n.eval_mode ? ` eval_mode="${esc(n.eval_mode)}"` : ""}`+`${n.conflict_strategy ? ` conflict_strategy="${esc(n.conflict_strategy)}"` : ""}` : "";
+    return `    <node id="${esc(n.id)}" type="${esc(n.type)}" label="${esc(n.label || n.id)}"${n.rule_id ? ` rule_id="${esc(n.rule_id)}"` : ""}${n.result ? ` result="${esc(n.result)}"` : ""}${ruleSetAttrs}>${inner ? inner : ""}</node>`;
   }).join("\n");
   const edges = (def.edges || []).map((e) =>
     `    <edge from="${esc(e.from)}" to="${esc(e.to)}"${e.condition != null ? ` condition="${esc(e.condition)}"` : ""} />`
@@ -282,6 +316,8 @@ function xmlToDefinition(xmlStr) {
     };
     const rId = el.getAttribute("rule_id"); if (rId) n.rule_id = rId;
     const res = el.getAttribute("result");  if (res)  n.result  = res;
+    const em  = el.getAttribute("eval_mode");         if (em)  n.eval_mode         = em;
+    const cs  = el.getAttribute("conflict_strategy"); if (cs)  n.conflict_strategy = cs;
     const condEl = el.querySelector("condition");
     if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch {} }
     const actEl  = el.querySelector("action");
@@ -290,6 +326,8 @@ function xmlToDefinition(xmlStr) {
       const f = actEl.getAttribute("field"); if (f) n.action.field = f;
       const v = actEl.getAttribute("value"); if (v != null) n.action.value = v;
     }
+    const ridsEl = el.querySelector("rule_ids");
+    if (ridsEl) n.rule_ids = Array.from(ridsEl.querySelectorAll("id")).map((e) => e.textContent).filter(Boolean);
     return n;
   });
   const edges = Array.from(root.querySelectorAll("edges > edge")).map((el) => {
@@ -298,6 +336,17 @@ function xmlToDefinition(xmlStr) {
     return e;
   });
   return { start_node: root.getAttribute("start_node") || "", nodes, edges };
+}
+
+/** Parse an execution trace into sets of traversed node IDs and edge keys ("from→to"). */
+function parseExecHighlights(trace) {
+  const nodes = new Set();
+  const edges = new Set();
+  if (!Array.isArray(trace)) return { nodes, edges };
+  const seq = trace.map((t) => t.node).filter(Boolean);
+  seq.forEach((n) => nodes.add(n));
+  for (let i = 1; i < seq.length; i++) edges.add(`${seq[i - 1]}→${seq[i]}`);
+  return { nodes, edges };
 }
 
 export default function WorkflowBuilder() {
@@ -326,6 +375,7 @@ export default function WorkflowBuilder() {
   const [deletedWorkflows, setDeletedWorkflows] = useState([]);
   const [binOpen, setBinOpen]                   = useState(false);
   const [sidebarOpen, setSidebarOpen]           = useState(true);
+  const [wfViewMode, setWfViewMode]             = useState(false); // view-only toggle for custom workflows
 
   const [nodeDrawerReadonly, setNodeDrawerReadonly] = useState(false);
   const [testInput, setTestInput]                   = useState("{\n  \n}");
@@ -334,6 +384,16 @@ export default function WorkflowBuilder() {
 
   const nodeIdCounter  = useRef(1);
   const importInputRef = useRef(null);
+
+  // Execution highlighting
+  const [execHighlight, setExecHighlight] = useState({ nodes: new Set(), edges: new Set() });
+
+  // Document-based execution
+  const [execMode, setExecMode]           = useState("json"); // "json" | "document"
+  const [execDocs, setExecDocs]           = useState([]);
+  const [execDocsLoading, setExecDocsLoading] = useState(false);
+  const [execDocId, setExecDocId]         = useState(null);
+  const [execDocLoading, setExecDocLoading]   = useState(false);
 
   const gseWorkflows    = workflows.filter((w) => GSE_SET.has(w.name));
   const customWorkflows = workflows.filter((w) => !GSE_SET.has(w.name));
@@ -396,6 +456,11 @@ export default function WorkflowBuilder() {
       setRfEdges(e);
       setExecutions([]);
       setActiveTab("canvas");
+      // Reset execution state for the new workflow
+      setExecHighlight({ nodes: new Set(), edges: new Set() });
+      setTestResult(null);
+      setExecDocId(null);
+      setWfViewMode(false);
     } catch {
       message.error("Failed to load workflow");
     }
@@ -403,25 +468,28 @@ export default function WorkflowBuilder() {
 
   const openNodeEditor = useCallback((nodeId) => {
     if (!activeWf) return;
-    const readonly = isGse(activeWf);
+    const readonly = isGse(activeWf) || wfViewMode;
     const nodeData = (activeWf.definition?.nodes || []).find((n) => n.id === nodeId);
     if (!nodeData) return;
     setEditingNode({ ...nodeData });
     setNodeDrawerReadonly(readonly);
     nodeForm.setFieldsValue({
-      label:        nodeData.label || nodeData.id,
-      nodeType:     nodeData.type,
-      rule_id:      nodeData.rule_id,
-      result:       nodeData.result,
-      action_type:  nodeData.action?.type || "log",
-      action_field: nodeData.action?.field,
-      action_value: nodeData.action?.value != null ? String(nodeData.action.value) : "",
-      condition:    nodeData.condition
+      label:             nodeData.label || nodeData.id,
+      nodeType:          nodeData.type,
+      rule_id:           nodeData.rule_id,
+      result:            nodeData.result,
+      action_type:       nodeData.action?.type || "log",
+      action_field:      nodeData.action?.field,
+      action_value:      nodeData.action?.value != null ? String(nodeData.action.value) : "",
+      condition:         nodeData.condition
         ? JSON.stringify(nodeData.condition, null, 2)
         : JSON.stringify(DEFAULT_CONDITION, null, 2),
+      rule_ids:          nodeData.rule_ids || [],
+      eval_mode:         nodeData.eval_mode || "FIRST_MATCH",
+      conflict_strategy: nodeData.conflict_strategy || "PRIORITY_BASED",
     });
     setDrawerOpen(true);
-  }, [activeWf, nodeForm]);
+  }, [activeWf, nodeForm, wfViewMode]);
 
   useEffect(() => {
     if (!activeWf) return;
@@ -451,6 +519,11 @@ export default function WorkflowBuilder() {
           updated.action.value = vals.action_value;
         }
       }
+      if (vals.nodeType === "rule_set") {
+        updated.rule_ids          = vals.rule_ids || [];
+        updated.eval_mode         = vals.eval_mode || "FIRST_MATCH";
+        updated.conflict_strategy = vals.conflict_strategy || "PRIORITY_BASED";
+      }
       const nodes = (activeWf.definition?.nodes || []).map((n) => n.id === updated.id ? updated : n);
       setActiveWf((prev) => ({ ...prev, definition: { ...prev.definition, nodes } }));
       setDrawerOpen(false);
@@ -458,14 +531,15 @@ export default function WorkflowBuilder() {
   };
 
   const addNode = (type) => {
-    if (isGse(activeWf)) return;
+    if (isGse(activeWf) || wfViewMode) return;
     const id = `node_${nodeIdCounter.current++}`;
     const newNode = {
       id, type,
       label: `${NODE_TYPES_META[type]?.label} ${id}`,
-      ...(type === "end"      ? { result: "approved" }       : {}),
-      ...(type === "decision" ? { condition: DEFAULT_CONDITION } : {}),
-      ...(type === "action"   ? { action: { type: "log" } }  : {}),
+      ...(type === "end"      ? { result: "approved" }                                                                                           : {}),
+      ...(type === "decision" ? { condition: DEFAULT_CONDITION }                                                                               : {}),
+      ...(type === "action"   ? { action: { type: "log" } }                                                                                  : {}),
+      ...(type === "rule_set" ? { rule_ids: [], eval_mode: "FIRST_MATCH", conflict_strategy: "PRIORITY_BASED" }                              : {}),
       position: { x: 80 + Math.random() * 300, y: 80 + Math.random() * 200 },
     };
     setActiveWf((prev) => ({
@@ -475,7 +549,7 @@ export default function WorkflowBuilder() {
   };
 
   const removeNode = (nodeId) => {
-    if (isGse(activeWf)) return;
+    if (isGse(activeWf) || wfViewMode) return;
     setActiveWf((prev) => ({
       ...prev,
       definition: {
@@ -510,7 +584,7 @@ export default function WorkflowBuilder() {
   }, []);
 
   const saveWorkflow = async () => {
-    if (!activeWf || isGse(activeWf)) return;
+    if (!activeWf || isGse(activeWf) || wfViewMode) return;
     const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
     def.start_node = startNode;
     try {
@@ -616,14 +690,59 @@ export default function WorkflowBuilder() {
     catch { message.error("Invalid JSON in test data"); return; }
     setTestRunning(true);
     setTestResult(null);
+    // Reset highlights before run
+    setExecHighlight({ nodes: new Set(), edges: new Set() });
+    setRfNodes((prev) => prev.map((n) => ({ ...n, data: { ...n.data, execStatus: null } })));
+    setRfEdges((prev) => prev.map((e) => ({ ...e, animated: false, style: { strokeWidth: 2 } })));
     try {
       const result = await executeWorkflow({ workflow_id: activeWf.id, data });
       setTestResult(result);
+      // Highlight traversed path on canvas
+      const hl = parseExecHighlights(result.trace);
+      setExecHighlight(hl);
+      setRfNodes((prev) => prev.map((n) => ({
+        ...n, data: { ...n.data, execStatus: hl.nodes.has(n.id) ? "traversed" : null },
+      })));
+      setRfEdges((prev) => prev.map((e) => {
+        const taken = hl.edges.has(`${e.source}→${e.target}`);
+        return taken
+          ? { ...e, animated: true, style: { strokeWidth: 3, stroke: "#52c41a" } }
+          : { ...e, animated: false, style: { strokeWidth: 2 } };
+      }));
+      setActiveTab("canvas");
     } catch (err) {
       message.error("Execution failed: " + err.message);
     } finally {
       setTestRunning(false);
     }
+  };
+
+  const loadExecDocs = async () => {
+    setExecDocsLoading(true);
+    try {
+      const docs = await getDocuments();
+      setExecDocs(docs.filter((d) => d.status === "completed"));
+    } catch { message.error("Failed to load documents"); }
+    finally { setExecDocsLoading(false); }
+  };
+
+  const loadDocumentData = async (docId) => {
+    if (!docId) { setTestInput("{\n  \n}"); setExecDocId(null); return; }
+    setExecDocId(docId);
+    setExecDocLoading(true);
+    try {
+      try {
+        // Try post-processing for structured fields first
+        const pp = await postProcessDocument(docId);
+        const fields = pp.extracted_fields || pp.fields || {};
+        setTestInput(JSON.stringify(Object.keys(fields).length ? fields : pp, null, 2));
+      } catch {
+        // Fall back to raw OCR text
+        const ocr = await getOCR(docId);
+        setTestInput(JSON.stringify({ text: ocr.data?.text || "" }, null, 2));
+      }
+    } catch { message.error("Failed to load document data"); }
+    finally { setExecDocLoading(false); }
   };
 
   const exportAsJSON = () => {
@@ -650,7 +769,7 @@ export default function WorkflowBuilder() {
 
   const handleImport = (e) => {
     const file = e.target.files?.[0];
-    if (!file || isGse(activeWf)) return;
+    if (!file || isGse(activeWf) || wfViewMode) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
@@ -709,6 +828,7 @@ export default function WorkflowBuilder() {
   ];
 
   const activeGseMeta = activeWf ? GSE_META[activeWf.name] : null;
+  const isReadonly    = isGse(activeWf) || wfViewMode;
 
   return (
     <div className="wfb-root">
@@ -893,10 +1013,20 @@ export default function WorkflowBuilder() {
                     <Option key={n.id} value={n.id}>{n.label || n.id}</Option>
                   ))}
                 </Select>
-                {isGse(activeWf) ? (
+                {isReadonly ? (
                   <Tag icon={<LockOutlined />} color="default" className="u-ml-4">Read-only</Tag>
                 ) : (
                   <Button size="small" icon={<SaveOutlined />} type="primary" onClick={saveWorkflow}>Save</Button>
+                )}
+                {!isGse(activeWf) && (
+                  <Tooltip title={wfViewMode ? "Switch to Edit mode" : "Lock to View-only mode"}>
+                    <Button
+                      size="small"
+                      type={wfViewMode ? "default" : "text"}
+                      icon={wfViewMode ? <EditOutlined /> : <LockOutlined />}
+                      onClick={() => setWfViewMode((v) => !v)}
+                    />
+                  </Tooltip>
                 )}
                 <Dropdown
                   menu={{
@@ -909,7 +1039,7 @@ export default function WorkflowBuilder() {
                 >
                   <Button size="small" icon={<DownloadOutlined />}>Export</Button>
                 </Dropdown>
-                {!isGse(activeWf) && (
+                {!isReadonly && (
                   <>
                     <Button size="small" icon={<UploadOutlined />} onClick={() => importInputRef.current?.click()}>
                       Import
@@ -932,7 +1062,7 @@ export default function WorkflowBuilder() {
               onChange={setActiveTab}
               className="wfb-tabs"
               tabBarExtraContent={
-                activeTab === "canvas" && !isGse(activeWf) && (
+                activeTab === "canvas" && !isReadonly && (
                   <Space size={4} className="u-pr-8">
                     {Object.entries(NODE_TYPES_META).map(([type, meta]) => (
                       <Button key={type} size="small"
@@ -950,19 +1080,53 @@ export default function WorkflowBuilder() {
                   <ReactFlow
                     nodes={rfNodes} edges={rfEdges}
                     onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-                    onConnect={isGse(activeWf) ? undefined : onConnect}
-                    onNodeDragStop={isGse(activeWf) ? undefined : onNodeDragStop}
-                    nodesDraggable={!isGse(activeWf)}
+                    onConnect={isReadonly ? undefined : onConnect}
+                    onNodeDragStop={isReadonly ? undefined : onNodeDragStop}
+                    nodesDraggable={!isReadonly}
                     nodeTypes={CUSTOM_NODE_TYPES} fitView
                   >
-                    <Background />
-                    <Controls />
+                    <Background variant="dots" gap={16} size={1} />
+                    <Controls showInteractive={!isReadonly} />
                     <MiniMap
                       nodeColor={(n) => NODE_TYPES_META[n.data?.nodeType]?.color || cssVar("--wfb-node-fallback")}
                       maskColor="rgba(120,120,120,0.15)"
                       className="u-ui-107"
                     />
                   </ReactFlow>
+
+                  {/* Execution result overlay */}
+                  {execHighlight.nodes.size > 0 && testResult && (() => {
+                    const fr  = testResult.final_result;
+                    const cfg = fr ? (DECISION_CONFIG[fr] || { color: "#1677ff", label: fr.replace(/_/g, " ").toUpperCase() }) : null;
+                    return (
+                      <div className="wfb-canvas-overlay">
+                        <div className="wfb-canvas-overlay-header">
+                          <span className="wfb-canvas-overlay-title">Last Execution</span>
+                          <Button
+                            size="small" type="text" icon={<CloseCircleOutlined />}
+                            className="wfb-canvas-overlay-close"
+                            onClick={() => {
+                              setExecHighlight({ nodes: new Set(), edges: new Set() });
+                              setTestResult(null);
+                              setRfNodes((prev) => prev.map((n) => ({ ...n, data: { ...n.data, execStatus: null } })));
+                              setRfEdges((prev) => prev.map((e) => ({ ...e, animated: false, style: { strokeWidth: 2 } })));
+                            }}
+                          />
+                        </div>
+                        {cfg
+                          ? <div className="wfb-canvas-overlay-verdict" style={{ color: cfg.color }}>{cfg.label}</div>
+                          : <div className="wfb-canvas-overlay-verdict">{testResult.status || "completed"}</div>
+                        }
+                        <div className="wfb-canvas-overlay-meta">
+                          {execHighlight.nodes.size} node{execHighlight.nodes.size !== 1 ? "s" : ""} traversed
+                        </div>
+                        <Button size="small" type="link" className="wfb-canvas-overlay-detail"
+                          onClick={() => setActiveTab("test")}>
+                          View full result →
+                        </Button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </TabPane>
 
@@ -975,7 +1139,7 @@ export default function WorkflowBuilder() {
                         render: (t) => <Tag color={NODE_TYPES_META[t]?.color}>{t}</Tag> },
                       { title: "Label", dataIndex: "label", key: "label" },
                       { title: "Actions", key: "actions", width: 100,
-                        render: (_, row) => isGse(activeWf) ? (
+                        render: (_, row) => isReadonly ? (
                           <Button size="small" icon={<EyeOutlined />} onClick={() => openNodeEditor(row.id)}>View</Button>
                         ) : (
                           <Space>
@@ -999,24 +1163,85 @@ export default function WorkflowBuilder() {
 
               <TabPane tab="Test" key="test">
                 <div className="wfb-test-panel">
+
+                  {/* Mode selector */}
+                  <div className="wfb-test-mode-bar">
+                    <Segmented
+                      size="small"
+                      value={execMode}
+                      onChange={(v) => {
+                        setExecMode(v);
+                        if (v === "document" && execDocs.length === 0) loadExecDocs();
+                      }}
+                      options={[
+                        { label: "JSON Input",     value: "json",     icon: <CodeOutlined /> },
+                        { label: "From Document",  value: "document", icon: <FileSearchOutlined /> },
+                      ]}
+                    />
+                  </div>
+
+                  {/* Document picker (document mode only) */}
+                  {execMode === "document" && (
+                    <div className="wfb-test-doc-picker">
+                      <Select
+                        loading={execDocsLoading}
+                        showSearch
+                        allowClear
+                        placeholder="Search documents…"
+                        value={execDocId || undefined}
+                        onChange={(id) => loadDocumentData(id || null)}
+                        className="wfb-test-doc-select"
+                        optionFilterProp="label"
+                        options={execDocs.map((d) => ({
+                          label: d.name,
+                          value: d.id,
+                          docType: d.type,
+                        }))}
+                        optionRender={(opt) => (
+                          <Space>
+                            <FileTextOutlined />
+                            <span>{opt.data.label}</span>
+                            {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
+                          </Space>
+                        )}
+                      />
+                      {execDocLoading && (
+                        <div className="wfb-test-doc-loading">
+                          <Spin size="small" /> Extracting fields from document…
+                        </div>
+                      )}
+                      {execDocId && !execDocLoading && (
+                        <div className="wfb-test-doc-hint">
+                          Extracted fields are loaded below. Edit if needed, then run the workflow.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Input textarea (both modes) */}
                   <div className="wfb-test-input-section">
-                    <Text strong className="wfb-test-label">Input Data (JSON)</Text>
+                    <Text strong className="wfb-test-label">
+                      {execMode === "document" ? "Input Fields (extracted — editable)" : "Input Data (JSON)"}
+                    </Text>
                     <Input.TextArea
                       rows={8}
                       value={testInput}
                       onChange={(e) => setTestInput(e.target.value)}
                       className="u-ui-106 wfb-test-textarea"
                       placeholder='{"field": "value"}'
+                      disabled={execDocLoading}
                     />
                     <Button
                       type="primary" icon={<PlayCircleOutlined />}
                       loading={testRunning}
+                      disabled={execMode === "document" && (!execDocId || execDocLoading)}
                       onClick={runTest}
                       className="wfb-test-run-btn"
                     >
-                      Run Workflow
+                      {execMode === "document" ? "Run on Document" : "Run Workflow"}
                     </Button>
                   </div>
+
                   {testResult && (
                     <div className="wfb-test-result">
                       <UnderwritingResultDisplay result={testResult} />
@@ -1068,6 +1293,56 @@ export default function WorkflowBuilder() {
                         {rules.map((r) => <Option key={r.id} value={r.id}>{r.name}</Option>)}
                       </Select>
                     </Form.Item>
+                  )}
+                  {t === "rule_set" && (
+                    <>
+                      <Form.Item
+                        label="Rules in set"
+                        name="rule_ids"
+                        rules={[{ required: true, type: "array", min: 1, message: "Select at least one rule" }]}
+                        extra="All selected rules are evaluated together as a group."
+                      >
+                        <Select
+                          mode="multiple"
+                          showSearch
+                          optionFilterProp="children"
+                          placeholder="Select one or more rules"
+                          allowClear
+                        >
+                          {rules.map((r) => (
+                            <Option key={r.id} value={r.id}>
+                              {r.name}
+                              {r.document_type && <Tag className="u-ml-4 u-fs-10">{r.document_type}</Tag>}
+                            </Option>
+                          ))}
+                        </Select>
+                      </Form.Item>
+                      <Form.Item label="Evaluation mode" name="eval_mode">
+                        <Select options={EVAL_MODES} />
+                      </Form.Item>
+                      <Form.Item label="Conflict strategy" name="conflict_strategy">
+                        <Select
+                          options={CONFLICT_STRATEGIES.map((cs) => ({
+                            label: cs.label,
+                            value: cs.value,
+                            title: cs.description,
+                          }))}
+                        />
+                      </Form.Item>
+                      <div className="wfb-ruleset-outcomes">
+                        <span className="wfb-ruleset-outcomes-label">Edge conditions to use:</span>
+                        {RULE_SET_OUTCOMES.map((o) => (
+                          <Tag
+                            key={o}
+                            color={RULE_DECISION_COLOR[o] || "default"}
+                            className="wfb-ruleset-outcome-tag"
+                          >
+                            {o}
+                          </Tag>
+                        ))}
+                        <span className="wfb-ruleset-outcomes-hint">Label outgoing edges with one of these values.</span>
+                      </div>
+                    </>
                   )}
                   {t === "end" && (
                     <Form.Item label="Result value" name="result">

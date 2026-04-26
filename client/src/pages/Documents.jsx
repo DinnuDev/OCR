@@ -1,6 +1,8 @@
 import {
   AppstoreOutlined,
+  ApartmentOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
   CloseCircleOutlined,
   DeleteOutlined,
   DownloadOutlined,
@@ -13,6 +15,7 @@ import {
   FileWordOutlined,
   FilterOutlined,
   MoreOutlined,
+  PlayCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
   TableOutlined,
@@ -34,6 +37,7 @@ import {
   Segmented,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
   Tooltip,
@@ -44,9 +48,12 @@ import { useNavigate } from "react-router-dom";
 import {
   bulkDeleteDocuments,
   deleteDocument,
+  executeWorkflow,
   fetchDocumentFile,
   getDocuments,
+  getOCR,
   getSchemas,
+  getWorkflows,
   postProcessDocument,
 } from "../services/documentService";
 import "./Documents.css";
@@ -89,6 +96,16 @@ export default function Documents() {
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState(null);
   const [extractError, setExtractError] = useState(null);
+
+  // ── Workflow execution on document ────────────────────────────────────────
+  const [wfRunModal, setWfRunModal]           = useState({ open: false, doc: null });
+  const [wfRunWorkflows, setWfRunWorkflows]   = useState([]);
+  const [wfRunWfLoading, setWfRunWfLoading]   = useState(false);
+  const [wfRunWorkflowId, setWfRunWorkflowId] = useState(null);
+  const [wfRunInput, setWfRunInput]           = useState("{}");
+  const [wfRunRunning, setWfRunRunning]       = useState(false);
+  const [wfRunResult, setWfRunResult]         = useState(null);
+  const [wfRunDocLoading, setWfRunDocLoading] = useState(false);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -137,6 +154,55 @@ export default function Documents() {
       setExtractError(e.message);
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const handleOpenRunWorkflow = async (doc, e) => {
+    if (e) e.stopPropagation();
+    if (doc.status !== "completed") {
+      message.warning("OCR must complete before running a workflow");
+      return;
+    }
+    setWfRunModal({ open: true, doc });
+    setWfRunWorkflowId(null);
+    setWfRunInput("{}");
+    setWfRunResult(null);
+    // Load active workflows
+    setWfRunWfLoading(true);
+    try {
+      const wfs = await getWorkflows();
+      setWfRunWorkflows(wfs.filter((w) => w.is_active));
+    } catch { message.error("Failed to load workflows"); }
+    finally { setWfRunWfLoading(false); }
+    // Auto-load extracted fields from document
+    setWfRunDocLoading(true);
+    try {
+      try {
+        const pp = await postProcessDocument(doc.id);
+        const fields = pp.extracted_fields || pp.fields || {};
+        setWfRunInput(JSON.stringify(Object.keys(fields).length ? fields : pp, null, 2));
+      } catch {
+        const ocr = await getOCR(doc.id);
+        setWfRunInput(JSON.stringify({ text: ocr.data?.text || "" }, null, 2));
+      }
+    } catch { message.error("Failed to load document data"); }
+    finally { setWfRunDocLoading(false); }
+  };
+
+  const handleRunWorkflow = async () => {
+    if (!wfRunWorkflowId || !wfRunModal.doc) return;
+    let data = {};
+    try { data = JSON.parse(wfRunInput); }
+    catch { message.error("Invalid JSON in input data"); return; }
+    setWfRunRunning(true);
+    setWfRunResult(null);
+    try {
+      const result = await executeWorkflow({ workflow_id: wfRunWorkflowId, data });
+      setWfRunResult(result);
+    } catch (err) {
+      message.error("Execution failed: " + err.message);
+    } finally {
+      setWfRunRunning(false);
     }
   };
 
@@ -220,6 +286,13 @@ export default function Documents() {
       label: "Extract Data",
       disabled: record.status !== "completed",
       onClick: () => handleOpenExtract(record),
+    },
+    {
+      key: "run_workflow",
+      icon: <PlayCircleOutlined />,
+      label: "Run Workflow",
+      disabled: record.status !== "completed",
+      onClick: () => handleOpenRunWorkflow(record),
     },
     {
       key: "download",
@@ -461,24 +534,22 @@ export default function Documents() {
                 <Empty description="No documents match your filters" />
               </Col>
             ) : (
-              filteredDocuments.map((doc) => (
-                <Col xs={24} sm={12} md={8} lg={6} xl={4} key={doc.id}>
-                  <Card
-                    hoverable
-                    className="document-card"
-                    onClick={() => navigate(`/viewer/${doc.id}`)}
-                    cover={
-                      <div
-                        className="u-ui-67"
-                      >
-                        {doc.preview &&
-                        ["png", "jpg", "jpeg", "gif", "webp"].includes(
-                          doc.type,
-                        ) ? (
+              filteredDocuments.map((doc) => {
+                const isImage = ["png", "jpg", "jpeg", "gif", "webp"].includes(doc.type);
+                const hasPreview = isImage && doc.preview;
+                return (
+                  <Col xs={24} sm={12} md={8} lg={6} xl={4} key={doc.id}>
+                    <div
+                      className={`doc-card doc-card--${doc.type} doc-card--status-${doc.status}`}
+                      onClick={() => navigate(`/viewer/${doc.id}`)}
+                    >
+                      {/* ── Cover ── */}
+                      <div className="doc-card__cover">
+                        {hasPreview ? (
                           <img
                             src={doc.preview}
                             alt={doc.name}
-                            className="u-ui-66"
+                            className="doc-card__preview-img"
                             onError={(e) => {
                               e.target.style.display = "none";
                               e.target.nextSibling.style.display = "flex";
@@ -486,95 +557,87 @@ export default function Documents() {
                           />
                         ) : null}
                         <div
-                          className="u-ui-65" style={{ display: doc.preview &&
-                              ["png", "jpg", "jpeg", "gif", "webp"].includes(
-                                doc.type,
-                              )
-                                ? "none"
-                                : "flex" }}
+                          className="doc-card__cover-icon"
+                          style={{ display: hasPreview ? "none" : "flex" }}
                         >
                           {typeIcons[doc.type] || typeIcons.default}
-                          <Text type="secondary" className="u-fs-12">
-                            {doc.type.toUpperCase()}
-                          </Text>
                         </div>
-                        <Tag
-                          color={statusColors[doc.status]}
-                          className="u-ui-64"
+
+                        {/* Status badge */}
+                        <div className={`doc-card__status-badge doc-card__status-badge--${doc.status}`}>
+                          {doc.status === "completed" && <CheckCircleOutlined />}
+                          {doc.status === "processing" && <Spin size="small" indicator={<ReloadOutlined spin style={{ fontSize: 10 }} />} />}
+                          {doc.status === "pending" && <ClockCircleOutlined />}
+                          {doc.status === "failed" && <CloseCircleOutlined />}
+                          <span>{doc.status}</span>
+                        </div>
+
+                        {/* Type pill */}
+                        <div className={`doc-card__type-pill doc-card__type-pill--${doc.type}`}>
+                          {doc.type.toUpperCase()}
+                        </div>
+
+                        {/* Hover overlay */}
+                        <div
+                          className="doc-card__overlay"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {doc.status}
-                        </Tag>
+                          <Tooltip title="Open viewer">
+                            <button className="doc-card__overlay-btn doc-card__overlay-btn--blue" onClick={(e) => { e.stopPropagation(); navigate(`/viewer/${doc.id}`); }}>
+                              <EyeOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title={doc.status === "completed" ? "Extract Data" : "OCR not complete"}>
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--cyan"
+                              disabled={doc.status !== "completed"}
+                              onClick={(e) => { e.stopPropagation(); handleOpenExtract(doc, e); }}
+                            >
+                              <ExperimentOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title={doc.status === "completed" ? "Run Workflow" : "OCR not complete"}>
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--purple"
+                              disabled={doc.status !== "completed"}
+                              onClick={(e) => { e.stopPropagation(); handleOpenRunWorkflow(doc, e); }}
+                            >
+                              <PlayCircleOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title="Download">
+                            <button className="doc-card__overlay-btn doc-card__overlay-btn--green" onClick={(e) => { e.stopPropagation(); handleDownload(doc); }}>
+                              <DownloadOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title="Delete">
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--red"
+                              onClick={(e) => { e.stopPropagation(); handleDelete(doc.id); }}
+                            >
+                              <DeleteOutlined />
+                            </button>
+                          </Tooltip>
+                        </div>
                       </div>
-                    }
-                    actions={[
-                      <Tooltip title="View" key="view">
-                        <EyeOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/viewer/${doc.id}`);
-                          }}
-                        />
-                      </Tooltip>,
-                      <Tooltip
-                        title={
-                          doc.status === "completed"
-                            ? "Extract Data"
-                            : "OCR not complete"
-                        }
-                        key="extract"
-                      >
-                        <ExperimentOutlined
-                          style={{
-                            color:
-                              doc.status === "completed" ? "#1677ff" : "#d9d9d9",
-                          }}
-                          onClick={(e) => handleOpenExtract(doc, e)}
-                        />
-                      </Tooltip>,
-                      <Tooltip title="Download" key="download">
-                        <DownloadOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDownload(doc);
-                          }}
-                        />
-                      </Tooltip>,
-                      <Tooltip title="Delete" key="delete">
-                        <DeleteOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(doc.id);
-                          }}
-                          className="u-c-ff4d4f"
-                        />
-                      </Tooltip>,
-                    ]}
-                  >
-                    <Card.Meta
-                      title={
-                        <Text
-                          ellipsis={{ tooltip: doc.name }}
-                          className="u-fs-14"
-                        >
-                          {doc.name}
-                        </Text>
-                      }
-                      description={
-                        <Space
-                          direction="vertical"
-                          size={2}
-                          className="u-w-100pct"
-                        >
-                          <Text type="secondary" className="u-fs-12">
-                            {doc.size} •{" "}
-                            {new Date(doc.uploadedAt).toLocaleDateString()}
-                          </Text>
-                        </Space>
-                      }
-                    />
-                  </Card>
-                </Col>
-              ))
+
+                      {/* ── Body ── */}
+                      <div className="doc-card__body">
+                        <Tooltip title={doc.name} mouseEnterDelay={0.5}>
+                          <div className="doc-card__name">{doc.name}</div>
+                        </Tooltip>
+                        <div className="doc-card__meta">
+                          <span className="doc-card__meta-size">{doc.size}</span>
+                          <span className="doc-card__meta-dot">·</span>
+                          <span className="doc-card__meta-date">
+                            {new Date(doc.uploadedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </Col>
+                );
+              })
             )}
           </Row>
         )}
@@ -669,6 +732,20 @@ export default function Documents() {
                           icon={<ExperimentOutlined />}
                           disabled={doc.status !== "completed"}
                           onClick={(e) => handleOpenExtract(doc, e)}
+                        />
+                      </Tooltip>
+                      <Tooltip
+                        title={
+                          doc.status === "completed"
+                            ? "Run Workflow"
+                            : "OCR not complete"
+                        }
+                      >
+                        <Button
+                          type="text"
+                          icon={<PlayCircleOutlined />}
+                          disabled={doc.status !== "completed"}
+                          onClick={(e) => handleOpenRunWorkflow(doc, e)}
                         />
                       </Tooltip>
                       <Tooltip title="Download">
@@ -847,6 +924,175 @@ export default function Documents() {
             <Space direction="vertical">
               <ExperimentOutlined className="u-ui-52" />
               <Text type="secondary">Running extraction…</Text>
+            </Space>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Run Workflow on Document ─────────────────────────────── */}
+      <Modal
+        title={
+          <Space>
+            <ApartmentOutlined className="u-c-722ed1" />
+            <span>Run Workflow</span>
+            {wfRunModal.doc && (
+              <Typography.Text type="secondary" className="u-fs-13">
+                — {wfRunModal.doc.name}
+              </Typography.Text>
+            )}
+          </Space>
+        }
+        open={wfRunModal.open}
+        onCancel={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}
+        footer={
+          <Space className="u-ui-58">
+            <div>
+              {wfRunResult && (
+                <Space size={6}>
+                  <Tag
+                    color={
+                      wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
+                        ? "success"
+                        : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
+                        ? "error"
+                        : wfRunResult.final_result
+                        ? "warning"
+                        : "processing"
+                    }
+                  >
+                    {wfRunResult.final_result
+                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
+                      : (wfRunResult.status || "completed").toUpperCase()}
+                  </Tag>
+                  {wfRunResult.trace?.length > 0 && (
+                    <Typography.Text type="secondary" className="u-fs-11">
+                      {wfRunResult.trace.length} step{wfRunResult.trace.length !== 1 ? "s" : ""}
+                    </Typography.Text>
+                  )}
+                </Space>
+              )}
+            </div>
+            <Space>
+              <Button onClick={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}>
+                Close
+              </Button>
+              <Button
+                type="primary"
+                icon={<PlayCircleOutlined />}
+                loading={wfRunRunning}
+                disabled={!wfRunWorkflowId || wfRunDocLoading}
+                onClick={handleRunWorkflow}
+              >
+                Run Workflow
+              </Button>
+            </Space>
+          </Space>
+        }
+        width={640}
+        destroyOnClose
+      >
+        {/* Workflow selector */}
+        <div className="u-mb-14">
+          <Typography.Text type="secondary" className="u-ui-56">Workflow</Typography.Text>
+          <Select
+            loading={wfRunWfLoading}
+            showSearch
+            allowClear
+            placeholder={wfRunWfLoading ? "Loading workflows…" : wfRunWorkflows.length === 0 && !wfRunWfLoading ? "No active workflows found" : "Select a workflow…"}
+            value={wfRunWorkflowId || undefined}
+            onChange={(id) => { setWfRunWorkflowId(id || null); setWfRunResult(null); }}
+            options={wfRunWorkflows.map((w) => ({ value: w.id, label: w.name, docType: w.document_type }))}
+            className="u-w-100pct"
+            optionFilterProp="label"
+            optionRender={(opt) => (
+              <Space>
+                <ApartmentOutlined />
+                <span>{opt.data.label}</span>
+                {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
+              </Space>
+            )}
+          />
+        </div>
+
+        {/* Input data */}
+        <div className="u-mb-14">
+          <Typography.Text type="secondary" className="u-ui-56">
+            Input Data (extracted from document — editable)
+          </Typography.Text>
+          {wfRunDocLoading ? (
+            <div className="u-ui-53">
+              <Spin size="small" />
+              <Typography.Text type="secondary" className="u-ml-8">Extracting fields from document…</Typography.Text>
+            </div>
+          ) : (
+            <Input.TextArea
+              rows={7}
+              value={wfRunInput}
+              onChange={(e) => setWfRunInput(e.target.value)}
+              placeholder='{"field": "value"}'
+              style={{ fontFamily: "monospace", fontSize: 12 }}
+            />
+          )}
+        </div>
+
+        {/* Result */}
+        {wfRunResult && (
+          <div>
+            <Alert
+              type={
+                wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
+                  ? "success"
+                  : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
+                  ? "error"
+                  : "warning"
+              }
+              message={
+                <Space>
+                  <Typography.Text strong>
+                    {wfRunResult.final_result
+                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
+                      : (wfRunResult.status || "Completed").toUpperCase()}
+                  </Typography.Text>
+                  <Tag>{wfRunResult.status}</Tag>
+                </Space>
+              }
+              showIcon
+              className="u-mb-8"
+            />
+            <Button
+              size="small"
+              type="link"
+              style={{ padding: 0 }}
+              onClick={() =>
+                Modal.info({
+                  title: "Execution Trace",
+                  width: 700,
+                  content: (
+                    <pre style={{ fontSize: 12, maxHeight: 420, overflow: "auto" }}>
+                      {JSON.stringify(wfRunResult.trace, null, 2)}
+                    </pre>
+                  ),
+                })
+              }
+            >
+              View full trace
+            </Button>
+          </div>
+        )}
+
+        {!wfRunResult && !wfRunRunning && !wfRunDocLoading && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Select a workflow and click Run Workflow"
+            className="u-m-24px-0"
+          />
+        )}
+
+        {wfRunRunning && (
+          <div className="u-ui-53">
+            <Space direction="vertical" align="center">
+              <ApartmentOutlined className="u-ui-52" />
+              <Typography.Text type="secondary">Running workflow…</Typography.Text>
             </Space>
           </div>
         )}

@@ -15,6 +15,316 @@
   background-color: #e6f7ff;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   ENHANCED DOCUMENT CARD
+═══════════════════════════════════════════════════════════════ */
+.doc-card {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.22s ease, transform 0.18s ease, border-color 0.18s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-card:hover {
+  box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+  transform: translateY(-2px);
+  border-color: #c0c0c0;
+}
+
+/* ── Cover ── */
+.doc-card__cover {
+  position: relative;
+  height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Per-type cover gradients */
+.doc-card--pdf    .doc-card__cover { background: linear-gradient(135deg, #fff1f0 0%, #ffe4e0 100%); }
+.doc-card--docx   .doc-card__cover { background: linear-gradient(135deg, #eff4ff 0%, #dde7ff 100%); }
+.doc-card--doc    .doc-card__cover { background: linear-gradient(135deg, #eff4ff 0%, #dde7ff 100%); }
+.doc-card--xlsx   .doc-card__cover { background: linear-gradient(135deg, #f0fff4 0%, #d8f5e4 100%); }
+.doc-card--xls    .doc-card__cover { background: linear-gradient(135deg, #f0fff4 0%, #d8f5e4 100%); }
+.doc-card--tiff   .doc-card__cover { background: linear-gradient(135deg, #f5f0ff 0%, #e8d8ff 100%); }
+.doc-card--png    .doc-card__cover,
+.doc-card--jpg    .doc-card__cover,
+.doc-card--jpeg   .doc-card__cover,
+.doc-card--gif    .doc-card__cover,
+.doc-card--webp   .doc-card__cover { background: linear-gradient(135deg, #e6fffb 0%, #d1f5ef 100%); }
+.doc-card--status-failed .doc-card__cover { background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%); }
+
+/* default (unknown type) */
+.doc-card .doc-card__cover {
+  background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+}
+
+.doc-card__preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.doc-card__cover-icon {
+  font-size: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.85;
+}
+
+/* ── Status badge (top-right) ── */
+.doc-card__status-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
+}
+
+.doc-card__status-badge--completed {
+  background: rgba(82, 196, 26, 0.15);
+  color: #389e0d;
+  border: 1px solid rgba(82, 196, 26, 0.35);
+}
+
+.doc-card__status-badge--processing {
+  background: rgba(22, 119, 255, 0.12);
+  color: #1677ff;
+  border: 1px solid rgba(22, 119, 255, 0.3);
+}
+
+.doc-card__status-badge--pending {
+  background: rgba(250, 173, 20, 0.15);
+  color: #d48806;
+  border: 1px solid rgba(250, 173, 20, 0.35);
+}
+
+.doc-card__status-badge--failed {
+  background: rgba(255, 77, 79, 0.12);
+  color: #cf1322;
+  border: 1px solid rgba(255, 77, 79, 0.3);
+}
+
+/* ── Type pill (top-left) ── */
+.doc-card__type-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(4px);
+  border: 1px solid transparent;
+}
+
+.doc-card__type-pill--pdf  { background: rgba(207,19,34,0.14); color: #cf1322; border-color: rgba(207,19,34,0.25); }
+.doc-card__type-pill--docx,
+.doc-card__type-pill--doc  { background: rgba(24,144,255,0.14); color: #1677ff; border-color: rgba(24,144,255,0.25); }
+.doc-card__type-pill--xlsx,
+.doc-card__type-pill--xls  { background: rgba(56,158,13,0.14); color: #389e0d; border-color: rgba(56,158,13,0.25); }
+.doc-card__type-pill--tiff { background: rgba(114,46,209,0.14); color: #722ed1; border-color: rgba(114,46,209,0.25); }
+.doc-card__type-pill--png,
+.doc-card__type-pill--jpg,
+.doc-card__type-pill--jpeg,
+.doc-card__type-pill--gif,
+.doc-card__type-pill--webp { background: rgba(19,194,194,0.14); color: #08979c; border-color: rgba(19,194,194,0.25); }
+
+/* default type pill */
+.doc-card__type-pill {
+  background: rgba(0,0,0,0.07);
+  color: #595959;
+}
+
+/* ── Hover overlay ── */
+.doc-card__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  backdrop-filter: blur(2px);
+}
+
+.doc-card:hover .doc-card__overlay {
+  opacity: 1;
+}
+
+.doc-card__overlay-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(0,0,0,0.32);
+  color: rgba(255,255,255,0.75);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+  outline: none;
+  line-height: 1;
+  padding: 0;
+}
+
+.doc-card__overlay-btn:hover {
+  transform: scale(1.16);
+  border-color: transparent;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.35);
+  color: #fff;
+}
+
+/* Colored variants — colored icon + tinted bg at rest, solid fill on hover */
+.doc-card__overlay-btn--blue   { color: #69b1ff; border-color: rgba(22,119,255,0.35); background: rgba(22,119,255,0.18); }
+.doc-card__overlay-btn--blue:hover   { background: #1677ff; border-color: transparent; color: #fff; }
+
+.doc-card__overlay-btn--cyan   { color: #5cdbd3; border-color: rgba(8,151,156,0.35); background: rgba(8,151,156,0.18); }
+.doc-card__overlay-btn--cyan:hover   { background: #08979c; border-color: transparent; color: #fff; }
+
+.doc-card__overlay-btn--purple { color: #b37feb; border-color: rgba(114,46,209,0.35); background: rgba(114,46,209,0.18); }
+.doc-card__overlay-btn--purple:hover { background: #722ed1; border-color: transparent; color: #fff; }
+
+.doc-card__overlay-btn--green  { color: #95de64; border-color: rgba(56,158,13,0.35); background: rgba(56,158,13,0.18); }
+.doc-card__overlay-btn--green:hover  { background: #389e0d; border-color: transparent; color: #fff; }
+
+.doc-card__overlay-btn--red    { color: #ff7875; border-color: rgba(207,19,34,0.35); background: rgba(207,19,34,0.18); }
+.doc-card__overlay-btn--red:hover    { background: #cf1322; border-color: transparent; color: #fff; }
+
+.doc-card__overlay-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+/* ── Body ── */
+.doc-card__body {
+  padding: 10px 12px 12px;
+  flex: 1;
+}
+
+.doc-card__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.doc-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #8c8c8c;
+}
+
+.doc-card__meta-dot {
+  opacity: 0.5;
+}
+
+/* ── Footer ── */
+/* (footer removed — all actions are in the hover overlay) */
+
+/* ── Dark mode ── */
+html[data-theme="dark"] .doc-card {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .doc-card:hover {
+  border-color: #444;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+}
+
+html[data-theme="dark"] .doc-card--pdf    .doc-card__cover { background: linear-gradient(135deg, #2a1618 0%, #3b1c1e 100%); }
+html[data-theme="dark"] .doc-card--docx   .doc-card__cover,
+html[data-theme="dark"] .doc-card--doc    .doc-card__cover { background: linear-gradient(135deg, #111827 0%, #1e2a3b 100%); }
+html[data-theme="dark"] .doc-card--xlsx   .doc-card__cover,
+html[data-theme="dark"] .doc-card--xls    .doc-card__cover { background: linear-gradient(135deg, #111d17 0%, #192b1e 100%); }
+html[data-theme="dark"] .doc-card--tiff   .doc-card__cover { background: linear-gradient(135deg, #1a1022 0%, #251633 100%); }
+html[data-theme="dark"] .doc-card--png    .doc-card__cover,
+html[data-theme="dark"] .doc-card--jpg    .doc-card__cover,
+html[data-theme="dark"] .doc-card--jpeg   .doc-card__cover { background: linear-gradient(135deg, #0d1f1f 0%, #152a2a 100%); }
+
+html[data-theme="dark"] .doc-card .doc-card__cover {
+  background: linear-gradient(135deg, #1a1f2e 0%, #111827 100%);
+}
+
+html[data-theme="dark"] .doc-card__name {
+  color: #e8e8e8;
+}
+
+html[data-theme="dark"] .doc-card__overlay {
+  background: rgba(0,0,0,0.72);
+}
+
+html[data-theme="dark"] .doc-card__overlay-btn {
+  /* In dark mode the colored variants already look great; just darken the default base */
+  background: rgba(0,0,0,0.45);
+  border-color: rgba(255,255,255,0.15);
+}
+
+html[data-theme="dark"] .doc-card__overlay-btn:hover {
+  box-shadow: 0 3px 16px rgba(0,0,0,0.55);
+}
+
+html[data-theme="dark"] .doc-card__status-badge--completed {
+  background: rgba(73,170,25,0.18);
+  color: #73d13d;
+  border-color: rgba(73,170,25,0.3);
+}
+
+html[data-theme="dark"] .doc-card__status-badge--processing {
+  background: rgba(22,119,255,0.18);
+  color: #69b1ff;
+  border-color: rgba(22,119,255,0.3);
+}
+
+html[data-theme="dark"] .doc-card__status-badge--pending {
+  background: rgba(250,173,20,0.18);
+  color: #ffc53d;
+  border-color: rgba(250,173,20,0.3);
+}
+
+html[data-theme="dark"] .doc-card__status-badge--failed {
+  background: rgba(255,77,79,0.18);
+  color: #ff7875;
+  border-color: rgba(255,77,79,0.3);
+}
+
 /* ── Empty State ── */
 .empty-state {
   display: flex;
