@@ -145,7 +145,8 @@ CREATE TABLE IF NOT EXISTS rules (
     is_active     INTEGER NOT NULL DEFAULT 1,
     version       INTEGER NOT NULL DEFAULT 0,
     created_at    TEXT NOT NULL,
-    updated_at    TEXT NOT NULL
+    updated_at    TEXT NOT NULL,
+    deleted_at    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_rules_doc_type ON rules(document_type);
@@ -168,6 +169,12 @@ def init_db() -> None:
     with get_db() as conn:
         try:
             conn.execute("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
+        except Exception:
+            pass  # column already exists
+    # Add deleted_at column to existing rules tables (idempotent)
+    with get_db() as conn:
+        try:
+            conn.execute("ALTER TABLE rules ADD COLUMN deleted_at TEXT")
         except Exception:
             pass  # column already exists
     # Ensure rules table exists on upgraded DBs (idempotent via IF NOT EXISTS in DDL)
@@ -487,21 +494,78 @@ def db_get_rules(
     document_type: Optional[str] = None,
     active_only: bool = False,
 ) -> list:
-    """Return a list of rule dicts, optionally filtered by doc_type and status."""
-    query = "SELECT * FROM rules"
+    """Return a list of rule dicts, optionally filtered by doc_type and status.
+    Only returns non-deleted rules (deleted_at IS NULL).
+    """
+    query = "SELECT * FROM rules WHERE deleted_at IS NULL"
     params: list = []
-    clauses: list = []
     if document_type:
-        clauses.append("document_type=?")
+        query += " AND document_type=?"
         params.append(document_type)
     if active_only:
-        clauses.append("is_active=1")
-    if clauses:
-        query += " WHERE " + " AND ".join(clauses)
+        query += " AND is_active=1"
     query += " ORDER BY priority ASC"
     with get_db() as conn:
         rows = conn.execute(query, params).fetchall()
     return [_row_to_rule(r) for r in rows]
+
+
+def db_get_deleted_rules(
+    document_type: Optional[str] = None,
+) -> list:
+    """Return rules that have been soft-deleted (in the recycle bin)."""
+    query = "SELECT * FROM rules WHERE deleted_at IS NOT NULL"
+    params: list = []
+    if document_type:
+        query += " AND document_type=?"
+        params.append(document_type)
+    query += " ORDER BY deleted_at DESC, priority ASC"
+    with get_db() as conn:
+        rows = conn.execute(query, params).fetchall()
+    return [_row_to_rule(r) for r in rows]
+
+
+def db_soft_delete_by_doctype(document_type: str) -> int:
+    """Move all active rules for a doc type to the recycle bin.
+
+    Sets is_active=0 and deleted_at=now().  Returns count of affected rows.
+    """
+    now = _now()
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE rules SET is_active=0, deleted_at=? "
+            "WHERE document_type=? AND deleted_at IS NULL",
+            [now, document_type],
+        )
+    return cur.rowcount
+
+
+def db_restore_by_doctype(document_type: str) -> int:
+    """Restore all soft-deleted rules for a doc type (clear deleted_at).
+
+    Rules are restored as inactive so the user can re-enable them deliberately.
+    Returns count of restored rows.
+    """
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE rules SET deleted_at=NULL "
+            "WHERE document_type=? AND deleted_at IS NOT NULL",
+            [document_type],
+        )
+    return cur.rowcount
+
+
+def db_purge_by_doctype(document_type: str) -> int:
+    """Permanently delete all soft-deleted rules for a doc type from the DB.
+
+    Returns count of deleted rows.
+    """
+    with get_db() as conn:
+        cur = conn.execute(
+            "DELETE FROM rules WHERE document_type=? AND deleted_at IS NOT NULL",
+            [document_type],
+        )
+    return cur.rowcount
 
 
 def db_get_rule(rule_id: str) -> Optional[dict]:
@@ -605,6 +669,7 @@ def _row_to_rule(row) -> dict:
         "version":       row["version"],
         "created_at":    row["created_at"],
         "updated_at":    row["updated_at"],
+        "deleted_at":    row["deleted_at"],
     }
 
 # ── Private helpers ────────────────────────────────────────────────────────────

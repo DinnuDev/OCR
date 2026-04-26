@@ -1,0 +1,1051 @@
+{
+  "1003": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "applicant name",
+          "borrower",
+          "applicant"
+        ]
+      },
+      "co_borrower_name": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "co-borrower",
+          "co applicant"
+        ]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "loan amount",
+          "principal amount",
+          "mortgage amount"
+        ]
+      },
+      "annual_income": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "gross annual income",
+          "income",
+          "annual gross income"
+        ]
+      },
+      "monthly_income": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "gross monthly income",
+          "monthly gross income"
+        ]
+      },
+      "credit_score": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "fico score",
+          "credit score",
+          "fico",
+          "middle score"
+        ]
+      },
+      "dti_ratio": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "debt-to-income",
+          "dti",
+          "total debt ratio",
+          "back-end ratio"
+        ]
+      },
+      "front_end_dti": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "front-end dti",
+          "housing ratio",
+          "piti ratio"
+        ]
+      },
+      "ltv_ratio": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "loan-to-value",
+          "ltv",
+          "combined ltv",
+          "cltv"
+        ]
+      },
+      "employment_status": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employment",
+          "job status",
+          "employment type"
+        ]
+      },
+      "employment_years": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "years employed",
+          "employment history",
+          "years at current job"
+        ]
+      },
+      "loan_type": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "loan program",
+          "loan product",
+          "mortgage type"
+        ]
+      },
+      "property_type": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "property type",
+          "subject property type"
+        ]
+      },
+      "occupancy_type": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "occupancy",
+          "intended occupancy"
+        ]
+      },
+      "loan_purpose": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "purpose of loan",
+          "loan purpose"
+        ]
+      },
+      "property_value": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "appraised value",
+          "purchase price",
+          "property value"
+        ]
+      },
+      "down_payment": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "down payment amount",
+          "cash to close"
+        ]
+      },
+      "monthly_debt": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "total monthly obligations",
+          "monthly obligations"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1003",
+      "urla",
+      "uniform residential loan application",
+      "fannie mae form 1003",
+      "freddie mac form 65"
+    ]
+  },
+  "1004": {
+    "fields": {
+      "appraised_value": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "market value",
+          "appraised value",
+          "estimated value"
+        ]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "subject property address",
+          "address"
+        ]
+      },
+      "effective_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "date of appraisal",
+          "effective date of appraisal"
+        ]
+      },
+      "condition_rating": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "condition",
+          "overall condition",
+          "c rating"
+        ]
+      },
+      "quality_rating": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "quality",
+          "overall quality",
+          "q rating"
+        ]
+      },
+      "gla": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "gross living area",
+          "gla",
+          "living area sqft"
+        ]
+      },
+      "lot_size": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "site area",
+          "lot area",
+          "lot size"
+        ]
+      },
+      "year_built": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "year built",
+          "age of property"
+        ]
+      },
+      "comparable_count": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "number of comparables",
+          "comp count",
+          "comps"
+        ]
+      },
+      "days_on_market": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "dom",
+          "days on market",
+          "marketing time"
+        ]
+      },
+      "market_trend": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "market trend",
+          "values trend",
+          "market conditions"
+        ]
+      },
+      "neighborhood_trend": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "neighborhood",
+          "neighborhood trend"
+        ]
+      },
+      "appraisal_age_months": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "appraisal age",
+          "months since appraisal"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1004",
+      "urar",
+      "uniform residential appraisal report",
+      "appraisal report",
+      "fannie mae form 1004"
+    ]
+  },
+  "1005": {
+    "fields": {
+      "employee_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employee",
+          "borrower name",
+          "applicant name"
+        ]
+      },
+      "employer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employer",
+          "company name",
+          "employer name"
+        ]
+      },
+      "hire_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "date employed",
+          "hire date",
+          "employment start date"
+        ]
+      },
+      "employment_years": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "years employed",
+          "length of employment"
+        ]
+      },
+      "current_base_pay": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "base salary",
+          "current salary",
+          "base pay",
+          "current pay"
+        ]
+      },
+      "pay_frequency": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "pay period",
+          "paid",
+          "pay frequency"
+        ]
+      },
+      "probability_of_continued_employment": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "probability of continued employment",
+          "likely to continue"
+        ]
+      },
+      "employment_type": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "full time",
+          "part time",
+          "employment type"
+        ]
+      },
+      "overtime_eligible": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "overtime",
+          "eligible for overtime"
+        ]
+      },
+      "average_overtime": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "average overtime",
+          "overtime income"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1005",
+      "verification of employment",
+      "voe",
+      "employment verification"
+    ]
+  },
+  "1006": {
+    "fields": {
+      "account_holder": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "depositor",
+          "account holder",
+          "borrower"
+        ]
+      },
+      "institution_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "bank name",
+          "financial institution",
+          "depository institution"
+        ]
+      },
+      "account_number": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "account number",
+          "acct no"
+        ]
+      },
+      "account_type": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "type of account",
+          "account type"
+        ]
+      },
+      "current_balance": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "current balance",
+          "present balance",
+          "balance"
+        ]
+      },
+      "average_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "average balance",
+          "average 2 month balance"
+        ]
+      },
+      "account_open_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "date opened",
+          "account opened",
+          "open date"
+        ]
+      },
+      "account_age_days": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "account age",
+          "days seasoned"
+        ]
+      },
+      "verification_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "date verified",
+          "verification date"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1006",
+      "verification of deposit",
+      "vod",
+      "deposit verification"
+    ]
+  },
+  "1008": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "borrower",
+          "applicant"
+        ]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "loan amount",
+          "original loan amount"
+        ]
+      },
+      "note_rate": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "interest rate",
+          "note rate",
+          "mortgage rate"
+        ]
+      },
+      "loan_term": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "loan term",
+          "term in months",
+          "amortization term"
+        ]
+      },
+      "qualifying_rate": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "qualifying rate",
+          "rate used to qualify"
+        ]
+      },
+      "appraised_value": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "appraised value",
+          "property value"
+        ]
+      },
+      "ltv_ratio": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "ltv",
+          "loan to value"
+        ]
+      },
+      "dti_ratio": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "total expense ratio",
+          "dti",
+          "back-end ratio"
+        ]
+      },
+      "credit_score": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "representative credit score",
+          "fico"
+        ]
+      },
+      "underwriting_method": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "underwriting method",
+          "aus recommendation",
+          "du lpa"
+        ]
+      },
+      "aus_recommendation": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "aus finding",
+          "du finding",
+          "lpa finding"
+        ]
+      },
+      "pmi_required": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "mortgage insurance required",
+          "pmi",
+          "mi required"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1008",
+      "underwriting transmittal",
+      "uniform underwriting and transmittal summary"
+    ]
+  },
+  "W-2": {
+    "fields": {
+      "employee_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employee name",
+          "employee's name"
+        ]
+      },
+      "employer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employer name",
+          "employer's name",
+          "payer's name"
+        ]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "tax year",
+          "year",
+          "w2 year"
+        ]
+      },
+      "wages": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "wages tips",
+          "box 1",
+          "wages and tips",
+          "total wages"
+        ]
+      },
+      "federal_tax_withheld": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "federal income tax withheld",
+          "box 2",
+          "federal withheld"
+        ]
+      },
+      "social_security_wages": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "social security wages",
+          "box 3",
+          "ss wages"
+        ]
+      },
+      "medicare_wages": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "medicare wages and tips",
+          "box 5",
+          "medicare wages"
+        ]
+      },
+      "ein": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employer ein",
+          "employer identification number",
+          "ein"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "w-2",
+      "w2",
+      "wage and tax statement",
+      "irs w-2",
+      "employee wages"
+    ]
+  },
+  "1040": {
+    "fields": {
+      "taxpayer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "taxpayer",
+          "filer name",
+          "your name"
+        ]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "tax year",
+          "year"
+        ]
+      },
+      "filing_status": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "filing status",
+          "married filing jointly",
+          "single"
+        ]
+      },
+      "agi": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "adjusted gross income",
+          "agi",
+          "line 11"
+        ]
+      },
+      "total_income": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "total income",
+          "gross income",
+          "line 9"
+        ]
+      },
+      "wages_income": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "wages salaries tips",
+          "w2 income",
+          "line 1"
+        ]
+      },
+      "schedule_c_income": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "schedule c",
+          "self-employment income",
+          "business income"
+        ]
+      },
+      "schedule_e_income": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "schedule e",
+          "rental income",
+          "partnership income"
+        ]
+      },
+      "self_employed": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "self-employed",
+          "schedule c filer"
+        ]
+      },
+      "income_year_prior": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "prior year income",
+          "previous year total income"
+        ]
+      },
+      "income_change_pct": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "year over year income change",
+          "income variance percent"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "1040",
+      "us individual income tax return",
+      "irs form 1040",
+      "federal tax return",
+      "annual tax return"
+    ]
+  },
+  "Pay Stub": {
+    "fields": {
+      "employee_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employee",
+          "employee name",
+          "borrower"
+        ]
+      },
+      "employer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "employer",
+          "company name"
+        ]
+      },
+      "pay_period_end": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "pay period ending",
+          "check date",
+          "period end date"
+        ]
+      },
+      "pay_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "payment date",
+          "check date",
+          "paid date"
+        ]
+      },
+      "pay_stub_age_days": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "days since pay date",
+          "stub age in days"
+        ]
+      },
+      "gross_pay": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "current gross",
+          "gross earnings",
+          "gross pay this period"
+        ]
+      },
+      "ytd_gross": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "ytd gross",
+          "year to date gross",
+          "ytd earnings"
+        ]
+      },
+      "ytd_annualized": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "annualized ytd income",
+          "projected annual income"
+        ]
+      },
+      "base_pay": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "base pay",
+          "regular pay",
+          "base salary this period"
+        ]
+      },
+      "overtime_pay": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "overtime",
+          "overtime pay",
+          "ot pay"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "pay stub",
+      "paystub",
+      "paycheck",
+      "earnings statement",
+      "pay advice"
+    ]
+  },
+  "Bank Statement": {
+    "fields": {
+      "account_holder": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "account owner",
+          "primary holder",
+          "name"
+        ]
+      },
+      "institution_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "bank name",
+          "financial institution"
+        ]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "statement date",
+          "period end",
+          "ending date"
+        ]
+      },
+      "statement_age_days": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "statement age in days",
+          "days since statement"
+        ]
+      },
+      "ending_balance": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "ending balance",
+          "closing balance",
+          "balance at end"
+        ]
+      },
+      "average_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "average daily balance",
+          "average balance",
+          "average ledger balance"
+        ]
+      },
+      "nsf_count": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "nsf",
+          "overdrafts",
+          "non-sufficient funds",
+          "returned items"
+        ]
+      },
+      "large_deposit_count": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "large deposits",
+          "unusual deposits",
+          "undocumented deposits"
+        ]
+      },
+      "largest_single_deposit": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "largest deposit",
+          "max single deposit"
+        ]
+      },
+      "total_monthly_deposits": {
+        "type": "number",
+        "required": false,
+        "aliases": [
+          "total deposits",
+          "total monthly deposits"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "bank statement",
+      "checking statement",
+      "savings statement",
+      "account statement",
+      "monthly statement"
+    ]
+  },
+  "4506-C": {
+    "fields": {
+      "taxpayer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "taxpayer name",
+          "name shown on return"
+        ]
+      },
+      "ssn": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "ssn",
+          "social security number",
+          "tin"
+        ]
+      },
+      "tax_years_requested": {
+        "type": "number",
+        "required": true,
+        "aliases": [
+          "number of years requested",
+          "tax years",
+          "years requested"
+        ]
+      },
+      "transcript_type": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "transcript type",
+          "type of transcript requested"
+        ]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "signature",
+          "borrower signature",
+          "signed"
+        ]
+      },
+      "signature_date": {
+        "type": "string",
+        "required": true,
+        "aliases": [
+          "date signed",
+          "signature date"
+        ]
+      },
+      "signatory_match": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "signatory matches borrower",
+          "signature match"
+        ]
+      },
+      "income_match": {
+        "type": "string",
+        "required": false,
+        "aliases": [
+          "transcript income matches 1040",
+          "irs income match"
+        ]
+      }
+    },
+    "classifier_hints": [
+      "4506-c",
+      "4506c",
+      "irs form 4506",
+      "irs transcript request",
+      "request for transcript"
+    ]
+  }
+}

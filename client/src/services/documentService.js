@@ -532,6 +532,59 @@ export const toggleRule = async (id) => {
   return res.json(); // { rule_id, is_active }
 };
 
+export const seedGuidelines = async () => {
+  const res = await encryptedFetch(`${API_BASE}/rules/seed/guidelines`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed guidelines");
+  }
+  return res.json(); // { created_count, skipped_count, by_doc_type }
+};
+
+export const softDeleteDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/doctype/${encodeURIComponent(docType)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete doc type rules");
+  }
+  return res.json(); // { doc_type, soft_deleted }
+};
+
+export const getDeletedRules = async (docType = null) => {
+  const qs = docType ? `?doc_type=${encodeURIComponent(docType)}` : "";
+  const res = await encryptedFetch(`${API_BASE}/rules/bin${qs}`);
+  if (!res.ok) throw new Error("Failed to fetch recycle bin");
+  return res.json(); // { rules, count, by_doc_type }
+};
+
+export const restoreDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/bin/${encodeURIComponent(docType)}/restore`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to restore doc type");
+  }
+  return res.json(); // { doc_type, restored }
+};
+
+export const purgeDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/bin/${encodeURIComponent(docType)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to purge doc type");
+  }
+  return res.json(); // { doc_type, purged }
+};
+
+
 export const testRules = async ({ document_type, extracted_fields, mode = "FIRST_MATCH", conflict_strategy = "PRIORITY_BASED" }) => {
   const res = await encryptedFetch(`${API_BASE}/rules/test`, {
     method: "POST",
@@ -573,4 +626,9 @@ export default {
   deleteRule,
   toggleRule,
   testRules,
+  seedGuidelines,
+  softDeleteDocType,
+  getDeletedRules,
+  restoreDocType,
+  purgeDocType,
 };

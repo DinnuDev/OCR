@@ -3,15 +3,20 @@ Rule management routes.
 
 Endpoints
 ---------
-GET    /rules                     List rules (filtered by doc_type / active)
-POST   /rules                     Create a rule
-GET    /rules/{rule_id}           Get a single rule
-PUT    /rules/{rule_id}           Update a rule (bumps version, invalidates cache)
-DELETE /rules/{rule_id}           Delete a rule
-PATCH  /rules/{rule_id}/toggle    Toggle is_active
-POST   /rules/test                Test rules against extracted fields
-POST   /rules/seed/1003           Seed demo rules for the 1003 mortgage form
-POST   /rules/cache/invalidate    Manually invalidate compiled-rule cache
+GET    /rules                          List rules (filtered by doc_type / active)
+POST   /rules                          Create a rule
+GET    /rules/{rule_id}                Get a single rule
+PUT    /rules/{rule_id}                Update a rule (bumps version, invalidates cache)
+DELETE /rules/{rule_id}                Hard-delete a rule
+PATCH  /rules/{rule_id}/toggle         Toggle is_active
+DELETE /rules/doctype/{doc_type}       Soft-delete all rules for a doc type → recycle bin
+GET    /rules/bin                      List soft-deleted rules (recycle bin)
+POST   /rules/bin/{doc_type}/restore   Restore a doc type from recycle bin
+DELETE /rules/bin/{doc_type}           Permanently purge a doc type from recycle bin
+POST   /rules/test                     Test rules against extracted fields
+POST   /rules/seed/guidelines          Seed Fannie Mae / Freddie Mac guidelines
+POST   /rules/seed/1003                Seed demo rules for the 1003 mortgage form (legacy)
+POST   /rules/cache/invalidate         Manually invalidate compiled-rule cache
 """
 from __future__ import annotations
 
@@ -23,9 +28,13 @@ from pydantic import BaseModel, field_validator
 
 from ..database import (
     db_delete_rule,
+    db_get_deleted_rules,
     db_get_rule,
     db_get_rules,
     db_insert_rule,
+    db_purge_by_doctype,
+    db_restore_by_doctype,
+    db_soft_delete_by_doctype,
     db_update_rule,
 )
 from ..rules import RuleEngine, evaluate_rules, compile_rules, resolve_conflicts
@@ -38,7 +47,7 @@ router = APIRouter(prefix="/rules", tags=["Rules"])
 _engine = RuleEngine()
 
 
-# ── Request / Response models ──────────────────────────────────────────────────
+# â”€â”€ Request / Response models â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class RuleCreate(BaseModel):
     name:          str
@@ -91,7 +100,7 @@ class TestRulesRequest(BaseModel):
     conflict_strategy: str = "PRIORITY_BASED"
 
 
-# ── Endpoints ──────────────────────────────────────────────────────────────────
+# â”€â”€ Endpoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @router.get("")
 async def list_rules(
@@ -124,6 +133,47 @@ async def create_rule(body: RuleCreate):
     logger.info("Created rule %s (%s)", rule_id, body.name)
     return rule
 
+
+# ── Recycle bin (must be before /{rule_id} dynamic routes) ───────────────────
+
+@router.delete("/doctype/{doc_type}")
+async def soft_delete_doctype(doc_type: str):
+    """Move all active rules for a document type into the recycle bin (soft-delete)."""
+    count = db_soft_delete_by_doctype(doc_type)
+    _engine.invalidate(doc_type)
+    return {"doc_type": doc_type, "soft_deleted": count}
+
+
+@router.get("/bin")
+async def get_recycle_bin(doc_type: Optional[str] = Query(None, alias="doc_type")):
+    """Return soft-deleted rules grouped by document type."""
+    rules = db_get_deleted_rules(document_type=doc_type)
+    grouped: Dict[str, List[dict]] = {}
+    for r in rules:
+        grouped.setdefault(r["document_type"], []).append(r)
+    return {"rules": rules, "count": len(rules), "by_doc_type": grouped}
+
+
+@router.post("/bin/{doc_type}/restore")
+async def restore_doctype(doc_type: str):
+    """Restore all soft-deleted rules for a document type from the recycle bin."""
+    count = db_restore_by_doctype(doc_type)
+    if count == 0:
+        raise HTTPException(status_code=404, detail=f"No deleted rules found for '{doc_type}'")
+    _engine.invalidate(doc_type)
+    return {"doc_type": doc_type, "restored": count}
+
+
+@router.delete("/bin/{doc_type}")
+async def purge_doctype(doc_type: str):
+    """Permanently delete all soft-deleted rules for a document type from the DB."""
+    count = db_purge_by_doctype(doc_type)
+    if count == 0:
+        raise HTTPException(status_code=404, detail=f"No deleted rules found for '{doc_type}'")
+    return {"doc_type": doc_type, "purged": count}
+
+
+# ── Per-rule CRUD (/{rule_id} dynamic — keep AFTER all static-prefix routes) ──
 
 @router.get("/{rule_id}")
 async def get_rule(rule_id: str):
@@ -240,130 +290,119 @@ async def invalidate_cache(document_type: Optional[str] = Query(None)):
     return {"invalidated": document_type or "ALL"}
 
 
-# ── 1003 Demo seed ─────────────────────────────────────────────────────────────
+# ── Guidelines data loader ─────────────────────────────────────────────────────
+# Schemas and rules are stored in server/data/ as JSON so they can be edited
+# without touching Python source code.
 
-_SCHEMA_1003 = {
-    "fields": {
-        "borrower_name":     {"type": "string", "required": True,  "aliases": ["applicant", "borrower"]},
-        "loan_amount":       {"type": "number", "required": True,  "aliases": ["loan amount", "principal"]},
-        "annual_income":     {"type": "number", "required": True,  "aliases": ["income", "gross income"]},
-        "credit_score":      {"type": "number", "required": True,  "aliases": ["fico", "credit score"]},
-        "dti_ratio":         {"type": "number", "required": True,  "aliases": ["debt-to-income", "dti"]},
-        "ltv_ratio":         {"type": "number", "required": True,  "aliases": ["loan-to-value", "ltv"]},
-        "employment_status": {"type": "string", "required": True,  "aliases": ["employment", "job status"]},
-        "loan_type":         {"type": "string", "required": False, "aliases": ["loan program"]},
-        "property_type":     {"type": "string", "required": False, "aliases": ["property"]},
-        "property_address":  {"type": "string", "required": False, "aliases": ["address"]},
-    },
-    "classifier_hints": ["1003", "uniform residential loan", "fannie mae", "freddie mac"],
-}
+import json as _json_lib
+import pathlib as _pathlib
 
-_RULES_1003 = [
-    {
-        "name":      "Reject — Credit Score Below 580",
-        "priority":  5,
-        "actions":   {"decision": "reject"},
-        "conditions": {"all": [{"field": "credit_score", "operator": "<", "value": "580"}]},
-    },
-    {
-        "name":      "Reject — Unemployed Applicant",
-        "priority":  6,
-        "actions":   {"decision": "reject"},
-        "conditions": {"all": [{"field": "employment_status", "operator": "==", "value": "unemployed"}]},
-    },
-    {
-        "name":      "Manual Review — Fair Credit High DTI",
-        "priority":  20,
-        "actions":   {"decision": "manual_review"},
-        "conditions": {
-            "all": [
-                {"field": "credit_score", "operator": "<",  "value": "660"},
-                {"field": "dti_ratio",    "operator": ">",  "value": "0.43"},
-            ],
-        },
-    },
-    {
-        "name":      "Flag — High LTV Conventional Loan",
-        "priority":  30,
-        "actions":   {"decision": "flag"},
-        "conditions": {
-            "all": [
-                {"field": "ltv_ratio",  "operator": ">",  "value": "0.80"},
-                {"field": "loan_type",  "operator": "==", "value": "conventional"},
-            ],
-        },
-    },
-    {
-        "name":      "Manual Review — Jumbo Loan Low Credit",
-        "priority":  40,
-        "actions":   {"decision": "manual_review"},
-        "conditions": {
-            "all": [
-                {"field": "loan_amount",  "operator": ">",  "value": "726200"},
-                {"field": "credit_score", "operator": "<",  "value": "700"},
-            ],
-        },
-    },
-    {
-        "name":      "Approve — Strong Application",
-        "priority":  100,
-        "actions":   {"decision": "approve"},
-        "conditions": {
-            "all": [
-                {"field": "credit_score", "operator": ">=", "value": "700"},
-                {"field": "dti_ratio",    "operator": "<=", "value": "0.36"},
-            ],
-        },
-    },
-]
+_GUIDELINES_DATA_DIR = _pathlib.Path(__file__).parent.parent.parent / "data"
 
+
+def _load_guidelines_schemas() -> dict:
+    """Load document-type field schemas from JSON."""
+    fp = _GUIDELINES_DATA_DIR / "guidelines_schemas.json"
+    return _json_lib.loads(fp.read_text(encoding="utf-8"))
+
+
+def _load_guidelines_rules() -> dict:
+    """Load FNMA/FHLMC underwriting rules from JSON."""
+    fp = _GUIDELINES_DATA_DIR / "guidelines_rules.json"
+    return _json_lib.loads(fp.read_text(encoding="utf-8"))
+
+
+# ── Seed endpoint ──────────────────────────────────────────────────────────────
+
+@router.post("/seed/guidelines", status_code=201)
+async def seed_guidelines():
+    """
+    Seed Fannie Mae / Freddie Mac guideline rules and schemas for all standard
+    mortgage document types.  Reads from server/data/guidelines_schemas.json and
+    server/data/guidelines_rules.json — edit those files to customise the data.
+
+    Idempotent: rules and schemas with existing names are skipped.
+    Returns a breakdown by document type.
+    """
+    from ..database import get_db
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    guidelines_schemas = _load_guidelines_schemas()
+    guidelines_rules   = _load_guidelines_rules()
+
+    # Upsert all schemas
+    for doc_type, schema_obj in guidelines_schemas.items():
+        try:
+            with get_db() as conn:
+                conn.execute(
+                    "INSERT INTO schemas (doc_type, schema_data, updated_at) VALUES (?,?,?) "
+                    "ON CONFLICT(doc_type) DO UPDATE SET schema_data=excluded.schema_data, "
+                    "updated_at=excluded.updated_at",
+                    [doc_type, _json_lib.dumps(schema_obj), now],
+                )
+        except Exception as exc:
+            logger.warning("Could not upsert schema for %s: %s", doc_type, exc)
+
+    # Insert missing rules per document type
+    total_created = 0
+    total_skipped = 0
+    by_doc_type: dict[str, dict] = {}
+
+    for doc_type, rule_list in guidelines_rules.items():
+        existing_names = {r["name"] for r in db_get_rules(document_type=doc_type)}
+        created_ids = []
+        skipped = 0
+        for rule_def in rule_list:
+            if rule_def["name"] in existing_names:
+                skipped += 1
+                continue
+            try:
+                rule_id = db_insert_rule(
+                    name=rule_def["name"],
+                    document_type=doc_type,
+                    conditions=rule_def["conditions"],
+                    actions=rule_def["actions"],
+                    priority=rule_def["priority"],
+                    is_active=True,
+                )
+                created_ids.append(rule_id)
+            except Exception as exc:
+                logger.error(
+                    "Failed to insert rule '%s' for %s: %s",
+                    rule_def["name"], doc_type, exc,
+                )
+        _engine.invalidate(doc_type)
+        total_created += len(created_ids)
+        total_skipped += skipped
+        by_doc_type[doc_type] = {"created": len(created_ids), "skipped": skipped}
+        logger.info(
+            "Seeded %d guidelines rule(s) for %s (%d skipped)",
+            len(created_ids), doc_type, skipped,
+        )
+
+    return {
+        "created_count": total_created,
+        "skipped_count": total_skipped,
+        "by_doc_type": by_doc_type,
+    }
+
+
+# ── Legacy 1003-only seed (backwards compatibility) ───────────────────────────
 
 @router.post("/seed/1003", status_code=201)
 async def seed_1003_demo():
     """
-    Seed demo rules for the 1003 Uniform Residential Loan Application form.
-
-    Idempotent: rules with duplicate names are skipped.
-    Also creates/updates the 1003 schema.
+    Legacy endpoint: seed demo rules for the 1003 form only.
+    Prefer POST /rules/seed/guidelines for the complete set.
     """
-    from ..database import db_upsert_schema  # may not exist; handled below
-    from ..database import db_get_rules
-
-    # Upsert schema
-    try:
-        import json as _json
-        from ..database import get_db
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).isoformat()
-        with get_db() as conn:
-            conn.execute(
-                "INSERT INTO schemas (doc_type, schema_data, updated_at) VALUES (?,?,?) "
-                "ON CONFLICT(doc_type) DO UPDATE SET schema_data=excluded.schema_data, updated_at=excluded.updated_at",
-                ["1003", _json.dumps(_SCHEMA_1003), now],
-            )
-    except Exception as exc:
-        logger.warning("Could not upsert 1003 schema: %s", exc)
-
-    # Insert missing rules
-    existing_names = {r["name"] for r in db_get_rules(document_type="1003")}
-    created = []
-    for rule_def in _RULES_1003:
-        if rule_def["name"] in existing_names:
-            continue
-        rule_id = db_insert_rule(
-            name=rule_def["name"],
-            document_type="1003",
-            conditions=rule_def["conditions"],
-            actions=rule_def["actions"],
-            priority=rule_def["priority"],
-            is_active=True,
-        )
-        created.append(rule_id)
-
-    _engine.invalidate("1003")
-    logger.info("Seeded %d 1003 demo rules", len(created))
+    result = await seed_guidelines()
+    doc_data = result.get("by_doc_type", {}).get("1003", {})
     return {
-        "created_count": len(created),
-        "skipped_count": len(_RULES_1003) - len(created),
-        "rule_ids": created,
+        "created_count": doc_data.get("created", 0),
+        "skipped_count": doc_data.get("skipped", 0),
+        "rule_ids": [],
     }
+
+

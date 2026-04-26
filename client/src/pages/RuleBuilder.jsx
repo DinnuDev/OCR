@@ -21,7 +21,6 @@ import {
   Typography,
 } from "antd";
 import {
-  BulbOutlined,
   CheckCircleFilled,
   CloseCircleFilled,
   CodeOutlined,
@@ -33,6 +32,7 @@ import {
   PlusOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
+  RestOutlined,
   SearchOutlined,
   ThunderboltFilled,
   ThunderboltOutlined,
@@ -43,9 +43,13 @@ import {
 import {
   createRule,
   deleteRule,
+  getDeletedRules,
   getRules,
   getSchemas,
-  saveSchema,
+  purgeDocType,
+  restoreDocType,
+  seedGuidelines,
+  softDeleteDocType,
   testRules,
   toggleRule,
   updateRule,
@@ -89,84 +93,6 @@ const EVAL_MODES = [
   { label: "First match only", value: "FIRST_MATCH" },
   { label: "Evaluate all",     value: "ALL_MATCH" },
 ];
-
-// 1003 demo data
-const DEMO_SCHEMA_1003 = {
-  fields: {
-    borrower_name:     { type: "string", required: true,  aliases: ["applicant", "borrower"] },
-    loan_amount:       { type: "number", required: true,  aliases: ["loan amount", "principal"] },
-    annual_income:     { type: "number", required: true,  aliases: ["income", "gross income"] },
-    credit_score:      { type: "number", required: true,  aliases: ["fico", "credit"] },
-    dti_ratio:         { type: "number", required: true,  aliases: ["debt-to-income", "dti"] },
-    ltv_ratio:         { type: "number", required: true,  aliases: ["loan-to-value", "ltv"] },
-    employment_status: { type: "string", required: true,  aliases: ["employment", "job status"] },
-    loan_type:         { type: "string", required: false, aliases: ["loan program"] },
-    property_type:     { type: "string", required: false, aliases: ["property"] },
-    property_address:  { type: "string", required: false, aliases: ["address"] },
-  },
-  classifier_hints: ["1003", "uniform residential loan", "fannie mae", "freddie mac"],
-};
-
-const DEMO_RULES_1003 = [
-  {
-    name: "Reject â€” Credit Score Below 580",
-    priority: 5,
-    actions: { decision: "reject" },
-    conditions: { all: [{ field: "credit_score", operator: "<", value: "580" }] },
-  },
-  {
-    name: "Reject â€” Unemployed Applicant",
-    priority: 6,
-    actions: { decision: "reject" },
-    conditions: { all: [{ field: "employment_status", operator: "==", value: "unemployed" }] },
-  },
-  {
-    name: "Manual Review â€” Fair Credit High DTI",
-    priority: 20,
-    actions: { decision: "manual_review" },
-    conditions: {
-      all: [
-        { field: "credit_score", operator: "<",  value: "660" },
-        { field: "dti_ratio",    operator: ">",  value: "0.43" },
-      ],
-    },
-  },
-  {
-    name: "Flag â€” High LTV Conventional Loan",
-    priority: 30,
-    actions: { decision: "flag" },
-    conditions: {
-      all: [
-        { field: "ltv_ratio",  operator: ">",  value: "0.80" },
-        { field: "loan_type",  operator: "==", value: "conventional" },
-      ],
-    },
-  },
-  {
-    name: "Manual Review â€” Jumbo Loan Low Credit",
-    priority: 40,
-    actions: { decision: "manual_review" },
-    conditions: {
-      all: [
-        { field: "loan_amount",  operator: ">",  value: "726200" },
-        { field: "credit_score", operator: "<",  value: "700" },
-      ],
-    },
-  },
-  {
-    name: "Approve â€” Strong Application",
-    priority: 100,
-    actions: { decision: "approve" },
-    conditions: {
-      all: [
-        { field: "credit_score", operator: ">=", value: "700" },
-        { field: "dti_ratio",    operator: "<=", value: "0.36" },
-      ],
-    },
-  },
-];
-
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function decisionKey(decision) {
   if (!decision) return "default";
@@ -306,7 +232,7 @@ function ConditionGroup({ cond, path, onChange, onRemove, fields, depth = 0 }) {
 
 // â”€â”€ Rule Editor (inside Drawer) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function RuleEditor({ rule, schemas, onSaved, onCancel }) {
+function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
   const [form] = Form.useForm();
   const [conditions, setConditions] = useState(
     rule?.conditions || { all: [{ field: "", operator: "==", value: "" }] },
@@ -327,7 +253,7 @@ function RuleEditor({ rule, schemas, onSaved, onCancel }) {
       setConditions(rule.conditions || { all: [] });
     } else {
       form.resetFields();
-      form.setFieldsValue({ priority: 100, is_active: true });
+      form.setFieldsValue({ priority: 100, is_active: true, document_type: defaultDocType || undefined });
       setConditions({ all: [{ field: "", operator: "==", value: "" }] });
     }
   }, [rule?.id]);
@@ -563,25 +489,244 @@ function TestPanel({ schemas }) {
   );
 }
 
-// â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── DocType Card (landing grid) ────────────────────────────────────────────────
+
+function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete }) {
+  const total    = rules.length;
+  const active   = rules.filter((r) => r.is_active).length;
+  const inactive = total - active;
+
+  const breakdown = rules.reduce((acc, r) => {
+    const k = decisionKey(r.actions?.decision);
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+
+  const decisionItems = [
+    { key: "approve",       label: "Approve",  color: "#52c41a" },
+    { key: "reject",        label: "Reject",   color: "#ff4d4f" },
+    { key: "flag",          label: "Flag",     color: "#faad14" },
+    { key: "manual_review", label: "Review",   color: "#fa8c16" },
+  ].filter((d) => breakdown[d.key] > 0);
+
+  const isAll = docType === "__all__";
+
+  return (
+    <div className="rb-dt-card" onClick={onClick} role="button" tabIndex={0}
+      onKeyDown={(e) => e.key === "Enter" && onClick()}>
+      {/* Badge showing rule count */}
+      {total > 0 && (
+        <span className="rb-dt-card-badge">{total}</span>
+      )}
+      <div className="rb-dt-card-header">
+        <div className={`rb-dt-card-icon${isAll ? " rb-dt-card-icon-all" : ""}`}>
+          <ThunderboltFilled />
+        </div>
+        <div className="rb-dt-card-title-wrap">
+          <div className="rb-dt-card-title">{isAll ? "All Rules" : docType}</div>
+          <div className="rb-dt-card-sub">
+            {isAll ? `${[...new Set(rules.map(r => r.document_type))].length} document type${[...new Set(rules.map(r => r.document_type))].length !== 1 ? "s" : ""}` : "Document type rule set"}
+          </div>
+        </div>
+      </div>
+
+      <div className="rb-dt-card-stats">
+        <div className="rb-dt-stat">
+          <span className="rb-dt-stat-value">{total}</span>
+          <span className="rb-dt-stat-label">rules</span>
+        </div>
+        <div className="rb-dt-stat-divider" />
+        <div className="rb-dt-stat">
+          <span className="rb-dt-stat-value rb-dt-stat-active">{active}</span>
+          <span className="rb-dt-stat-label">active</span>
+        </div>
+        {inactive > 0 && (
+          <>
+            <div className="rb-dt-stat-divider" />
+            <div className="rb-dt-stat">
+              <span className="rb-dt-stat-value rb-dt-stat-inactive">{inactive}</span>
+              <span className="rb-dt-stat-label">off</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      {decisionItems.length > 0 ? (
+        <div className="rb-dt-card-decisions">
+          {decisionItems.map((d) => (
+            <span key={d.key} className="rb-dt-decision-pill">
+              <span className="rb-dt-decision-dot" style={{ background: d.color }} />
+              {breakdown[d.key]} {d.label}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="rb-dt-card-empty-hint">
+          {total === 0 ? "No rules yet — click to add" : "No decisions defined"}
+        </div>
+      )}
+
+      <div className="rb-dt-card-footer">
+        <span className="rb-dt-card-view-link">
+          View rules <span className="rb-dt-card-arrow">&#8594;</span>
+        </span>
+        {!isAll && (
+          <div className="rb-dt-card-actions">
+            <button
+              className="rb-dt-card-add-btn"
+              onClick={(e) => { e.stopPropagation(); onAddRule(docType); }}
+              title={`Add rule for ${docType}`}
+            >
+              <PlusOutlined /> <span className="rb-dt-btn-label">Add rule</span>
+            </button>
+            <Popconfirm
+              title={`Move all rules for "${docType}" to recycle bin?`}
+              onConfirm={(e) => { e?.stopPropagation?.(); onDelete(docType); }}
+              onCancel={(e) => e?.stopPropagation?.()}
+              okText="Move to bin"
+              okButtonProps={{ danger: true }}
+              cancelText="Cancel"
+              placement="topRight"
+            >
+              <button
+                className="rb-dt-card-del-btn"
+                onClick={(e) => e.stopPropagation()}
+                title={`Delete all rules for ${docType}`}
+              >
+                <DeleteOutlined />
+              </button>
+            </Popconfirm>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Landing grid ────────────────────────────────────────────────────────────────
+
+function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelete, deletedRules, onRestore, onPurge }) {
+  const docTypes = [...new Set([
+    ...Object.keys(schemas),
+    ...rules.map((r) => r.document_type),
+  ])].sort();
+
+  const rulesByType = (dt) => rules.filter((r) => r.document_type === dt);
+
+  if (loading) {
+    return (
+      <div className="rb-landing">
+        <div className="rb-cards-grid">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="rb-dt-card">
+              <Skeleton active paragraph={{ rows: 4 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rb-landing">
+      <div className="rb-cards-grid">
+        {/* Add new rule CTA — always first */}
+        <div className="rb-dt-card rb-dt-card-new"
+          onClick={() => onAddRule(null)} role="button" tabIndex={0}
+          onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}>
+          <div className="rb-dt-card-new-icon">
+            <PlusOutlined />
+          </div>
+          <div className="rb-dt-card-new-label">New Rule</div>
+          <div className="rb-dt-card-new-hint">Create from scratch</div>
+        </div>
+        {docTypes.map((dt) => (
+          <DocTypeCard
+            key={dt}
+            docType={dt}
+            rules={rulesByType(dt)}
+            onClick={() => onSelect(dt)}
+            onAddRule={onAddRule}
+            onDelete={onSoftDelete}
+          />
+        ))}
+      </div>
+
+      {/* ── Recycle bin ── */}
+      {deletedRules && deletedRules.length > 0 && (
+        <div className="rb-recycle-section">
+          <div className="rb-recycle-header">
+            <DeleteOutlined className="rb-recycle-icon" />
+            <span className="rb-recycle-title">Recycle Bin</span>
+            <span className="rb-recycle-count">{deletedRules.length} rule{deletedRules.length !== 1 ? "s" : ""}</span>
+          </div>
+          <div className="rb-recycle-grid">
+            {Object.entries(
+              deletedRules.reduce((acc, r) => {
+                acc[r.document_type] = acc[r.document_type] || [];
+                acc[r.document_type].push(r);
+                return acc;
+              }, {})
+            ).map(([dt, dtRules]) => (
+              <div key={dt} className="rb-recycle-card">
+                <div className="rb-recycle-card-type">{dt}</div>
+                <div className="rb-recycle-card-count">{dtRules.length} rule{dtRules.length !== 1 ? "s" : ""} · inactive</div>
+                <div className="rb-recycle-card-actions">
+                  <Button
+                    size="small"
+                    icon={<RestOutlined />}
+                    onClick={() => onRestore(dt)}
+                    className="rb-recycle-restore-btn"
+                  >
+                    Restore
+                  </Button>
+                  <Popconfirm
+                    title={`Permanently delete all rules for "${dt}"?`}
+                    description="This cannot be undone."
+                    onConfirm={() => onPurge(dt)}
+                    okText="Delete permanently"
+                    okButtonProps={{ danger: true }}
+                    cancelText="Cancel"
+                    placement="topRight"
+                  >
+                    <Button
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      className="rb-recycle-purge-btn"
+                    >
+                      Delete
+                    </Button>
+                  </Popconfirm>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function RuleBuilder() {
-  const [rules, setRules]           = useState([]);
-  const [schemas, setSchemas]       = useState({});
-  const [loading, setLoading]       = useState(true);
-  const [seeding, setSeeding]       = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [rules, setRules]             = useState([]);
+  const [schemas, setSchemas]         = useState({});
+  const [loading, setLoading]         = useState(true);
+  const [drawerOpen, setDrawerOpen]   = useState(false);
   const [editingRule, setEditingRule] = useState(null);
-  const [search, setSearch]         = useState("");
+  const [drawerDocType, setDrawerDocType] = useState(null);
+  const [search, setSearch]           = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [activeTab, setActiveTab]   = useState("rules");
+  const [selectedDocType, setSelectedDocType] = useState(undefined);
+  const [deletedRules, setDeletedRules] = useState([]);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [rr, sr] = await Promise.all([getRules(), getSchemas()]);
+      const [rr, sr, dr] = await Promise.all([getRules(), getSchemas(), getDeletedRules()]);
       setRules(rr.rules || []);
       setSchemas(sr || {});
+      setDeletedRules(dr.rules || []);
     } catch (e) {
       message.error(e.message || "Failed to load data");
     } finally {
@@ -589,27 +734,20 @@ export default function RuleBuilder() {
     }
   }, []);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  // On mount: silently seed FNMA/FHLMC guidelines (idempotent — skips existing rules),
+  // then load all data so cards populate automatically on first visit.
+  useEffect(() => {
+    seedGuidelines().catch(() => {}).finally(() => fetchAll());
+  }, [fetchAll]);
 
-  const seedDemo = async () => {
-    setSeeding(true);
-    try {
-      await saveSchema("1003", DEMO_SCHEMA_1003);
-      const existing = rules.filter((r) => r.document_type === "1003").map((r) => r.name);
-      const toCreate = DEMO_RULES_1003.filter((r) => !existing.includes(r.name));
-      await Promise.all(toCreate.map((r) => createRule({ ...r, document_type: "1003", is_active: true })));
-      message.success(`1003 demo loaded â€” ${toCreate.length} rule(s) created`);
-      await fetchAll();
-    } catch (e) {
-      message.error(e.message || "Failed to load demo");
-    } finally {
-      setSeeding(false);
-    }
+  // Open drawer — optionally pre-fill a doc type
+  const openCreate = (docType = null) => {
+    setDrawerDocType(docType);
+    setEditingRule(null);
+    setDrawerOpen(true);
   };
-
-  const openCreate = () => { setEditingRule(null); setDrawerOpen(true); };
-  const openEdit   = (rule) => { setEditingRule(rule); setDrawerOpen(true); };
-  const closeDrawer = () => { setDrawerOpen(false); setEditingRule(null); };
+  const openEdit   = (rule) => { setDrawerDocType(null); setEditingRule(rule); setDrawerOpen(true); };
+  const closeDrawer = () => { setDrawerOpen(false); setEditingRule(null); setDrawerDocType(null); };
   const handleSaved = async () => { closeDrawer(); await fetchAll(); };
 
   const handleToggle = async (rule) => {
@@ -627,7 +765,40 @@ export default function RuleBuilder() {
     } catch (e) { message.error(e.message); }
   };
 
-  const filtered = rules.filter((r) => {
+  const handleSoftDelete = async (docType) => {
+    try {
+      const res = await softDeleteDocType(docType);
+      message.success(`Moved ${res.soft_deleted} rule${res.soft_deleted !== 1 ? "s" : ""} to recycle bin`);
+      await fetchAll();
+    } catch (e) { message.error(e.message); }
+  };
+
+  const handleRestore = async (docType) => {
+    try {
+      const res = await restoreDocType(docType);
+      message.success(`Restored ${res.restored} rule${res.restored !== 1 ? "s" : ""} for "${docType}"`);
+      await fetchAll();
+    } catch (e) { message.error(e.message); }
+  };
+
+  const handlePurge = async (docType) => {
+    try {
+      const res = await purgeDocType(docType);
+      message.success(`Permanently deleted ${res.purged} rule${res.purged !== 1 ? "s" : ""} for "${docType}"`);
+      setDeletedRules((prev) => prev.filter((r) => r.document_type !== docType));
+    } catch (e) { message.error(e.message); }
+  };
+
+  // Navigate from landing card to table
+  const handleSelectDocType = (dt) => {
+    setSelectedDocType(dt === undefined ? undefined : dt);  // null = all, string = filtered
+    setSearch("");
+    setFilterStatus("all");
+  };
+
+  // Rules shown in the table (respects selectedDocType filter + search/status)
+  const tableRules = rules.filter((r) => {
+    if (selectedDocType !== null && selectedDocType !== undefined && r.document_type !== selectedDocType) return false;
     if (filterStatus === "active"   && !r.is_active) return false;
     if (filterStatus === "inactive" &&  r.is_active) return false;
     if (search) {
@@ -637,8 +808,16 @@ export default function RuleBuilder() {
     return true;
   });
 
-  const activeCount   = rules.filter((r) =>  r.is_active).length;
-  const inactiveCount = rules.filter((r) => !r.is_active).length;
+  const totalCount    = selectedDocType !== null && selectedDocType !== undefined
+    ? rules.filter((r) => r.document_type === selectedDocType).length
+    : rules.length;
+  const activeCount   = (selectedDocType !== null && selectedDocType !== undefined
+    ? rules.filter((r) => r.document_type === selectedDocType)
+    : rules).filter((r) =>  r.is_active).length;
+  const inactiveCount = totalCount - activeCount;
+
+  const isInTableView = selectedDocType !== undefined;
+  const tableTitle    = selectedDocType === null ? "All Rules" : selectedDocType;
 
   const columns = [
     {
@@ -653,7 +832,8 @@ export default function RuleBuilder() {
         </div>
       ),
     },
-    {
+    // Only show doc type column when viewing "All Rules"
+    ...(selectedDocType === null ? [{
       title: "Document type",
       dataIndex: "document_type",
       key: "document_type",
@@ -661,7 +841,7 @@ export default function RuleBuilder() {
       render: (t) => <Tag style={{ margin: 0 }}>{t}</Tag>,
       filters: [...new Set(rules.map((r) => r.document_type))].map((t) => ({ text: t, value: t })),
       onFilter: (v, r) => r.document_type === v,
-    },
+    }] : []),
     {
       title: "Priority",
       dataIndex: "priority",
@@ -719,87 +899,9 @@ export default function RuleBuilder() {
     },
   ];
 
-  const tabItems = [
-    {
-      key: "rules",
-      label: (
-        <span>
-          <ThunderboltOutlined /> Rules
-          {rules.length > 0 && (
-            <Tag style={{ marginLeft: 6, fontSize: 11, lineHeight: "18px", padding: "0 6px" }}>{rules.length}</Tag>
-          )}
-        </span>
-      ),
-      children: (
-        <div className="rb-rules-tab">
-          {/* Toolbar above table */}
-          <div className="rb-toolbar">
-            <Input
-              prefix={<SearchOutlined style={{ color: "var(--text-secondary, #aaa)" }} />}
-              placeholder="Search rules by name or document typeâ€¦"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              allowClear
-              style={{ width: 280 }}
-            />
-            <Select
-              value={filterStatus}
-              onChange={setFilterStatus}
-              style={{ width: 150 }}
-              options={[
-                { label: `All (${rules.length})`,       value: "all" },
-                { label: `Active (${activeCount})`,     value: "active" },
-                { label: `Disabled (${inactiveCount})`, value: "inactive" },
-              ]}
-            />
-            <div style={{ flex: 1 }} />
-            <Tooltip title="Load 6 demo rules for the 1003 Uniform Residential Loan Application">
-              <Button icon={<BulbOutlined />} onClick={seedDemo} loading={seeding}>Load 1003 demo</Button>
-            </Tooltip>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              Add rule
-            </Button>
-          </div>
-
-          {/* Table */}
-          <Table
-            className="rb-table"
-            dataSource={filtered}
-            columns={columns}
-            rowKey="id"
-            loading={loading}
-            size="middle"
-            pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false,
-              showTotal: (total) => `${total} rule${total !== 1 ? "s" : ""}` }}
-            locale={{
-              emptyText: (
-                <div className="rb-table-empty">
-                  <ThunderboltOutlined style={{ fontSize: 40, opacity: 0.2, marginBottom: 12 }} />
-                  <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>No rules yet</div>
-                  <div style={{ fontSize: 13, color: "var(--text-secondary, #888)", marginBottom: 16 }}>
-                    Rules automate decisions based on extracted document field values.
-                  </div>
-                  <Space>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Create your first rule</Button>
-                    <Button icon={<BulbOutlined />} onClick={seedDemo} loading={seeding}>Load 1003 demo</Button>
-                  </Space>
-                </div>
-              ),
-            }}
-          />
-        </div>
-      ),
-    },
-    {
-      key: "test",
-      label: <span><PlayCircleOutlined /> Test Engine</span>,
-      children: <TestPanel schemas={schemas} />,
-    },
-  ];
-
   return (
     <div className="rb-page">
-      {/* Page header */}
+      {/* ── Page header ── */}
       <div className="rb-page-header">
         <div className="rb-page-title">
           <div className="rb-page-title-icon"><ThunderboltFilled /></div>
@@ -808,23 +910,118 @@ export default function RuleBuilder() {
             <div className="rb-stats-row" style={{ marginTop: 3 }}>
               <span className="rb-stat-chip total">{rules.length} rule{rules.length !== 1 ? "s" : ""}</span>
               <span className="rb-stat-chip active">
-                <CheckCircleFilled style={{ fontSize: 10 }} />{activeCount} active
+                <CheckCircleFilled style={{ fontSize: 10 }} />{rules.filter(r => r.is_active).length} active
               </span>
-              {inactiveCount > 0 && (
-                <span className="rb-stat-chip inactive">{inactiveCount} disabled</span>
+              {rules.filter(r => !r.is_active).length > 0 && (
+                <span className="rb-stat-chip inactive">{rules.filter(r => !r.is_active).length} disabled</span>
               )}
             </div>
           </div>
         </div>
-        <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>Refresh</Button>
+        {isInTableView ? (
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading} />
+          </Space>
+        ) : (
+          <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>Refresh</Button>
+        )}
       </div>
 
-      {/* Main content */}
-      <div className="rb-content">
-        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} className="rb-main-tabs" />
-      </div>
+      {/* ── Breadcrumb when in table view ── */}
+      {isInTableView && (
+        <div className="rb-breadcrumb">
+          <button className="rb-breadcrumb-back" onClick={() => setSelectedDocType(undefined)}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0 }}>
+              <path d="M9 2L4 7L9 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            Rule Sets
+          </button>
+          <span className="rb-breadcrumb-sep">›</span>
+          <span className="rb-breadcrumb-current">{tableTitle}</span>
+        </div>
+      )}
 
-      {/* Rule Editor Drawer */}
+      {/* ── Main content ── */}
+      {!isInTableView ? (
+        /* Landing grid */
+        <div className="rb-content">
+          <LandingGrid
+            rules={rules}
+            schemas={schemas}
+            loading={loading}
+            onSelect={handleSelectDocType}
+            onAddRule={openCreate}
+            onSoftDelete={handleSoftDelete}
+            deletedRules={deletedRules}
+            onRestore={handleRestore}
+            onPurge={handlePurge}
+          />
+        </div>
+      ) : (
+        /* Table view for selected doc type */
+        <div className="rb-content">
+          <div className="rb-rules-tab">
+            <div className="rb-toolbar">
+              <Input
+                prefix={<SearchOutlined style={{ color: "var(--text-secondary, #aaa)" }} />}
+                placeholder={`Search in ${tableTitle}…`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                allowClear
+                className="rb-toolbar-search"
+              />
+              <Select
+                value={filterStatus}
+                onChange={setFilterStatus}
+                className="rb-toolbar-filter"
+                options={[
+                  { label: `All (${totalCount})`,       value: "all" },
+                  { label: `Active (${activeCount})`,   value: "active" },
+                  { label: `Disabled (${inactiveCount})`, value: "inactive" },
+                ]}
+              />
+              <div className="rb-toolbar-spacer" />
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => openCreate(selectedDocType)}
+              >
+                Add rule
+              </Button>
+            </div>
+
+            <Table
+              className="rb-table"
+              dataSource={tableRules}
+              columns={columns}
+              rowKey="id"
+              loading={loading}
+              size="middle"
+              scroll={{ x: "max-content" }}
+              pagination={{
+                pageSize: 20, hideOnSinglePage: true, showSizeChanger: false,
+                showTotal: (total) => `${total} rule${total !== 1 ? "s" : ""}`,
+              }}
+              locale={{
+                emptyText: (
+                  <div className="rb-table-empty">
+                    <ThunderboltOutlined style={{ fontSize: 40, opacity: 0.2, marginBottom: 12 }} />
+                    <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>No rules for {tableTitle}</div>
+                    <div style={{ fontSize: 13, color: "var(--text-secondary, #888)", marginBottom: 16 }}>
+                      Add your first rule to start automating decisions.
+                    </div>
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => openCreate(selectedDocType)}>
+                      Add rule
+                    </Button>
+                  </div>
+                ),
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ── Rule Editor Drawer ── */}
       <Drawer
         title={
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -837,12 +1034,17 @@ export default function RuleBuilder() {
               {editingRule ? <EditOutlined /> : <PlusOutlined />}
             </span>
             <span>{editingRule ? "Edit rule" : "Create new rule"}</span>
-            {editingRule && <Tag style={{ marginLeft: 4, fontSize: 11 }}>{editingRule.document_type}</Tag>}
+            {(editingRule?.document_type || drawerDocType) && (
+              <Tag style={{ marginLeft: 4, fontSize: 11 }}>
+                {editingRule?.document_type || drawerDocType}
+              </Tag>
+            )}
           </div>
         }
         open={drawerOpen}
         onClose={closeDrawer}
         width={560}
+        rootClassName="rb-drawer-root"
         destroyOnClose
         styles={{ body: { padding: 0, overflow: "auto" } }}
         footer={null}
@@ -850,6 +1052,7 @@ export default function RuleBuilder() {
         <div style={{ padding: "0 24px 24px" }}>
           <RuleEditor
             rule={editingRule}
+            defaultDocType={drawerDocType}
             schemas={schemas}
             onSaved={handleSaved}
             onCancel={closeDrawer}
@@ -859,3 +1062,4 @@ export default function RuleBuilder() {
     </div>
   );
 }
+

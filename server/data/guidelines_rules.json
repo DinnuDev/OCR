@@ -1,0 +1,1475 @@
+{
+  "1003": [
+    {
+      "name": "Reject -- Credit Score Below 580 (Hard Minimum)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "580"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- No Employment History (Unemployed)",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_status",
+            "operator": "==",
+            "value": "unemployed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- DTI Exceeds 50% (FNMA/FHLMC Hard Ceiling)",
+      "priority": 3,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dti_ratio",
+            "operator": ">",
+            "value": "0.50"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- LTV Exceeds 97% (Exceeds Maximum Financing)",
+      "priority": 4,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.97"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Credit Score 580-619 (Below Conventional Minimum)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "580"
+          },
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "620"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Fair Credit (620-639) with Elevated DTI",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "620"
+          },
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "640"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": ">",
+            "value": "0.43"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- DTI 45-50% (Requires DU Approve/Eligible)",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dti_ratio",
+            "operator": ">",
+            "value": "0.45"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": "<=",
+            "value": "0.50"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- High LTV Without PMI (>80% Conventional)",
+      "priority": 25,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.80"
+          },
+          {
+            "field": "loan_type",
+            "operator": "==",
+            "value": "conventional"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Jumbo Loan (Exceeds $766,550 Conforming Limit)",
+      "priority": 30,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "loan_amount",
+            "operator": ">",
+            "value": "766550"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Jumbo Loan with Credit Score Below 720",
+      "priority": 31,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "loan_amount",
+            "operator": ">",
+            "value": "766550"
+          },
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "720"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Investment Property with LTV > 75%",
+      "priority": 35,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "occupancy_type",
+            "operator": "==",
+            "value": "investment"
+          },
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.75"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Second Home with LTV > 90%",
+      "priority": 36,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "occupancy_type",
+            "operator": "==",
+            "value": "second home"
+          },
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.90"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Self-Employed Applicant (Requires 2-Year Tax History)",
+      "priority": 40,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_status",
+            "operator": "==",
+            "value": "self-employed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Employment History Less Than 2 Years",
+      "priority": 45,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_years",
+            "operator": "<",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Front-End DTI Exceeds 28% (Housing Expense Ratio)",
+      "priority": 50,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "front_end_dti",
+            "operator": ">",
+            "value": "0.28"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Strong Conventional Application (FNMA DU Approve Tier)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "700"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": "<=",
+            "value": "0.36"
+          },
+          {
+            "field": "ltv_ratio",
+            "operator": "<=",
+            "value": "0.80"
+          },
+          {
+            "field": "loan_amount",
+            "operator": "<=",
+            "value": "766550"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- First-Time Homebuyer 97% LTV (FNMA HomeReady / FHLMC Home Possible)",
+      "priority": 201,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "620"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": "<=",
+            "value": "0.45"
+          },
+          {
+            "field": "ltv_ratio",
+            "operator": "<=",
+            "value": "0.97"
+          },
+          {
+            "field": "loan_purpose",
+            "operator": "==",
+            "value": "purchase"
+          }
+        ]
+      }
+    }
+  ],
+  "1004": [
+    {
+      "name": "Reject -- Property Condition C6 (Severe Deterioration -- Uninhabitable)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "condition_rating",
+            "operator": "==",
+            "value": "C6"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Fewer Than 3 Comparable Sales",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "comparable_count",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Appraisal Age Exceeds 12 Months (Must Be Updated)",
+      "priority": 3,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "appraisal_age_months",
+            "operator": ">",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Property Condition C5 (Significant Deferred Maintenance)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "condition_rating",
+            "operator": "==",
+            "value": "C5"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Declining Market Trend",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "market_trend",
+            "operator": "==",
+            "value": "declining"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Days on Market Exceeds 180 Days (Extended Marketing Time)",
+      "priority": 20,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "days_on_market",
+            "operator": ">",
+            "value": "180"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Appraisal 6-12 Months Old (Update May Be Required)",
+      "priority": 25,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "appraisal_age_months",
+            "operator": ">",
+            "value": "6"
+          },
+          {
+            "field": "appraisal_age_months",
+            "operator": "<=",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Property C4 Condition with Declining Neighborhood",
+      "priority": 30,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "condition_rating",
+            "operator": "==",
+            "value": "C4"
+          },
+          {
+            "field": "neighborhood_trend",
+            "operator": "==",
+            "value": "declining"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Standard Appraisal (C1-C3, Current, 3+ Comps)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "comparable_count",
+            "operator": ">=",
+            "value": "3"
+          },
+          {
+            "field": "appraisal_age_months",
+            "operator": "<=",
+            "value": "6"
+          }
+        ]
+      }
+    }
+  ],
+  "1005": [
+    {
+      "name": "Reject -- Probability of Continued Employment: No",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "probability_of_continued_employment",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Probability of Continued Employment: Unlikely",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "probability_of_continued_employment",
+            "operator": "==",
+            "value": "unlikely"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Employment Duration Less Than 2 Years",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_years",
+            "operator": "<",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Part-Time Employment",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_type",
+            "operator": "==",
+            "value": "part-time"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Seasonal Employment",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_type",
+            "operator": "==",
+            "value": "seasonal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Probability of Continued Employment: Unknown",
+      "priority": 25,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "probability_of_continued_employment",
+            "operator": "==",
+            "value": "unknown"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Full-Time Employment 2+ Years (Verified)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "employment_type",
+            "operator": "==",
+            "value": "full-time"
+          },
+          {
+            "field": "employment_years",
+            "operator": ">=",
+            "value": "2"
+          },
+          {
+            "field": "probability_of_continued_employment",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "1006": [
+    {
+      "name": "Reject -- Account Not Seasoned (Less Than 60 Days Old)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_age_days",
+            "operator": "<",
+            "value": "60"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Current Balance Zero or Negative",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "current_balance",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Account Opened Less Than 3 Months",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_age_days",
+            "operator": "<",
+            "value": "90"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Account Age 60-90 Days (Recently Opened)",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_age_days",
+            "operator": ">=",
+            "value": "60"
+          },
+          {
+            "field": "account_age_days",
+            "operator": "<",
+            "value": "90"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Seasoned Account with Adequate Balance",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_age_days",
+            "operator": ">=",
+            "value": "90"
+          },
+          {
+            "field": "current_balance",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "1008": [
+    {
+      "name": "Reject -- DTI Exceeds 50% (Transmittal Hard Stop)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dti_ratio",
+            "operator": ">",
+            "value": "0.50"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- LTV Exceeds 97% (Maximum Financing Exceeded)",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.97"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Credit Score Below 580",
+      "priority": 3,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "580"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- AUS Recommendation: Refer (Manual Underwrite Required)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "aus_recommendation",
+            "operator": "==",
+            "value": "refer"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- AUS Recommendation: Caution (FHLMC LPA)",
+      "priority": 11,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "aus_recommendation",
+            "operator": "==",
+            "value": "caution"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- DTI 43-50% with Credit Score Below 680",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dti_ratio",
+            "operator": ">",
+            "value": "0.43"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": "<=",
+            "value": "0.50"
+          },
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "680"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- PMI Required but Not Documented",
+      "priority": 25,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ltv_ratio",
+            "operator": ">",
+            "value": "0.80"
+          },
+          {
+            "field": "pmi_required",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- AUS Approve/Eligible within Guidelines",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "aus_recommendation",
+            "operator": "in",
+            "value": "approve/eligible,accept"
+          },
+          {
+            "field": "dti_ratio",
+            "operator": "<=",
+            "value": "0.45"
+          },
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "620"
+          }
+        ]
+      }
+    }
+  ],
+  "W-2": [
+    {
+      "name": "Reject -- W-2 Missing EIN (Cannot Verify Employer)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ein",
+            "operator": "==",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- W-2 Wages Zero or Negative",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "wages",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- W-2 Tax Year More Than 2 Years Old",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- W-2 Tax Year is Current Year (Incomplete Year)",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "==",
+            "value": "2025"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- W-2 Wages Below $10,000 (Low Income -- Verify)",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "wages",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "wages",
+            "operator": "<",
+            "value": "10000"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- W-2 Income Verified (2023-2024)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "wages",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          },
+          {
+            "field": "ein",
+            "operator": "!=",
+            "value": ""
+          }
+        ]
+      }
+    }
+  ],
+  "1040": [
+    {
+      "name": "Reject -- AGI Zero or Negative (No Qualifying Income)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "agi",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Return More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Income Declined More Than 25% Year-Over-Year",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "income_change_pct",
+            "operator": "<",
+            "value": "-0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Schedule C (Self-Employment) Income Present",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "self_employed",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Schedule E Rental / Passive Income",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "schedule_e_income",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Tax Year is Current Year (Return Not Final)",
+      "priority": 25,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "==",
+            "value": "2025"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Stable W-2 Income (Both Tax Years Verified)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "wages_income",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "agi",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          },
+          {
+            "field": "income_change_pct",
+            "operator": ">=",
+            "value": "-0.10"
+          }
+        ]
+      }
+    }
+  ],
+  "Pay Stub": [
+    {
+      "name": "Reject -- Pay Stub Older Than 30 Days",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "pay_stub_age_days",
+            "operator": ">",
+            "value": "30"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- YTD Gross Earnings Zero or Negative",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ytd_gross",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Pay Stub 15-30 Days Old (Near Expiry)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "pay_stub_age_days",
+            "operator": ">",
+            "value": "14"
+          },
+          {
+            "field": "pay_stub_age_days",
+            "operator": "<=",
+            "value": "30"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Overtime Pay Present (Must Average Over 2 Years)",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "overtime_pay",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Gross Pay Below $1,000 (Verify Pay Frequency)",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "gross_pay",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "gross_pay",
+            "operator": "<",
+            "value": "1000"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current Pay Stub Within 14 Days",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "pay_stub_age_days",
+            "operator": "<=",
+            "value": "14"
+          },
+          {
+            "field": "ytd_gross",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "gross_pay",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "Bank Statement": [
+    {
+      "name": "Reject -- Statement Older Than 60 Days",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "statement_age_days",
+            "operator": ">",
+            "value": "60"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Ending Balance Zero or Negative",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ending_balance",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- NSF/Overdraft Events Present",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "nsf_count",
+            "operator": ">=",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- More Than 2 NSF/Overdraft Events",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "nsf_count",
+            "operator": ">",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Large Undocumented Deposits Present",
+      "priority": 20,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "large_deposit_count",
+            "operator": ">=",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Statement 45-60 Days Old",
+      "priority": 25,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "statement_age_days",
+            "operator": ">",
+            "value": "45"
+          },
+          {
+            "field": "statement_age_days",
+            "operator": "<=",
+            "value": "60"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current Statement, Positive Balance, No NSF",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "statement_age_days",
+            "operator": "<=",
+            "value": "45"
+          },
+          {
+            "field": "ending_balance",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "nsf_count",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "4506-C": [
+    {
+      "name": "Reject -- Borrower Signature Missing",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Fewer Than 2 Tax Years Requested",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_years_requested",
+            "operator": "<",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- SSN/TIN Not Provided",
+      "priority": 3,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ssn",
+            "operator": "==",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Transcript Income Does Not Match 1040",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "income_match",
+            "operator": "==",
+            "value": "mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Signatory Does Not Match Borrower Name",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "signatory_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed 4506-C with 2+ Tax Years",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "tax_years_requested",
+            "operator": ">=",
+            "value": "2"
+          },
+          {
+            "field": "ssn",
+            "operator": "!=",
+            "value": ""
+          }
+        ]
+      }
+    }
+  ]
+}
