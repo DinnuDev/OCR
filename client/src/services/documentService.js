@@ -100,6 +100,9 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
     // Attach session ID so the upload response is also encrypted
     const sid = getSessionId();
     if (sid) xhr.setRequestHeader("X-Session-Id", sid);
+    // Attach auth token so the server's _require_auth dependency passes
+    const authToken = sessionStorage.getItem("auth_token");
+    if (authToken) xhr.setRequestHeader("Authorization", `Bearer ${authToken}`);
     xhr.send(formData);
   });
 
@@ -145,7 +148,8 @@ export const getDocuments = async () => {
       status: doc.status,
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
-      preview: `${API_BASE}/file/${doc.id}`,
+      // preview omitted: /api/file/:id requires auth; browsers cannot attach
+      // Authorization headers to <img src> attributes. Use fetchDocumentFile.
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);
@@ -183,22 +187,37 @@ export const getDocument = async (id) => {
 };
 
 /**
- * Get file URL for viewing
+ * Fetch a document's raw file via authenticated request and return a
+ * temporary Blob URL.  The caller is responsible for revoking it when done:
+ *   URL.revokeObjectURL(blobUrl)
+ *
  * @param {string} id - Document ID
- * @returns {string} File URL
+ * @returns {Promise<string>} Temporary blob: URL
  */
-export const getFileUrl = (id) => {
-  return `${API_BASE}/file/${id}`;
+export const fetchDocumentFile = async (id) => {
+  const response = await encryptedFetch(`${API_BASE}/file/${id}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch file (${response.status})`);
+  }
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 };
 
 /**
- * Get file content URL (for backward compatibility)
+ * Get file URL for viewing (legacy — prefer fetchDocumentFile for auth-gated routes)
  * @param {string} id - Document ID
- * @returns {string} File URL
+ * @returns {Promise<string>} Temporary blob: URL
  */
-export const getFileContent = (id) => {
-  return `${API_BASE}/file/${id}`;
-};
+export const getFileUrl = fetchDocumentFile;
+
+/**
+ * Alias of fetchDocumentFile for backward compatibility.
+ * Returns a temporary blob URL — caller must revokeObjectURL when done.
+ *
+ * @param {string} id - Document ID
+ * @returns {Promise<string>} Temporary blob: URL
+ */
+export const getFileContent = fetchDocumentFile;
 
 /**
  * Get OCR text for a document

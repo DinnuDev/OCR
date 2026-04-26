@@ -44,8 +44,8 @@ import { useNavigate } from "react-router-dom";
 import {
   bulkDeleteDocuments,
   deleteDocument,
+  fetchDocumentFile,
   getDocuments,
-  getFileContent,
   getSchemas,
   postProcessDocument,
 } from "../services/documentService";
@@ -192,18 +192,20 @@ export default function Documents() {
     });
   };
 
-  const handleDownload = (record) => {
-    const fileContent = getFileContent(record.id);
-    if (fileContent) {
+  const handleDownload = async (record) => {
+    try {
+      const blobUrl = await fetchDocumentFile(record.id);
       const link = document.createElement("a");
-      link.href = fileContent;
+      link.href = blobUrl;
       link.download = record.name;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      // Revoke shortly after so the browser finishes the download
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       message.success("Download started");
-    } else {
-      message.warning("File content not available for download");
+    } catch (err) {
+      message.error(err.message || "Failed to download file");
     }
   };
 

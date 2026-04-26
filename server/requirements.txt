@@ -11,6 +11,12 @@ pdf2image==1.17.0
 # Post-processing pipeline
 jsonschema>=4.0.0
 
+# ML field extraction — spaCy NER (optional but recommended)
+# After installing, download the model: python -m spacy download en_core_web_sm
+# For higher accuracy use en_core_web_trf (requires torch):
+#   python -m spacy download en_core_web_trf
+spacy>=3.7.0
+
 # File handling
 aiofiles==23.2.1
 

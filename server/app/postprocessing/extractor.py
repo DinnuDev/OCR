@@ -1,5 +1,10 @@
 """
-Field extractor — regex + alias-label matching against normalized OCR text.
+Field extractor — regex + ML NER + alias-label matching against normalized OCR text.
+
+Extraction strategies (tried in order per field):
+  1. Custom ``regex`` defined in the field spec.
+  2. ML Named Entity Recognition via spaCy (``ml_extractor``).
+  3. Alias/label-value pattern matching.
 
 Public API
 ----------
@@ -8,6 +13,8 @@ extract_fields(text, schema) -> dict
 
 import re
 from typing import Any, Dict, List, Optional, Tuple
+
+from .ml_extractor import ml_extract_field, is_available as ml_is_available
 
 
 def extract_fields(text: str, schema: dict) -> Dict[str, Any]:
@@ -60,7 +67,13 @@ def _extract_single(text: str, spec: dict) -> Optional[str]:
         if match:
             return match.group(0).strip()
 
-    # Strategy 2: alias-based label-value search
+    # Strategy 2: ML Named Entity Recognition (spaCy) — skipped gracefully if
+    # spaCy is not installed or no confident match is found.
+    ml_value = ml_extract_field(text, spec)
+    if ml_value is not None:
+        return ml_value
+
+    # Strategy 3: alias-based label-value search
     aliases: List[str] = spec.get("aliases", [])
     for alias in aliases:
         value = _match_label_value(text, alias)

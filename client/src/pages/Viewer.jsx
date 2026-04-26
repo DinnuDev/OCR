@@ -28,8 +28,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { UnifiedViewer } from "../components/viewer";
 import {
+  fetchDocumentFile,
   getDocument,
-  getFileContent,
   getOCR,
   getSchemas,
   postProcessDocument,
@@ -50,6 +50,7 @@ export default function Viewer() {
   const [showOcrPanel, setShowOcrPanel] = useState(true);
   const [extractedText, setExtractedText] = useState({});
   const [fileUrl, setFileUrl] = useState(null);
+  const [fileBlobUrl, setFileBlobUrl] = useState(null); // revokable blob URL
   const [error, setError] = useState(null);
 
   // Extraction state
@@ -61,18 +62,30 @@ export default function Viewer() {
   // activeField: { key, value } — the extraction field whose value is highlighted in the doc
   const [activeField, setActiveField] = useState(null);
 
-  // Load document info
+  // Load document info and fetch file as an authenticated blob URL
   useEffect(() => {
+    let revoked = false;
     const loadDocument = async () => {
       setLoading(true);
       setError(null);
+      // Revoke any previous blob URL to avoid memory leaks
+      setFileBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setFileUrl(null);
       try {
         const doc = await getDocument(id);
         if (doc) {
           setDocument(doc);
-          // Get file URL from server
-          const url = getFileContent(id);
-          setFileUrl(url);
+          // Fetch the file with auth and expose it as a temporary blob URL
+          const blobUrl = await fetchDocumentFile(id);
+          if (!revoked) {
+            setFileBlobUrl(blobUrl);
+            setFileUrl(blobUrl);
+          } else {
+            URL.revokeObjectURL(blobUrl);
+          }
         } else {
           setError("Document not found");
         }
@@ -84,6 +97,14 @@ export default function Viewer() {
     };
 
     loadDocument();
+    return () => {
+      // Revoke blob URL on unmount or when id changes
+      revoked = true;
+      setFileBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    };
   }, [id]);
 
   // Load available schemas once
