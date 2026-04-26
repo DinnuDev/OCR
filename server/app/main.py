@@ -26,6 +26,7 @@ from .ocr import check_tesseract_installed, get_supported_languages
 from .tasks import run_ocr_background
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
+from .routes import admin_routes
 
 async def _require_auth(request: Request):
     """FastAPI dependency — 401 unless a valid access token is present."""
@@ -110,6 +111,7 @@ app.add_middleware(_EncryptResponseMiddleware)
 
 app.include_router(auth_routes.router)                                            
 app.include_router(crypto_routes.router)                                          
+app.include_router(admin_routes.router,      dependencies=[Depends(_require_auth)])
 app.include_router(documents.router,   dependencies=[Depends(_require_auth)])
 app.include_router(ocr.router,         dependencies=[Depends(_require_auth)])
 app.include_router(aus.router,         dependencies=[Depends(_require_auth)])

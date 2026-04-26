@@ -29,6 +29,8 @@ from ..database import (
     db_list_notifications,
     db_mark_notifications_read,
     db_delete_notifications,
+    db_get_user_rbac,
+    db_update_user_rbac,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -92,6 +94,8 @@ async def initial_setup(req: SetupRequest):
         "mfa_confirmed": False,
     }
     save_users(users)
+    # First user is always admin
+    db_update_user_rbac(username, roles=["admin", "user"])
     return {"temp_token": create_temp_token(username), "step": "mfa_setup"}
 
 @router.post("/login")
@@ -177,13 +181,20 @@ async def mfa_validate(req: MfaValidateRequest):
 
 @router.get("/me")
 async def me(request: Request):
-    """Return the authenticated user's profile.  Requires an access token."""
+    """Return the authenticated user's profile including RBAC fields."""
     payload = _bearer_token(request, "access")
     username = payload["sub"]
     user = get_user(username)
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
-    return {"username": username, "mfa_enabled": bool(user.get("mfa_confirmed"))}
+    rbac = db_get_user_rbac(username) or {}
+    return {
+        "username": username,
+        "mfa_enabled": bool(user.get("mfa_confirmed")),
+        "roles": rbac.get("roles", ["user"]),
+        "permissions": rbac.get("permissions", []),
+        "is_active": rbac.get("is_active", True),
+    }
 
 @router.post("/logout")
 async def logout():

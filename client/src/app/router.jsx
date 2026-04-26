@@ -1,6 +1,8 @@
 import { Spin } from "antd";
 import { Navigate, Outlet, createBrowserRouter } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import { RBACProvider } from "../contexts/RBACContext.jsx";
+import PermissionGate from "../components/PermissionGate.jsx";
 import Login from "../pages/Login.jsx";
 import Register from "../pages/Register.jsx";
 import MFASetup from "../pages/MFASetup.jsx";
@@ -12,6 +14,8 @@ import UploadPage from "../pages/Upload.jsx";
 import Viewer from "../pages/Viewer.jsx";
 import RuleBuilder from "../pages/RuleBuilder.jsx";
 import WorkflowBuilder from "../pages/WorkflowBuilder.jsx";
+import AdminPanel from "../pages/AdminPanel.jsx";
+import NoAccess from "../pages/NoAccess.jsx";
 import AppLayout from "./AppLayout.jsx";
 
 function AuthGuard() {
@@ -31,15 +35,17 @@ export const router = createBrowserRouter([
     children: [
       {
         path: "/",
-        element: <AppLayout />,
+        element: <RBACProvider><AppLayout /></RBACProvider>,
         children: [
-          { index: true, element: <Dashboard /> },
-          { path: "upload", element: <UploadPage /> },
-          { path: "documents", element: <Documents /> },
-          { path: "viewer/:id", element: <Viewer /> },
-          { path: "schemas", element: <SchemaBuilder /> },
-          { path: "rules", element: <RuleBuilder /> },
-          { path: "workflows", element: <WorkflowBuilder /> },
+          { index: true, element: <PermissionGate routeKey="dashboard"><Dashboard /></PermissionGate> },
+          { path: "upload",    element: <PermissionGate routeKey="upload"><UploadPage /></PermissionGate> },
+          { path: "documents", element: <PermissionGate routeKey="documents"><Documents /></PermissionGate> },
+          { path: "viewer/:id", element: <Viewer /> },  // accessed via link — no gate needed
+          { path: "schemas",   element: <PermissionGate routeKey="schemas"><SchemaBuilder /></PermissionGate> },
+          { path: "rules",     element: <PermissionGate routeKey="rules"><RuleBuilder /></PermissionGate> },
+          { path: "workflows", element: <PermissionGate routeKey="workflows"><WorkflowBuilder /></PermissionGate> },
+          { path: "admin",     element: <PermissionGate routeKey="admin"><AdminPanel /></PermissionGate> },
+          { path: "no-access", element: <NoAccess /> },
         ],
       },
     ],

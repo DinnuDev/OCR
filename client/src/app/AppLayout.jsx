@@ -22,13 +22,14 @@ import {
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
   ReloadOutlined,
+  SettingOutlined,
   SyncOutlined,
   ThunderboltOutlined,
   UploadOutlined,
   UserOutlined,
   WarningFilled,
 } from "@ant-design/icons";
-import { Badge, Breadcrumb, Button, Divider, Drawer, Empty, Layout, Menu, Progress, Space, Tag, Tooltip, Typography } from "antd";
+import { Badge, Breadcrumb, Button, Divider, Drawer, Empty, Layout, Menu, Progress, Select, Space, Tag, Tooltip, Typography } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { Component, useCallback, useEffect, useRef, useState } from "react";
@@ -36,6 +37,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import { useRBAC } from "../contexts/RBACContext.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
 import { clearFinished, removeFile } from "../store/uploadSlice";
 import {
@@ -117,7 +119,18 @@ class ErrorBoundary extends Component {
 
 const { Header, Sider, Content } = Layout;
 
-const menuItems = [
+const ROUTE_ICONS = {
+  DashboardOutlined:    <DashboardOutlined />,
+  UploadOutlined:       <UploadOutlined />,
+  FileTextOutlined:     <FileTextOutlined />,
+  ApartmentOutlined:    <ApartmentOutlined />,
+  ThunderboltOutlined:  <ThunderboltOutlined />,
+  DeploymentUnitOutlined: <DeploymentUnitOutlined />,
+  SettingOutlined:      <SettingOutlined />,
+};
+
+// Static fallback — replaced by dynamic build from RBAC in AppLayout component
+const _staticMenuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "Dashboard" },
   { key: "/upload", icon: <UploadOutlined />, label: "Upload" },
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
@@ -134,6 +147,8 @@ const breadcrumbConfig = {
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
   "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
   "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
+  "/admin":     { title: "Admin Panel",        icon: <SettingOutlined /> },
+  "/no-access": { title: "Access Denied",      icon: <SettingOutlined /> },
 };
 
 function getFileIcon(fileName = "") {
@@ -477,6 +492,17 @@ export default function AppLayout() {
   const location = useLocation();
   const { user, token, signOut } = useAuth();
   const { setTheme } = useTheme();
+  const { allowedRoutes, roles, activeRole, switchRole } = useRBAC();
+
+  // Build sidebar menu items dynamically from RBAC-allowed routes
+  const menuItems =
+    allowedRoutes.length > 0
+      ? allowedRoutes.map((r) => ({
+          key: r.path,
+          icon: ROUTE_ICONS[r.icon] ?? <FileTextOutlined />,
+          label: r.label,
+        }))
+      : _staticMenuItems; // fallback while routes are loading
 
   useEffect(() => {
     if (!token) return;
@@ -646,6 +672,16 @@ export default function AppLayout() {
             <UserOutlined className="u-sider-user-row" />
             {!collapsed && (
               <span className="sider-username">{user?.username ?? "—"}</span>
+            )}
+            {!collapsed && roles.length > 1 && (
+              <Select
+                size="small"
+                value={activeRole}
+                onChange={switchRole}
+                options={roles.map((r) => ({ value: r, label: r }))}
+                style={{ minWidth: 70, fontSize: 11 }}
+                className="sider-role-select"
+              />
             )}
             <Tooltip title="Sign out" placement="right">
               <Button

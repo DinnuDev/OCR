@@ -230,6 +230,29 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_notif_unread ON notifications(username, is_read);
         """)
 
+    # RBAC column migrations (safe — ignored if columns already exist)
+    with get_db() as conn:
+        for col_sql in [
+            "ALTER TABLE users ADD COLUMN roles TEXT NOT NULL DEFAULT '[\"user\"]'",
+            "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'",
+        ]:
+            try:
+                conn.execute(col_sql)
+            except Exception:
+                pass  # column already exists
+
+    # If no admin exists yet (pre-RBAC DB), promote the oldest user to admin.
+    with get_db() as conn:
+        admin_count = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE roles LIKE '%admin%'"
+        ).fetchone()[0]
+        if admin_count == 0:
+            conn.execute(
+                "UPDATE users SET roles=? WHERE rowid=(SELECT MIN(rowid) FROM users)",
+                ['["admin","user"]'],
+            )
+
     _migrate_legacy_data()
 
 def _migrate_legacy_data() -> None:
@@ -914,4 +937,92 @@ def db_delete_notifications(username: str) -> None:
     """Delete all read notifications for a user."""
     with get_db() as conn:
         conn.execute("DELETE FROM notifications WHERE username=? AND is_read=1", [username])
+
+
+# ── RBAC helpers ─────────────────────────────────────────────────────────────
+
+def _row_to_user_rbac(row) -> dict:
+    """Convert a users DB row to a public RBAC dict (no secrets)."""
+    try:
+        roles = json.loads(row["roles"]) if row["roles"] else ["user"]
+    except Exception:
+        roles = ["user"]
+    try:
+        permissions = json.loads(row["permissions"]) if row["permissions"] else []
+    except Exception:
+        permissions = []
+    return {
+        "username": row["username"],
+        "mfa_enabled": bool(row["mfa_confirmed"]),
+        "roles": roles,
+        "is_active": bool(row["is_active"]) if row["is_active"] is not None else True,
+        "permissions": permissions,
+        "created_at": row["created_at"] if "created_at" in row.keys() else "",
+    }
+
+
+def db_list_users_rbac() -> list:
+    """Return all users with RBAC fields (no secrets)."""
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM users").fetchall()
+    return [_row_to_user_rbac(r) for r in rows]
+
+
+def db_get_user_rbac(username: str) -> Optional[dict]:
+    """Return a single user with RBAC fields, or None."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM users WHERE username=?", [username]).fetchone()
+    return _row_to_user_rbac(row) if row else None
+
+
+def db_create_user_rbac(
+    username: str,
+    password_hash: str,
+    roles: list,
+    permissions: list,
+    is_active: bool = True,
+) -> None:
+    """Insert a new user with full RBAC fields."""
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO users
+               (username, password_hash, totp_secret, mfa_confirmed, preferences,
+                roles, permissions, is_active, created_at)
+               VALUES (?,?,NULL,0,'{}',?,?,?,?)
+               ON CONFLICT(username) DO NOTHING""",
+            [
+                username,
+                password_hash,
+                json.dumps(roles),
+                json.dumps(permissions),
+                1 if is_active else 0,
+                _now(),
+            ],
+        )
+
+
+def db_update_user_rbac(username: str, **fields) -> bool:
+    """Update RBAC-related fields. Allowed: roles, permissions, is_active, password_hash."""
+    _json_cols = {"roles", "permissions"}
+    _allowed   = {"roles", "permissions", "is_active", "password_hash"}
+    updates = {k: v for k, v in fields.items() if k in _allowed}
+    if not updates:
+        return False
+    set_parts, params = [], []
+    for k, v in updates.items():
+        set_parts.append(f"{k}=?")
+        params.append(json.dumps(v) if k in _json_cols else v)
+    params.append(username)
+    with get_db() as conn:
+        cur = conn.execute(
+            f"UPDATE users SET {', '.join(set_parts)} WHERE username=?", params
+        )
+        return cur.rowcount > 0
+
+
+def db_delete_user(username: str) -> bool:
+    """Hard-delete a user by username."""
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM users WHERE username=?", [username])
+        return cur.rowcount > 0
 
