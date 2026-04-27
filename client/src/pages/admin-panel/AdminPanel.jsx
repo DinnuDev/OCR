@@ -46,13 +46,13 @@ import {
   Upload,
 } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "../contexts/AuthContext.jsx";
+import { useAuth } from "../../contexts/AuthContext.jsx";
 import {
   createUser,
   deleteUser,
   listUsers,
   updateUser,
-} from "../services/adminService.js";
+} from "../../services/adminService.js";
 import "./AdminPanel.css";
 
 const { Title, Text } = Typography;

@@ -26,7 +26,7 @@ import {
 } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { UnifiedViewer } from "../components/viewer";
+import { UnifiedViewer } from "../../components/viewer";
 import {
   fetchDocumentFile,
   getDocument,
@@ -34,7 +34,7 @@ import {
   getSchemas,
   postProcessDocument,
   reprocessOCR,
-} from "../services/documentService";
+} from "../../services/documentService";
 import "./Viewer.css";
 
 const { Title, Text, Paragraph } = Typography;

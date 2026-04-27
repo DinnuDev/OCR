@@ -1,4 +1,4 @@
-ï»¿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactFlow, {
   addEdge,
   Background,
@@ -73,8 +73,8 @@ import {
   seedFreddieMacWorkflow,
   seedResumeWorkflow,
   updateWorkflow,
-} from "../services/documentService";
-import { useAuth } from "../contexts/AuthContext.jsx";
+} from "../../services/documentService";
+import { useAuth } from "../../contexts/AuthContext.jsx";
 import "./WorkflowBuilder.css";
 
 /** Read a CSS custom property defined in WorkflowBuilder.css at runtime. */
@@ -196,7 +196,7 @@ function UnderwritingResultDisplay({ result }) {
               <span className="wfb-uw-doc-label">{entry.node}</span>
               <Tag color={dcfg.color} className="u-ml-auto">{dcfg.label}</Tag>
             </div>
-            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated Â· {matchedRules.length} matched</div>
+            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated · {matchedRules.length} matched</div>
             {matchedRules.length > 0 && (
               <div className="wfb-uw-rules-list">
                 {matchedRules.map((ruleName, ri) => (
@@ -263,7 +263,7 @@ function buildReactFlowData(definition, startNode, rules, onEdit) {
   const rfNodes = nodes.map((n, i) => {
     let subtitle = "";
     if (n.type === "rule" && n.rule_id)             subtitle = ruleMap[n.rule_id] || n.rule_id;
-    if (n.type === "rule_set" && n.rule_ids?.length) subtitle = `${n.rule_ids.length} rule${n.rule_ids.length !== 1 ? "s" : ""} Â· ${(n.eval_mode || "FIRST_MATCH").replace("_", " ").toLowerCase()}`;
+    if (n.type === "rule_set" && n.rule_ids?.length) subtitle = `${n.rule_ids.length} rule${n.rule_ids.length !== 1 ? "s" : ""} · ${(n.eval_mode || "FIRST_MATCH").replace("_", " ").toLowerCase()}`;
     if (n.type === "end" && n.result)               subtitle = `Result: ${n.result}`;
     if (n.type === "action" && n.action?.type)      subtitle = n.action.type;
     if (n.type === "doc_type_eval" && n.document_type) subtitle = n.document_type;
@@ -361,14 +361,14 @@ function xmlToDefinition(xmlStr) {
   return { start_node: root.getAttribute("start_node") || "", nodes, edges };
 }
 
-/** Parse an execution trace into sets of traversed node IDs and edge keys ("fromâ†’to"). */
+/** Parse an execution trace into sets of traversed node IDs and edge keys ("from?to"). */
 function parseExecHighlights(trace) {
   const nodes = new Set();
   const edges = new Set();
   if (!Array.isArray(trace)) return { nodes, edges };
   const seq = trace.map((t) => t.node).filter(Boolean);
   seq.forEach((n) => nodes.add(n));
-  for (let i = 1; i < seq.length; i++) edges.add(`${seq[i - 1]}â†’${seq[i]}`);
+  for (let i = 1; i < seq.length; i++) edges.add(`${seq[i - 1]}?${seq[i]}`);
   return { nodes, edges };
 }
 
@@ -713,7 +713,7 @@ export default function WorkflowBuilder() {
           setStartNode("");
           setRfNodes([]);
           setRfEdges([]);
-          message.success("Workflow created â€” add nodes on the canvas");
+          message.success("Workflow created — add nodes on the canvas");
         }
         setWfFormOpen(false);
       } catch (err) {
@@ -783,7 +783,7 @@ export default function WorkflowBuilder() {
         ...n, data: { ...n.data, execStatus: hl.nodes.has(n.id) ? "traversed" : null },
       })));
       setRfEdges((prev) => prev.map((e) => {
-        const taken = hl.edges.has(`${e.source}â†’${e.target}`);
+        const taken = hl.edges.has(`${e.source}?${e.target}`);
         return taken
           ? { ...e, animated: true, style: { strokeWidth: 3, stroke: "#52c41a" } }
           : { ...e, animated: false, style: { strokeWidth: 2 } };
@@ -863,7 +863,7 @@ export default function WorkflowBuilder() {
         setStartNode(def.start_node || "");
         message.success("Workflow imported successfully");
       } catch {
-        message.error("Failed to parse import file â€” ensure it is valid JSON or XML");
+        message.error("Failed to parse import file — ensure it is valid JSON or XML");
       }
     };
     reader.readAsText(file);
@@ -1023,7 +1023,7 @@ export default function WorkflowBuilder() {
           {deletedWorkflows.length > 0 && (
             <Tag className="u-wfb-section-head-tit">{deletedWorkflows.length}</Tag>
           )}
-          <span className="u-ui-110">{binOpen ? "â–´" : "â–¾"}</span>
+          <span className="u-ui-110">{binOpen ? "?" : "?"}</span>
         </div>
         {binOpen && (
           <div className="wfb-bin-list">
@@ -1221,7 +1221,7 @@ export default function WorkflowBuilder() {
                         </div>
                         <Button size="small" type="link" className="wfb-canvas-overlay-detail"
                           onClick={() => setActiveTab("test")}>
-                          View full result â†’
+                          View full result ?
                         </Button>
                       </div>
                     );
@@ -1289,7 +1289,7 @@ export default function WorkflowBuilder() {
                         loading={execDocsLoading}
                         showSearch
                         allowClear
-                        placeholder="Search documentsâ€¦"
+                        placeholder="Search documents…"
                         value={execDocId || undefined}
                         onChange={(id) => loadDocumentData(id || null)}
                         className="wfb-test-doc-select"
@@ -1309,7 +1309,7 @@ export default function WorkflowBuilder() {
                       />
                       {execDocLoading && (
                         <div className="wfb-test-doc-loading">
-                          <Spin size="small" /> Extracting fields from documentâ€¦
+                          <Spin size="small" /> Extracting fields from document…
                         </div>
                       )}
                       {execDocId && !execDocLoading && (
@@ -1323,7 +1323,7 @@ export default function WorkflowBuilder() {
                   {/* Input textarea (both modes) */}
                   <div className="wfb-test-input-section">
                     <Text strong className="wfb-test-label">
-                      {execMode === "document" ? "Input Fields (extracted â€” editable)" : "Input Data (JSON)"}
+                      {execMode === "document" ? "Input Fields (extracted — editable)" : "Input Data (JSON)"}
                     </Text>
                     <Input.TextArea
                       rows={8}
@@ -1367,7 +1367,7 @@ export default function WorkflowBuilder() {
 
       {}
       <Drawer
-        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node â€” ${editingNode?.id || ""}`}
+        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node — ${editingNode?.id || ""}`}
         open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
         footer={
           <Space className="u-fl-right">
@@ -1496,7 +1496,7 @@ export default function WorkflowBuilder() {
           <Form.Item
             label="Short code"
             name="code"
-            extra="2â€“5 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
+            extra="2–5 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
           >
             <Input
               maxLength={5}

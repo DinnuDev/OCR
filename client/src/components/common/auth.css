@@ -1,0 +1,210 @@
+/* ============================================================
+   auth.css — Shared styles for all authentication pages
+   (Login, Register, MFASetup, MFAVerify).
+   Replaces the former Login.css / Register.css / MFASetup.css.
+   ============================================================ */
+
+/* ── Page shell ──────────────────────────────────────────────────────────── */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f2f5;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-glow {
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 84, 235, 0.08) 0%, transparent 70%);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.auth-card {
+  background: #ffffff;
+  border: 1px solid #e8e8e8;
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+  position: relative;
+  z-index: 1;
+}
+
+.auth-card--sm  { width: 100%; max-width: 400px; }
+.auth-card--md  { width: 100%; max-width: 440px; }
+
+/* ── Auth header ─────────────────────────────────────────────────────────── */
+.auth-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.auth-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2f54eb 0%, #40a9ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+/* ── Notices / footers ───────────────────────────────────────────────────── */
+.auth-notice {
+  padding: 10px 12px;
+  background: rgba(47, 84, 235, 0.06);
+  border: 1px solid rgba(47, 84, 235, 0.15);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.auth-footer {
+  text-align: center;
+  padding: 4px 0;
+}
+
+/* ── MFA-specific ────────────────────────────────────────────────────────── */
+.auth-scan-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-qr-wrapper {
+  margin-bottom: 20px;
+}
+
+.auth-qr-placeholder {
+  width: 224px;
+  height: 224px;
+  background: #e8e8e8;
+  border-radius: 12px;
+  animation: auth-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes auth-pulse {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 0.8; }
+}
+
+.auth-qr-image {
+  background: #fff;
+  padding: 12px;
+  border-radius: 12px;
+  display: block;
+}
+
+.auth-manual-entry {
+  width: 100%;
+  padding: 12px;
+  background: rgba(47, 84, 235, 0.06);
+  border: 1px solid rgba(47, 84, 235, 0.15);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.auth-secret-row {
+  word-break: break-all;
+}
+
+.auth-verify-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-otp-input {
+  width: 220px;
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 24px;
+  font-family: monospace;
+}
+
+.auth-verify-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  justify-content: center;
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+html[data-theme="dark"] .auth-page {
+  background: #0d1117;
+}
+
+html[data-theme="dark"] .auth-glow {
+  background: radial-gradient(circle, rgba(47, 84, 235, 0.15) 0%, transparent 70%);
+}
+
+html[data-theme="dark"] .auth-card {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .auth-qr-placeholder {
+  background: #30363d;
+}
+
+html[data-theme="dark"] .auth-notice,
+html[data-theme="dark"] .auth-manual-entry {
+  background: rgba(47, 84, 235, 0.08);
+  border-color: rgba(47, 84, 235, 0.2);
+}
+
+/* ── Mobile responsive ───────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .auth-page {
+    padding: 16px;
+    align-items: flex-start;
+    padding-top: 40px;
+  }
+
+  .auth-card {
+    border-radius: 12px;
+  }
+
+  .auth-logo {
+    width: 48px;
+    height: 48px;
+    font-size: 24px;
+  }
+}
+
+/* ── Utility classes shared across auth pages ────────────────────────────── */
+.auth-u-m0       { margin: 0; }
+.auth-u-mb8      { margin-bottom: 8px; }
+.auth-u-mb16     { margin-bottom: 16px; }
+.auth-u-mb24     { margin-bottom: 24px; }
+.auth-u-mt8      { margin-top: 8px; }
+.auth-u-mt20     { margin-top: 20px; }
+.auth-u-divider  { margin: 16px 0; }
+.auth-u-fs12     { font-size: 12px; }
+.auth-u-fs13     { font-size: 13px; }
+.auth-u-center   { text-align: center; }
+.auth-u-secret   { font-size: 12px; letter-spacing: 1px; }
+.auth-u-hint     { font-size: 12px; display: block; margin-bottom: 6px; }
+.auth-u-verify-intro {
+  text-align: center;
+  margin-bottom: 20px;
+  color: rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .auth-u-verify-intro {
+  color: rgba(255, 255, 255, 0.45);
+}
+.auth-u-min-btn  { min-width: 200px; }

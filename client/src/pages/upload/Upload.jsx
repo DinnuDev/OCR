@@ -39,62 +39,19 @@ import { useNavigate } from "react-router-dom";
 import {
   pollDocumentStatus,
   uploadDocument,
-} from "../services/documentService";
+} from "../../services/documentService";
 import {
   addFile,
   markInterrupted,
   removeFile,
   updateFile,
-} from "../store/uploadSlice";
+} from "../../store/uploadSlice";
 import "./Upload.css";
 
 const { Title, Text } = Typography;
 const { Dragger } = AntUpload;
 
-const supportedFormats = [
-  {
-    type: "PDF",
-    extensions: ".pdf",
-    color: "#ff4d4f",
-    bg: "rgba(255,77,79,0.08)",
-    icon: <FilePdfOutlined />,
-  },
-  {
-    type: "Images",
-    extensions: ".png .jpg .jpeg .tiff",
-    color: "#13c2c2",
-    bg: "rgba(19,194,194,0.08)",
-    icon: <FileImageOutlined />,
-  },
-  {
-    type: "Word",
-    extensions: ".docx .doc .odt .rtf",
-    color: "#1890ff",
-    bg: "rgba(24,144,255,0.08)",
-    icon: <FileWordOutlined />,
-  },
-  {
-    type: "Excel",
-    extensions: ".xlsx .xls .ods .csv",
-    color: "#52c41a",
-    bg: "rgba(82,196,26,0.08)",
-    icon: <FileExcelOutlined />,
-  },
-  {
-    type: "PowerPoint",
-    extensions: ".pptx .ppt .odp",
-    color: "#fa8c16",
-    bg: "rgba(250,140,22,0.08)",
-    icon: <FilePptOutlined />,
-  },
-  {
-    type: "Text",
-    extensions: ".txt",
-    color: "#8c8c8c",
-    bg: "rgba(140,140,140,0.08)",
-    icon: <FileTextOutlined />,
-  },
-];
+import { SUPPORTED_FORMATS, UPLOAD_LIMITS } from "../../constants/ui";
 
 export default function UploadPage() {
   const navigate = useNavigate();
@@ -190,14 +147,12 @@ export default function UploadPage() {
     fileList: [],
     onChange: handleChange,
     beforeUpload: (file) => {
-      const isValidType = /\.(pdf|png|jpg|jpeg|tiff?|bmp|gif|webp|docx?|xlsx?|pptx?|odt|ods|odp|csv|rtf|txt)$/i.test(
-        file.name,
-      );
+      const isValidType = UPLOAD_LIMITS.ACCEPTED_PATTERN.test(file.name);
       if (!isValidType) {
         message.error(`${file.name} is not a supported file type`);
         return AntUpload.LIST_IGNORE;
       }
-      const isLt50M = file.size / 1024 / 1024 < 50;
+      const isLt50M = file.size / 1024 / 1024 < UPLOAD_LIMITS.MAX_SIZE_MB;
       if (!isLt50M) {
         message.error("File must be smaller than 50MB");
         return AntUpload.LIST_IGNORE;
@@ -270,7 +225,7 @@ export default function UploadPage() {
               <p className="upload-dragger-hint">or <span className="upload-dragger-browse">click to browse</span> your computer</p>
             </div>
             <div className="upload-format-chips">
-              {supportedFormats.map((f) => (
+              {SUPPORTED_FORMATS.map((f) => (
                 <span key={f.type} className="upload-format-chip" style={{ color: f.color, background: f.bg, borderColor: f.color + "55" }}>
                   {f.type}
                 </span>
@@ -368,7 +323,7 @@ export default function UploadPage() {
 
             <Card className="upload-info-card" title="Supported Formats" styles={{ body: { padding: "8px 16px 16px" } }}>
               <div className={`upload-formats-grid${queue.length === 0 ? " upload-formats-grid-wide" : ""}`}>
-                {supportedFormats.map((fmt) => (
+                {SUPPORTED_FORMATS.map((fmt) => (
                   <div key={fmt.type} className="upload-format-card" style={{ borderColor: fmt.color + "44", background: fmt.bg }}>
                     <span className="upload-format-card-icon" style={{ color: fmt.color }}>{fmt.icon}</span>
                     <div>

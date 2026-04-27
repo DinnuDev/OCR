@@ -48,7 +48,7 @@ import {
   postProcessDocument,
   reloadSchemas,
   saveSchema,
-} from "../services/documentService";
+} from "../../services/documentService";
 import "./SchemaBuilder.css";
 
 const { Title, Text } = Typography;

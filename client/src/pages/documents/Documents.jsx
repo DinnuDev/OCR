@@ -55,30 +55,14 @@ import {
   getSchemas,
   getWorkflows,
   postProcessDocument,
-} from "../services/documentService";
+} from "../../services/documentService";
 import "./Documents.css";
 
 const { Title, Text } = Typography;
 
 const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-const typeIcons = {
-  pdf: <FilePdfOutlined className="u-c-ff4d4f" />,
-  tiff: <FileImageOutlined className="u-c-722ed1" />,
-  png: <FileImageOutlined className="u-c-13c2c2" />,
-  jpg: <FileImageOutlined className="u-c-13c2c2" />,
-  jpeg: <FileImageOutlined className="u-c-13c2c2" />,
-  docx: <FileWordOutlined className="u-c-1890ff" />,
-  xlsx: <FileExcelOutlined className="u-c-52c41a" />,
-  default: <FileTextOutlined className="u-c-666" />,
-};
-
-const statusColors = {
-  completed: "success",
-  processing: "processing",
-  pending: "warning",
-  failed: "error",
-};
+import { DOC_STATUS, getFileTypeConfig } from "../../constants/ui";
 
 export default function Documents() {
   const navigate = useNavigate();
@@ -318,7 +302,7 @@ export default function Documents() {
       sorter: (a, b) => a.name.localeCompare(b.name),
       render: (text, record) => (
         <Space>
-          {typeIcons[record.type] || typeIcons.default}
+          {getFileTypeConfig(record.type).icon}
           <Text
             strong
             className="u-cursor-pointer"
@@ -350,7 +334,7 @@ export default function Documents() {
       key: "status",
       width: 120,
       render: (status) => (
-        <Tag color={statusColors[status]}>
+        <Tag color={DOC_STATUS[status]?.color ?? "default"}>
           {status.charAt(0).toUpperCase() + status.slice(1)}
         </Tag>
       ),
@@ -560,7 +544,7 @@ export default function Documents() {
                           className="doc-card__cover-icon"
                           style={{ display: hasPreview ? "none" : "flex" }}
                         >
-                          {typeIcons[doc.type] || typeIcons.default}
+                          {getFileTypeConfig(doc.type).icon}
                         </div>
 
                         {/* Status badge */}
@@ -677,7 +661,7 @@ export default function Documents() {
                         />
                       ) : (
                         <span className="u-fs-28">
-                          {typeIcons[doc.type] || typeIcons.default}
+                          {getFileTypeConfig(doc.type).icon}
                         </span>
                       )}
                     </div>
@@ -701,7 +685,7 @@ export default function Documents() {
                           {new Date(doc.uploadedAt).toLocaleDateString()}
                         </Text>
                         <Tag
-                          color={statusColors[doc.status]}
+                          color={DOC_STATUS[doc.status]?.color ?? "default"}
                           className="u-m-0"
                         >
                           {doc.status}

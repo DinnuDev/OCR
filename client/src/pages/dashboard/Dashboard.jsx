@@ -3,24 +3,12 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
-  CloudServerOutlined,
-  CodeOutlined,
-  DatabaseOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
-  FileExcelOutlined,
-  FileImageOutlined,
-  FilePdfOutlined,
-  FileSearchOutlined,
-  FileTextOutlined,
-  FileWordOutlined,
-  GlobalOutlined,
   InboxOutlined,
   LoadingOutlined,
   PlusOutlined,
   ReloadOutlined,
-  RocketOutlined,
-  ThunderboltOutlined,
   UploadOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
@@ -53,7 +41,10 @@ import {
   getDocumentStats,
   getRecentDocuments,
   uploadDocument,
-} from "../services/documentService";
+} from "../../services/documentService";
+import { FILE_TYPE_CONFIG, STAT_CARDS } from "../../constants/ui";
+import EngineStatusCard from "./EngineStatusCard";
+import OnboardingEmpty from "./OnboardingEmpty";
 import "./Dashboard.css";
 
 dayjs.extend(relativeTime);
@@ -65,117 +56,6 @@ function getGreeting() {
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
-}
-
-const FILE_TYPE_CONFIG = {
-  pdf:  { icon: <FilePdfOutlined />,   color: "#ff4d4f", label: "PDF",  tagClass: "file-tag-pdf"   },
-  png:  { icon: <FileImageOutlined />, color: "#13c2c2", label: "PNG",  tagClass: "file-tag-image" },
-  jpg:  { icon: <FileImageOutlined />, color: "#13c2c2", label: "JPG",  tagClass: "file-tag-image" },
-  jpeg: { icon: <FileImageOutlined />, color: "#13c2c2", label: "JPEG", tagClass: "file-tag-image" },
-  tiff: { icon: <FileImageOutlined />, color: "#722ed1", label: "TIFF", tagClass: "file-tag-image" },
-  tif:  { icon: <FileImageOutlined />, color: "#722ed1", label: "TIF",  tagClass: "file-tag-image" },
-  docx: { icon: <FileWordOutlined />,  color: "#1890ff", label: "DOCX", tagClass: "file-tag-doc"   },
-  doc:  { icon: <FileWordOutlined />,  color: "#1890ff", label: "DOC",  tagClass: "file-tag-doc"   },
-  xlsx: { icon: <FileExcelOutlined />, color: "#52c41a", label: "XLSX", tagClass: "file-tag-excel" },
-  xls:  { icon: <FileExcelOutlined />, color: "#52c41a", label: "XLS",  tagClass: "file-tag-excel" },
-};
-
-const STAT_CARDS = [
-  { key: "total",     label: "Total Documents", icon: FileTextOutlined,    accent: "#2F54EB", cls: "stat-card-blue",   bg: "rgba(47,84,235,0.12)"  },
-  { key: "processed", label: "Processed",       icon: CheckCircleOutlined, accent: "#52c41a", cls: "stat-card-green",  bg: "rgba(82,196,26,0.12)"  },
-  { key: "pending",   label: "In Queue",         icon: ClockCircleOutlined, accent: "#faad14", cls: "stat-card-orange", bg: "rgba(250,173,20,0.12)" },
-  { key: "thisWeek",  label: "This Week",        icon: UploadOutlined,      accent: "#722ed1", cls: "stat-card-purple", bg: "rgba(114,46,209,0.12)" },
-];
-
-function OnboardingEmpty({ onUpload }) {
-  return (
-    <Card className="dash-onboarding-card">
-      <div className="dash-onboarding-inner">
-        <div className="dash-onboarding-icon"><RocketOutlined /></div>
-        <Title level={4} className="u-mb-8">Get started with OCR Document System</Title>
-        <Text type="secondary" className="u-ui-51">
-          Upload PDFs, images, or Office files and extract text instantly using Optical Character Recognition.
-        </Text>
-        <div className="dash-steps-row">
-          {[
-            { num: 1, icon: <UploadOutlined />,      title: "Upload",  desc: "Drag and drop your documents"  },
-            { num: 2, icon: <ThunderboltOutlined />, title: "Process", desc: "OCR extracts text automatically" },
-            { num: 3, icon: <FileSearchOutlined />,  title: "Review",  desc: "View and copy extracted text"   },
-          ].map((step) => (
-            <div key={step.num} className="dash-step">
-              <div className="dash-step-num">{step.num}</div>
-              <div className="dash-step-icon">{step.icon}</div>
-              <Text strong className="u-d-block">{step.title}</Text>
-              <Text type="secondary" className="u-fs-12">{step.desc}</Text>
-            </div>
-          ))}
-        </div>
-        <Button type="primary" size="large" icon={<PlusOutlined />} className="u-mt-36" onClick={onUpload}>
-          Upload Your First Document
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function EngineStatusCard({ healthStatus, loading }) {
-  const isOnline = healthStatus?.status === "healthy";
-  const tesseract = healthStatus?.tesseract;
-  const langs = tesseract?.languages || [];
-
-  return (
-    <Card
-      className="dash-engine-card"
-      title={<Space size={8}><CloudServerOutlined className="u-c-2F54EB" /><span>OCR Engine</span></Space>}
-      size="small"
-    >
-      {loading ? <Skeleton active paragraph={{ rows: 4 }} /> : (
-        <div className="engine-rows">
-          <div className="engine-row">
-            <span className="engine-row-label">Server</span>
-            <span className={`engine-row-val engine-row-${isOnline ? "ok" : "err"}`}>
-              <span className={`health-dot ${isOnline ? "online" : "offline"} u-mr-5`} />
-              {healthStatus === null ? "Checking\u2026" : isOnline ? "Online" : "Offline"}
-            </span>
-          </div>
-          <div className="engine-row">
-            <span className="engine-row-label"><CodeOutlined className="u-mr-4" />Tesseract</span>
-            {tesseract?.installed
-              ? <Tag color="success" className="u-mr-0">Installed</Tag>
-              : <Tag color="error" className="u-mr-0">Not Found</Tag>}
-          </div>
-          <div className="engine-row engine-row-langs">
-            <span className="engine-row-label"><GlobalOutlined className="u-mr-4" />Languages</span>
-            <div className="engine-langs-wrap">
-              {langs.length === 0 ? (
-                <Text type="secondary" className="u-fs-12">None</Text>
-              ) : (
-                <>
-                  {langs.slice(0, 5).map((l) => (
-                    <Tag key={l} className="u-ui-50">{l}</Tag>
-                  ))}
-                  {langs.length > 5 && (
-                    <Tooltip title={langs.slice(5).join(", ")}>
-                      <Tag className="u-ui-49">+{langs.length - 5}</Tag>
-                    </Tooltip>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-          {healthStatus?.directories && (
-            <div className="engine-row">
-              <span className="engine-row-label"><DatabaseOutlined className="u-mr-4" />Storage</span>
-              <Space size={4}>
-                <Tag color={healthStatus.directories.uploads ? "success" : "error"} className="u-mr-0">Uploads</Tag>
-                <Tag color={healthStatus.directories.results ? "success" : "error"} className="u-mr-0">Results</Tag>
-              </Space>
-            </div>
-          )}
-        </div>
-      )}
-    </Card>
-  );
 }
 
 export default function Dashboard() {
