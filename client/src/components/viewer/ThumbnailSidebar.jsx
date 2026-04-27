@@ -8,13 +8,12 @@ export default function ThumbnailSidebar({
   totalPages,
   currentPage,
   onPageSelect,
-  // scale = 0.2, // For future custom thumbnail sizing
+
 }) {
   const [loadedPages, setLoadedPages] = useState(new Set([1]));
   const containerRef = useRef(null);
   const observerRef = useRef(null);
 
-  // Lazy load thumbnails using Intersection Observer
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -34,9 +33,8 @@ export default function ThumbnailSidebar({
       },
     );
 
-    // Observe all thumbnail placeholders
     const placeholders = containerRef.current.querySelectorAll(
-      ".thumbnail-placeholder",
+      ".thumbnail-placeholder"
     );
     placeholders.forEach((el) => observerRef.current.observe(el));
 
@@ -47,7 +45,6 @@ export default function ThumbnailSidebar({
     };
   }, [totalPages]);
 
-  // Scroll to current page
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -65,7 +62,6 @@ export default function ThumbnailSidebar({
     [onPageSelect],
   );
 
-  // For PDF files, use react-pdf for thumbnails
   if (fileType === "pdf") {
     return (
       <div className="thumbnail-container" ref={containerRef}>
@@ -90,14 +86,7 @@ export default function ThumbnailSidebar({
                     renderAnnotationLayer={false}
                     loading={
                       <div
-                        style={{
-                          width: 150,
-                          height: 200,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background: "#f5f5f5",
-                        }}
+                        className="u-thumbnail-placeholde"
                       >
                         <Spin size="small" />
                       </div>
@@ -105,16 +94,9 @@ export default function ThumbnailSidebar({
                   />
                 ) : (
                   <div
-                    className="thumbnail-placeholder"
+                    className="thumbnail-placeholder u-thumbnail-placeholde"
                     data-page={pageNum}
-                    style={{
-                      width: 150,
-                      height: 200,
-                      background: "#f5f5f5",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
+                    
                   >
                     <Spin size="small" />
                   </div>
@@ -128,7 +110,6 @@ export default function ThumbnailSidebar({
     );
   }
 
-  // For other multi-page documents (like TIFF), show simple numbered thumbnails
   return (
     <div className="thumbnail-container" ref={containerRef}>
       {Array.from({ length: totalPages }, (_, index) => {
@@ -142,17 +123,7 @@ export default function ThumbnailSidebar({
             onClick={() => handlePageClick(pageNum)}
           >
             <div
-              style={{
-                width: 150,
-                height: 100,
-                background: isActive ? "#e6f7ff" : "#f5f5f5",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 24,
-                fontWeight: "bold",
-                color: isActive ? "#1890ff" : "#999",
-              }}
+              className="u-ui-34" style={{ background: isActive ? "#e6f7ff" : "#f5f5f5", color: isActive ? "#1890ff" : "#999" }}
             >
               {pageNum}
             </div>

@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from ..database import (
+    db_get_execution,
+    db_get_rule,
+    db_get_rules,
+    db_get_workflow,
+    db_insert_execution,
+    db_update_execution,
+)
+from ..rules import compile_rules, evaluate_rules
+
+logger = logging.getLogger(__name__)
+
+MAX_STEPS = 200
+
+
+def execute_workflow(workflow_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+    wf = db_get_workflow(workflow_id)
+    if not wf:
+        raise ValueError(f"Workflow {workflow_id!r} not found")
+    if not wf["is_active"]:
+        raise ValueError(f"Workflow {workflow_id!r} is inactive")
+
+    ex_id = db_insert_execution(workflow_id, data)
+    db_update_execution(ex_id, status="running")
+
+    try:
+        result = _run(wf, data, ex_id)
+    except Exception as exc:
+        logger.exception("Workflow execution %s failed", ex_id)
+        db_update_execution(ex_id, status="failed", error=str(exc))
+        raise
+
+    return result
+
+
+def resume_execution(execution_id: str, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    ex = db_get_execution(execution_id)
+    if not ex:
+        raise ValueError(f"Execution {execution_id!r} not found")
+    if ex["status"] != "pending":
+        raise ValueError(f"Execution {execution_id!r} is not in pending state (status={ex['status']})")
+
+    wf = db_get_workflow(ex["workflow_id"])
+    if not wf:
+        raise ValueError("Parent workflow not found")
+
+    merged = {**ex["input_data"], **(data or {})}
+    db_update_execution(execution_id, status="running", input_data=merged)
+
+    try:
+        result = _run(wf, merged, execution_id, resume_from=ex["current_node"], existing_trace=ex["execution_trace"])
+    except Exception as exc:
+        logger.exception("Workflow resume %s failed", execution_id)
+        db_update_execution(execution_id, status="failed", error=str(exc))
+        raise
+
+    return result
+
+
+def _run(
+    wf: dict,
+    data: Dict[str, Any],
+    ex_id: str,
+    resume_from: Optional[str] = None,
+    existing_trace: Optional[List[dict]] = None,
+) -> Dict[str, Any]:
+    definition = wf["definition"]
+    nodes: List[dict] = definition.get("nodes", [])
+    edges: List[dict] = definition.get("edges", [])
+    start_node: str = definition.get("start_node", "")
+
+    node_map: Dict[str, dict] = {n["id"]: n for n in nodes}
+    edge_map: Dict[str, List[dict]] = {}
+    for e in edges:
+        edge_map.setdefault(e["from"], []).append(e)
+
+    if not start_node or start_node not in node_map:
+        raise ValueError("Workflow definition missing valid start_node")
+
+    trace: List[dict] = list(existing_trace or [])
+    visited: set = set()
+    current_id = resume_from or start_node
+    steps = 0
+
+    while current_id is not None:
+        if steps >= MAX_STEPS:
+            raise RuntimeError(f"Max steps ({MAX_STEPS}) exceeded — possible cycle")
+        if current_id in visited:
+            raise RuntimeError(f"Cycle detected at node {current_id!r}")
+        visited.add(current_id)
+        steps += 1
+
+        node = node_map.get(current_id)
+        if not node:
+            raise ValueError(f"Node {current_id!r} not found in definition")
+
+        db_update_execution(ex_id, current_node=current_id)
+
+        node_result, extra = _execute_node(node, data, wf["document_type"])
+
+        trace_entry: dict = {
+            "node":   current_id,
+            "type":   node.get("type"),
+            "result": node_result,
+        }
+        if extra:
+            trace_entry.update(extra)
+        trace.append(trace_entry)
+        db_update_execution(ex_id, execution_trace=trace)
+
+        if node.get("type") == "end":
+            final = node.get("result", node_result)
+            db_update_execution(ex_id, status="completed", final_result=str(final), current_node=current_id)
+            return {
+                "execution_id": ex_id,
+                "workflow_id":  wf["id"],
+                "final_result": final,
+                "trace":        trace,
+            }
+
+        if node.get("type") == "human":
+            db_update_execution(ex_id, status="pending", current_node=current_id)
+            return {
+                "execution_id": ex_id,
+                "workflow_id":  wf["id"],
+                "status":       "pending",
+                "pending_node": current_id,
+                "trace":        trace,
+            }
+
+        outgoing = edge_map.get(current_id, [])
+        next_id = _resolve_next(outgoing, node_result)
+        if next_id is None and outgoing:
+            default_edges = [e for e in outgoing if not e.get("condition")]
+            next_id = default_edges[0]["to"] if default_edges else None
+        if next_id is None:
+            raise ValueError(f"No matching transition from node {current_id!r} for result {node_result!r}")
+
+        current_id = next_id
+
+    db_update_execution(ex_id, status="completed")
+    return {"execution_id": ex_id, "workflow_id": wf["id"], "trace": trace}
+
+
+def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
+    node_type = node.get("type")
+    extra: dict = {}
+
+    if node_type == "rule":
+        rule_id = node.get("rule_id")
+        if not rule_id:
+            raise ValueError(f"Rule node {node['id']} missing rule_id")
+        raw_rule = db_get_rule(rule_id)
+        if not raw_rule:
+            raise ValueError(f"Rule {rule_id!r} not found")
+        compiled = compile_rules([raw_rule])
+        if not compiled:
+            raise ValueError(f"Rule {rule_id!r} failed to compile")
+        eval_result = evaluate_rules(document_type, data, compiled, mode="FIRST_MATCH")
+        matched = [r for r in eval_result.get("matched_rules", []) if r.get("matched")]
+        decision = matched[0]["actions"].get("decision", "no_match") if matched else "no_match"
+        extra["matched_rules"] = [r["rule_id"] for r in matched]
+        return decision, extra
+
+    if node_type == "decision":
+        condition = node.get("condition")
+        if not condition:
+            raise ValueError(f"Decision node {node['id']} missing condition")
+        from ..rules.engine import compile_rules as _compile, _compile_condition, _eval_condition
+        compiled_cond = _compile_condition(condition)
+        trace_buf: list = []
+        result = _eval_condition(compiled_cond, data, trace_buf)
+        extra["condition_trace"] = trace_buf
+        return result, extra
+
+    if node_type == "action":
+        action_cfg = node.get("action", {})
+        action_type = action_cfg.get("type", "log")
+        if action_type == "set_field":
+            field = action_cfg.get("field")
+            value = action_cfg.get("value")
+            if field:
+                data[field] = value
+                extra["set_field"] = {field: value}
+        elif action_type == "log":
+            logger.info("Workflow action log: node=%s data_keys=%s", node["id"], list(data.keys()))
+        return "done", extra
+
+    if node_type == "end":
+        return node.get("result", "end"), extra
+
+    if node_type == "human":
+        return "pending", extra
+
+    if node_type == "doc_type_eval":
+        doc_type = node.get("document_type")
+        if not doc_type:
+            raise ValueError(f"doc_type_eval node {node['id']} missing document_type")
+        active_rules = db_get_rules(document_type=doc_type, active_only=True)
+        extra["document_type"] = doc_type
+        extra["rules_evaluated"] = len(active_rules)
+        if not active_rules:
+            extra["matched_rules"] = []
+            extra["rule_decisions"] = {}
+            return "no_match", extra
+
+        compiled = compile_rules(active_rules)
+        eval_result = evaluate_rules(doc_type, data, compiled, mode="ALL_MATCH")
+        matched = [r for r in eval_result.get("matched_rules", []) if r.get("matched")]
+
+        DECISION_RANK = {"reject": 4, "manual_review": 3, "flag": 2, "approve": 1, "no_match": 0}
+        worst_decision = "no_match"
+        worst_rank = 0
+        rule_decisions: dict = {}
+        for r in matched:
+            d = r.get("actions", {}).get("decision", "no_match")
+            rule_name = r.get("rule_name") or r["rule_id"]
+            rule_decisions[rule_name] = d
+            if DECISION_RANK.get(d, 0) > worst_rank:
+                worst_rank = DECISION_RANK[d]
+                worst_decision = d
+
+        extra["matched_rules"] = [r.get("rule_name") or r["rule_id"] for r in matched]
+        extra["rule_decisions"] = rule_decisions
+        return worst_decision, extra
+
+    raise ValueError(f"Unknown node type: {node_type!r}")
+
+
+def _resolve_next(outgoing: List[dict], result: Any) -> Optional[str]:
+    result_str = str(result).lower()
+    for edge in outgoing:
+        cond = edge.get("condition")
+        if cond is None:
+            continue
+        if str(cond).lower() == result_str:
+            return edge["to"]
+        if isinstance(result, bool):
+            if cond is True and result is True:
+                return edge["to"]
+            if cond is False and result is False:
+                return edge["to"]
+    return None

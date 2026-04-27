@@ -1,25 +1,253 @@
 import {
+  ApartmentOutlined,
+  BellOutlined,
+  BulbFilled,
+  BulbOutlined,
+  CameraOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   CloudServerOutlined,
+  CrownOutlined,
   DashboardOutlined,
+  DeleteOutlined,
+  DeploymentUnitOutlined,
+  ExclamationCircleOutlined,
+  FileExcelOutlined,
+  FileImageOutlined,
+  FileOutlined,
+  FilePdfOutlined,
+  FilePptOutlined,
   FileTextOutlined,
+  FileWordOutlined,
+  LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+  SyncOutlined,
+  TeamOutlined,
+  ThunderboltOutlined,
   UploadOutlined,
-  ApiOutlined,
+  UserOutlined,
+  WarningFilled,
 } from "@ant-design/icons";
-import { Breadcrumb, Button, Layout, Menu, Tooltip } from "antd";
-import { useEffect, useState } from "react";
+import { Avatar, Badge, Breadcrumb, Button, Divider, Drawer, Empty, Form, Input, Layout, Menu, message, Modal, Progress, Space, Tag, Tooltip, Typography, Upload } from "antd";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { checkHealth } from "../services/documentService";
+import { useTheme } from "../contexts/ThemeContext.jsx";
+import { useAuth } from "../contexts/AuthContext.jsx";
+import { useRBAC } from "../contexts/RBACContext.jsx";
+import { checkHealth, getDocuments } from "../services/documentService";
+import { clearFinished, removeFile } from "../store/uploadSlice";
+import {
+  createNotification,
+  dismissAllNotifications,
+  getNotifications,
+  getUserPreferences,
+  setUserPreferences,
+  updateMyProfile,
+} from "../services/authService";
+import SingularitySVG from "../assets/singularity.jsx";
+import "./AppLayout.css";
+
+dayjs.extend(relativeTime);
+const { Text, Title } = Typography;
+
+// ── Profile edit modal ─────────────────────────────────────────────────────
+function ProfileModal({ open, onClose, user, token, refreshUser }) {
+  const [form] = Form.useForm();
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      form.resetFields();
+      setAvatarPreview(user?.avatar_data || null);
+      form.setFieldsValue({ display_name: user?.display_name ?? "" });
+    }
+  }, [open, user, form]);
+
+  function handleAvatarFile(file) {
+    if (file.size > 600_000) { message.error?.("Image too large — max 600KB."); return false; }
+    const reader = new FileReader();
+    reader.onload = (e) => setAvatarPreview(e.target.result);
+    reader.readAsDataURL(file);
+    return false;
+  }
+
+  async function handleOk() {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    setSaving(true);
+    try {
+      await updateMyProfile(token, {
+        display_name: values.display_name ?? "",
+        avatar_data: avatarPreview ?? "",
+      });
+      await refreshUser();
+      onClose();
+    } catch (err) {
+      const { message: msg } = await import("antd");
+      msg.error(err.message || "Failed to save profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const displayLabel =
+    user?.display_name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+    user?.username ||
+    "";
+  const initials =
+    (user?.first_name && user?.last_name)
+      ? `${user.first_name[0]}${user.last_name[0]}`.toUpperCase()
+      : user?.first_name
+        ? user.first_name.substring(0, 2).toUpperCase()
+        : displayLabel.substring(0, 2).toUpperCase() || "?";
+  const PALETTE = ["#1677ff", "#52c41a", "#fa8c16", "#722ed1", "#13c2c2", "#eb2f96"];
+  let h = 0;
+  for (let i = 0; i < (user?.username || "").length; i++) h = (user.username.charCodeAt(i)) + ((h << 5) - h);
+  const bgColor = PALETTE[Math.abs(h) % PALETTE.length];
+
+  return (
+    <Modal
+      open={open}
+      title="Edit Profile"
+      onOk={handleOk}
+      onCancel={onClose}
+      confirmLoading={saving}
+      okText="Save"
+      destroyOnClose
+      width={400}
+    >
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "16px 0 8px" }}>
+        <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarFile}>
+          <Tooltip title="Upload photo">
+            <div style={{ position: "relative", display: "inline-block", cursor: "pointer" }}>
+              {avatarPreview
+                ? <Avatar size={72} src={avatarPreview} />
+                : <Avatar size={72} style={{ backgroundColor: bgColor, fontSize: 26, fontWeight: 700 }}>{initials}</Avatar>
+              }
+              <div style={{
+                position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(0,0,0,0.4)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                opacity: 0, transition: "opacity 0.2s", color: "#fff", fontSize: 18,
+              }}
+                className="profile-avatar-overlay"
+              >
+                <CameraOutlined />
+              </div>
+            </div>
+          </Tooltip>
+        </Upload>
+        {avatarPreview && (
+          <Button size="small" type="text" danger onClick={() => setAvatarPreview(null)}>
+            Remove photo
+          </Button>
+        )}
+      </div>
+      <Form form={form} layout="vertical">
+        <Form.Item name="display_name" label="Display Name" extra="Shown in the sidebar. Falls back to First + Last name, then login ID.">
+          <Input prefix={<UserOutlined />} placeholder="Your display name" />
+        </Form.Item>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Signed in as <strong>{user?.username}</strong>
+        </Text>
+      </Form>
+    </Modal>
+  );
+}
+
+function ErrorFallback({ error, onReset }) {
+  const navigate = useNavigate();
+  const isDev = typeof import.meta !== "undefined" && import.meta.env?.DEV;
+
+  const handleGoHome = () => {
+    onReset();
+    navigate("/");
+  };
+
+  return (
+    <div className="app-error-boundary">
+      <div className="app-error-card">
+        <div className="app-error-icon-wrap">
+          <WarningFilled className="app-error-icon" />
+        </div>
+        <Title level={3} className="app-error-title">Something went wrong</Title>
+        <Text type="secondary" className="app-error-message">
+          {error?.message || "An unexpected error occurred in this page."}
+        </Text>
+        {isDev && error?.stack && (
+          <details className="app-error-stack">
+            <summary>Stack trace</summary>
+            <pre>{error.stack}</pre>
+          </details>
+        )}
+        <div className="app-error-actions">
+          <Button icon={<ReloadOutlined />} onClick={onReset} size="large">
+            Try again
+          </Button>
+          <Button type="primary" icon={<DashboardOutlined />} onClick={handleGoHome} size="large">
+            Go to Dashboard
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("[AppLayout ErrorBoundary]", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <ErrorFallback
+          error={this.state.error}
+          onReset={() => this.setState({ hasError: false, error: null })}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const { Header, Sider, Content } = Layout;
 
-const menuItems = [
+const ROUTE_ICONS = {
+  DashboardOutlined:    <DashboardOutlined />,
+  UploadOutlined:       <UploadOutlined />,
+  FileTextOutlined:     <FileTextOutlined />,
+  ApartmentOutlined:    <ApartmentOutlined />,
+  ThunderboltOutlined:  <ThunderboltOutlined />,
+  DeploymentUnitOutlined: <DeploymentUnitOutlined />,
+  SettingOutlined:      <SettingOutlined />,
+};
+
+// Static fallback — replaced by dynamic build from RBAC in AppLayout component
+const _staticMenuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "Dashboard" },
   { key: "/upload", icon: <UploadOutlined />, label: "Upload" },
   { key: "/documents", icon: <FileTextOutlined />, label: "Documents" },
-  { key: "/json-extractor", icon: <ApiOutlined />, label: "JSON Extractor" },
+  { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
+  { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
+  { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
 ];
 
 const breadcrumbConfig = {
@@ -27,16 +255,391 @@ const breadcrumbConfig = {
   "/upload": { title: "Upload", icon: <UploadOutlined /> },
   "/documents": { title: "Documents", icon: <FileTextOutlined /> },
   "/viewer": { title: "Document Viewer", icon: <FileTextOutlined /> },
-  "/json-extractor": { title: "JSON Extractor", icon: <ApiOutlined /> },
+  "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
+  "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
+  "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
+  "/admin":     { title: "Admin Panel",        icon: <SettingOutlined /> },
+  "/no-access": { title: "Access Denied",      icon: <SettingOutlined /> },
 };
 
+function getFileIcon(fileName = "") {
+  const ext = (fileName.split(".").pop() || "").toLowerCase();
+  if (ext === "pdf") return { icon: <FilePdfOutlined />, color: "#ff4d4f" };
+  if (["png", "jpg", "jpeg", "tiff", "tif", "bmp", "gif", "webp"].includes(ext))
+    return { icon: <FileImageOutlined />, color: "#13c2c2" };
+  if (["docx", "doc", "odt", "rtf"].includes(ext))
+    return { icon: <FileWordOutlined />, color: "#1890ff" };
+  if (["xlsx", "xls", "ods", "csv"].includes(ext))
+    return { icon: <FileExcelOutlined />, color: "#52c41a" };
+  if (["pptx", "ppt", "odp"].includes(ext))
+    return { icon: <FilePptOutlined />, color: "#fa8c16" };
+  if (ext === "txt") return { icon: <FileTextOutlined />, color: "#8c8c8c" };
+  return { icon: <FileOutlined />, color: "#8c8c8c" };
+}
+
+const STATUS_META = {
+  uploading:   { label: "Uploading",   color: "processing", stroke: "#1677ff" },
+  processing:  { label: "OCR",         color: "warning",    stroke: "#fa8c16" },
+  done:        { label: "Done",        color: "success",    stroke: "#52c41a" },
+  error:       { label: "Failed",      color: "error",      stroke: "#ff4d4f" },
+  interrupted: { label: "Interrupted", color: "default",    stroke: "#faad14" },
+};
+
+const NOTIF_ICON = {
+  success: <CheckCircleOutlined style={{ color: "#52c41a" }} />,
+  error:   <CloseCircleOutlined style={{ color: "#ff4d4f" }} />,
+  warning: <ExclamationCircleOutlined style={{ color: "#faad14" }} />,
+  info:    <BellOutlined style={{ color: "#1677ff" }} />,
+};
+
+function FloatingActions() {
+  const { isDark, toggleTheme } = useTheme();
+  const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  const [serverDocs, setServerDocs] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [dismissing, setDismissing] = useState(false);
+  const [dismissingNotifId, setDismissingNotifId] = useState(null);
+  const prevDocStatuses = useRef({});
+  const queue = useSelector((state) => state.upload?.queue ?? []);
+
+  const handleToggleTheme = async () => {
+    toggleTheme();
+    if (token) {
+      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {}
+    }
+  };
+
+  // Poll server docs + auto-create notifications when a doc becomes "completed"
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const docs = await getDocuments();
+        const active = docs.filter((d) => d.status === "processing" || d.status === "pending");
+        setServerDocs(active);
+
+        // Detect newly-completed docs and push a notification
+        if (token) {
+          for (const doc of docs) {
+            const prev = prevDocStatuses.current[doc.id];
+            if (prev && prev !== "completed" && doc.status === "completed") {
+              try {
+                await createNotification(token, {
+                  title: `"${doc.name}" processed`,
+                  message: "OCR completed successfully. Click to view.",
+                  type: "success",
+                  link_type: "document",
+                  link_id: doc.id,
+                });
+              } catch {}
+            }
+            prevDocStatuses.current[doc.id] = doc.status;
+          }
+          // Refresh notification list
+          const notifs = await getNotifications(token);
+          setNotifications(notifs);
+        }
+      } catch {}
+    };
+    poll();
+    const interval = setInterval(poll, 5000);
+    return () => clearInterval(interval);
+  }, [token]);
+
+  // Load notifications on mount / drawer open
+  useEffect(() => {
+    if (!token) return;
+    getNotifications(token).then(setNotifications).catch(() => {});
+  }, [token, drawerOpen]);
+
+  const handleDismissAll = async () => {
+    if (!token) return;
+    setDismissing(true);
+    try {
+      await dismissAllNotifications(token);
+      setNotifications([]);
+    } catch {} finally {
+      setDismissing(false);
+    }
+  };
+
+  const handleDismissNotif = async (e, notifId) => {
+    e.stopPropagation();
+    if (!token) return;
+    setDismissingNotifId(notifId);
+    try {
+      // Mark single notification read via read-all (server only supports read-all),
+      // then remove it locally for immediate feedback
+      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      // Fire-and-forget: mark all read on server (lightweight)
+      dismissAllNotifications(token).catch(() => {});
+    } finally {
+      setDismissingNotifId(null);
+    }
+  };
+
+  const handleNotifClick = (notif, closeDrawer) => {
+    if (notif.link_type === "document") {
+      navigate(`/viewer/${notif.link_id}`);
+      closeDrawer();
+    } else if (notif.link_type === "workflow_execution") {
+      // link_id = "workflowId:execId"
+      const [wfId] = (notif.link_id || "").split(":");
+      navigate(`/workflows${wfId ? `?wf=${wfId}` : ""}`);
+      closeDrawer();
+    } else if (notif.link_type === "upload") {
+      navigate("/upload");
+      closeDrawer();
+    }
+  };
+
+  // Separate upload queue
+  const activeQueue  = queue.filter((f) => f.status === "uploading" || f.status === "processing" || f.status === "interrupted");
+  const finishedQueue = queue.filter((f) => f.status === "done" || f.status === "error").slice(-6);
+
+  // Server docs not already in upload queue
+  const queueDocIds = new Set(queue.map((f) => f.documentId).filter(Boolean));
+  const orphanServerDocs = serverDocs.filter((d) => !queueDocIds.has(d.id));
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const totalActive = activeQueue.length + orphanServerDocs.length;
+  const badgeCount  = totalActive > 0 ? totalActive : (unreadCount > 0 ? unreadCount : 0);
+  const isSpinning  = totalActive > 0;
+
+  return (
+    <>
+      <div className="fab-group">
+        <Tooltip title="Activity &amp; Notifications" placement="left">
+          <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
+            <Button
+              className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+              shape="circle"
+              size="large"
+              type={isSpinning ? "primary" : "default"}
+              icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
+              onClick={() => setDrawerOpen(true)}
+            />
+          </Badge>
+        </Tooltip>
+        <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
+          <Button
+            className="fab-btn fab-theme-btn"
+            shape="circle"
+            size="large"
+            icon={isDark ? <BulbFilled /> : <BulbOutlined />}
+            onClick={handleToggleTheme}
+          />
+        </Tooltip>
+      </div>
+
+      <Drawer
+        title={
+          <div className="act-drawer-header">
+            <Space>
+              {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
+              <span>Activity</span>
+              {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
+            </Space>
+            <Space size={6}>
+              {finishedQueue.length > 0 && (
+                <Button size="small" icon={<DeleteOutlined />} onClick={() => dispatch(clearFinished())}>
+                  Clear uploads
+                </Button>
+              )}
+              {notifications.length > 0 && (
+                <Button size="small" danger icon={<DeleteOutlined />} loading={dismissing} onClick={handleDismissAll}>
+                  Dismiss all
+                </Button>
+              )}
+            </Space>
+          </div>
+        }
+        placement="right"
+        width={isMobile ? "100%" : 400}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        styles={{ body: { padding: "12px 16px" }, header: { padding: "12px 16px" } }}
+      >
+        {/* ── Active Upload Queue ── */}
+        {(activeQueue.length > 0 || finishedQueue.length > 0) && (
+          <>
+            <div className="act-section-title">
+              <UploadOutlined /> Uploads
+              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
+            </div>
+            <div className="act-list">
+              {[...activeQueue, ...finishedQueue].map((f) => {
+                const { icon, color } = getFileIcon(f.name);
+                const sm = STATUS_META[f.status] || { label: f.status, color: "default", stroke: "#8c8c8c" };
+                const showBar = f.status === "uploading" || f.status === "processing";
+                const isClickable = f.status === "done" && f.documentId;
+                const isDismissable = f.status === "done" || f.status === "error";
+                return (
+                  <div
+                    key={f.uid}
+                    className={`act-item${isClickable ? " act-item-link" : ""}`}
+                    onClick={isClickable ? () => { navigate(`/viewer/${f.documentId}`); setDrawerOpen(false); } : undefined}
+                  >
+                    <div className="act-item-icon" style={{ color, background: `${color}18` }}>{icon}</div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong ellipsis className="act-item-name" title={f.name}>{f.name}</Text>
+                        <Space size={4}>
+                          <Tag color={sm.color} className="act-item-tag">{sm.label}</Tag>
+                          {isDismissable && (
+                            <button
+                              className="act-dismiss-btn"
+                              title="Dismiss"
+                              onClick={(e) => { e.stopPropagation(); dispatch(removeFile(f.uid)); }}
+                            >×</button>
+                          )}
+                        </Space>
+                      </div>
+                      {f.error && <Text type="danger" className="act-item-sub"><ExclamationCircleOutlined /> {f.error}</Text>}
+                      {showBar && (
+                        <Progress percent={f.percent ?? 0} status="active" size="small" showInfo strokeColor={sm.stroke} className="act-item-progress" />
+                      )}
+                      {!showBar && !f.error && f.status === "done" && (
+                        <Text type="secondary" className="act-item-sub"><CheckCircleOutlined style={{ color: "#52c41a", marginRight: 4 }} />Completed — click to view</Text>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Server Processing (orphan docs) ── */}
+        {orphanServerDocs.length > 0 && (
+          <>
+            {(activeQueue.length > 0 || finishedQueue.length > 0) && <Divider style={{ margin: "12px 0" }} />}
+            <div className="act-section-title">
+              <SyncOutlined spin /> Server Processing
+              <Tag color="warning" style={{ marginLeft: 6 }}>{orphanServerDocs.length}</Tag>
+            </div>
+            <div className="act-list">
+              {orphanServerDocs.map((doc) => {
+                const { icon, color } = getFileIcon(doc.name);
+                return (
+                  <div key={doc.id} className="act-item">
+                    <div className="act-item-icon" style={{ color, background: `${color}18` }}>{icon}</div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong ellipsis className="act-item-name" title={doc.name}>{doc.name}</Text>
+                        <Tag color={doc.status === "processing" ? "processing" : "warning"} className="act-item-tag">{doc.status}</Tag>
+                      </div>
+                      <Text type="secondary" className="act-item-sub">{dayjs(doc.uploadedAt).fromNow()}</Text>
+                      <Progress percent={doc.status === "processing" ? 60 : 15} status="active" size="small" showInfo={false}
+                        strokeColor={doc.status === "processing" ? "#1677ff" : "#faad14"} className="act-item-progress" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Notifications ── */}
+        {notifications.length > 0 && (
+          <>
+            {(activeQueue.length > 0 || finishedQueue.length > 0 || orphanServerDocs.length > 0) && <Divider style={{ margin: "12px 0" }} />}
+            <div className="act-section-title">
+              <BellOutlined /> Notifications
+              {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+            </div>
+            <div className="act-list">
+              {notifications.map((n) => {
+                const hasLink = n.link_type;
+                return (
+                  <div
+                    key={n.id}
+                    className={`act-item${!n.is_read ? " act-item-unread" : ""}${hasLink ? " act-item-link" : ""}`}
+                    onClick={hasLink ? () => handleNotifClick(n, () => setDrawerOpen(false)) : undefined}
+                  >
+                    <div className="act-item-icon" style={{
+                      background: n.type === "success" ? "#f6ffed" : n.type === "error" ? "#fff1f0" : n.type === "warning" ? "#fffbe6" : "#e6f4ff",
+                    }}>
+                      {NOTIF_ICON[n.type] || NOTIF_ICON.info}
+                    </div>
+                    <div className="act-item-body">
+                      <div className="act-item-row">
+                        <Text strong className="act-item-name">{n.title}</Text>
+                        <Space size={4}>
+                          {!n.is_read && <span className="act-unread-dot" />}
+                          <button
+                            className="act-dismiss-btn"
+                            title="Dismiss"
+                            onClick={(e) => handleDismissNotif(e, n.id)}
+                          >×</button>
+                        </Space>
+                      </div>
+                      {n.message && <Text type="secondary" className="act-item-sub">{n.message}</Text>}
+                      <Text type="secondary" className="act-item-sub">{dayjs(n.created_at).fromNow()}</Text>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {/* ── Empty state ── */}
+        {activeQueue.length === 0 && finishedQueue.length === 0 && orphanServerDocs.length === 0 && notifications.length === 0 && (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<Text type="secondary">No activity yet</Text>} style={{ margin: "40px 0" }} />
+        )}
+      </Drawer>
+    </>
+  );
+}
+
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, token, signOut, refreshUser } = useAuth();
+  const { isDark, setTheme } = useTheme();
+  const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
-  // Poll health every 60 seconds
+  // Build sidebar menu items dynamically from RBAC-allowed routes
+  const menuItems =
+    allowedRoutes.length > 0
+      ? allowedRoutes.map((r) => ({
+          key: r.path,
+          icon: ROUTE_ICONS[r.icon] ?? <FileTextOutlined />,
+          label: r.label,
+        }))
+      : _staticMenuItems; // fallback while routes are loading
+
+  useEffect(() => {
+    if (!token) return;
+    getUserPreferences(token)
+      .then((prefs) => {
+        if (prefs?.theme) setTheme(prefs.theme === "dark");
+        if (prefs?.sidebar_collapsed !== undefined) setCollapsed(prefs.sidebar_collapsed);
+      })
+      .catch(() => {});
+
+  }, [token]);
+
+  const saveCollapsed = useCallback((next) => {
+    setCollapsed(next);
+    if (!token) return;
+    setUserPreferences(token, { sidebar_collapsed: next }).catch(() => {});
+  }, [token]);
+
   useEffect(() => {
     const fetchHealth = async () => {
       const result = await checkHealth();
@@ -47,7 +650,6 @@ export default function AppLayout() {
     return () => clearInterval(interval);
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
@@ -65,13 +667,19 @@ export default function AppLayout() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [navigate]);
 
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+
   const getBreadcrumbs = () => {
     const paths = location.pathname.split("/").filter(Boolean);
     const items = [
       {
         title: (
           <Link to="/">
-            <DashboardOutlined style={{ marginRight: 4 }} />
+            <DashboardOutlined className="u-mr-4" />
             Home
           </Link>
         ),
@@ -88,7 +696,7 @@ export default function AppLayout() {
       items.push({
         title: (
           <Link to={currentPath}>
-            {icon && <span style={{ marginRight: 4 }}>{icon}</span>}
+            {icon && <span className="u-mr-4">{icon}</span>}
             {title}
           </Link>
         ),
@@ -104,65 +712,72 @@ export default function AppLayout() {
       : `/${location.pathname.split("/")[1]}`;
 
   return (
+    <>
+    <div
+      className={`sider-overlay${isMobile && !collapsed ? ' visible' : ''}`}
+      onClick={() => saveCollapsed(true)}
+    />
     <Layout className="app-layout">
       <Sider
-        trigger={null}
         collapsible
         collapsed={collapsed}
+        onCollapse={saveCollapsed}
         className="app-sider"
         theme="dark"
         width={220}
         breakpoint="lg"
-        collapsedWidth={window.innerWidth < 768 ? 0 : 80}
+        collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
-          if (broken && window.innerWidth < 768) {
-            setCollapsed(true);
-          }
+          setIsMobile(broken);
+          if (broken) saveCollapsed(true);
         }}
       >
-        {/* Enhanced Logo */}
+
         <div className="app-logo-enhanced">
           <div className="app-logo-icon">
             <FileTextOutlined />
           </div>
           {!collapsed && (
-            <div>
+            <div className="app-logo-text-wrap">
               <div className="app-logo-text">OCR System</div>
               <div className="app-version-badge">v1.0.0</div>
             </div>
           )}
+
+          {isMobile && !collapsed && (
+            <Button
+              type="text"
+              icon={<MenuFoldOutlined />}
+              onClick={() => saveCollapsed(true)}
+              className="u-ui-2"
+            />
+          )}
         </div>
 
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          onClick={(e) => navigate(e.key)}
-          items={menuItems}
-          style={{ borderRight: "none", flex: 1 }}
-        />
+        <div className="sider-menu-wrapper">
+          <Menu
+            theme="dark"
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            onClick={(e) => { navigate(e.key); if (isMobile) saveCollapsed(true); }}
+            items={menuItems}
+            className="u-bdr-none"
+          />
+        </div>
 
-        {/* Sidebar Footer - Health Status */}
-        {!collapsed && (
-          <div className="sider-footer">
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              <CloudServerOutlined style={{ fontSize: 12 }} />
-              <span
-                className={`health-dot ${
-                  health?.status === "healthy"
-                    ? "online"
-                    : health === null
-                      ? "checking"
-                      : "offline"
-                }`}
-              />
+        <div className="sider-footer">
+          <div className="sider-footer-inner">
+            <CloudServerOutlined className="u-sider-footer" />
+            <span
+              className={`health-dot ${
+                health?.status === "healthy"
+                  ? "online"
+                  : health === null
+                    ? "checking"
+                    : "offline"
+              }`}
+            />
+            {!collapsed && (
               <span>
                 {health?.status === "healthy"
                   ? "Engine Online"
@@ -170,56 +785,143 @@ export default function AppLayout() {
                     ? "Checking..."
                     : "Engine Offline"}
               </span>
-            </div>
+            )}
           </div>
-        )}
+
+          <div className="sider-user-row">
+            <Tooltip title={collapsed ? (
+              user?.display_name ||
+              [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+              user?.username ||
+              "Profile"
+            ) : "Edit profile"} placement="right">
+              <button
+                type="button"
+                className="sider-avatar sider-avatar--btn"
+                onClick={() => setProfileOpen(true)}
+                aria-label="Edit profile"
+              >
+                {user?.avatar_data
+                  ? <Avatar size={26} src={user.avatar_data} style={{ flexShrink: 0 }} />
+                  : <span className="sider-avatar-icon">
+                      {activeRole === "admin" ? <CrownOutlined /> : <UserOutlined />}
+                    </span>
+                }
+              </button>
+            </Tooltip>
+            {!collapsed && (
+              <span className="sider-username">
+                {user?.display_name ||
+                  [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+                  user?.username ||
+                  "—"}
+              </span>
+            )}
+            <Tooltip title="Sign out" placement="right">
+              <Button
+                type="text"
+                size="small"
+                icon={<LogoutOutlined />}
+                onClick={signOut}
+                className="u-ui-1"
+              />
+            </Tooltip>
+          </div>
+
+          {roles.length > 1 && (
+            <div className="sider-role-switcher">
+              {roles.map((r) => {
+                const isActive = r === activeRole;
+                return (
+                  <Tooltip
+                    key={r}
+                    title={collapsed ? (r === "admin" ? "Admin mode" : "User mode") : undefined}
+                    placement="right"
+                  >
+                    <button
+                      type="button"
+                      className={`sider-role-pill sider-role-pill--${r}${isActive ? " active" : ""}`}
+                      onClick={() => !isActive && switchRole(r)}
+                      disabled={loadingRoutes}
+                      aria-pressed={isActive}
+                    >
+                      {r === "admin" ? <CrownOutlined /> : <TeamOutlined />}
+                      {!collapsed && <span>{r === "admin" ? "Admin" : "User"}</span>}
+                      {loadingRoutes && isActive && (
+                        <SyncOutlined spin style={{ fontSize: 9, marginLeft: 2 }} />
+                      )}
+                    </button>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </Sider>
 
       <Layout
-        className="app-layout-main"
-        style={{ 
-          marginLeft: window.innerWidth >= 768 ? (collapsed ? 80 : 220) : 0, 
-          transition: "all 0.2s" 
-        }}
+        className={`app-layout-main u-app-layout-main${isMobile ? " app-layout-mobile" : ""}${collapsed ? " app-layout-collapsed" : ""}`}
+        style={{ marginLeft: isMobile ? 0 : collapsed ? 80 : 220 }}
       >
-        <Header className="app-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <Header className={`app-header${isMobile ? " app-header-mobile" : ""}`}>
+          <div className="u-app-header">
             <Button
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed(!collapsed)}
+              onClick={() => saveCollapsed(!collapsed)}
             />
-            <Breadcrumb items={getBreadcrumbs()} />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Tooltip
-              title={
-                <div style={{ fontSize: 12 }}>
-                  <div>
-                    <strong>Keyboard Shortcuts</strong>
+          <div className="app-header-logo">
+            <SingularitySVG
+              className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
+            />
+          </div>
+
+          <div className="u-ui">
+            {!isMobile && (
+              <Tooltip
+                title={
+                  <div className="u-fs-12">
+                    <div>
+                      <strong>Keyboard Shortcuts</strong>
+                    </div>
+                    <div className="u-mt-4">
+                      <code>Ctrl+U</code> Upload document
+                      <br />
+                      <code>Ctrl+D</code> Go to Documents
+                    </div>
                   </div>
-                  <div style={{ marginTop: 4 }}>
-                    <code>Ctrl+U</code> Upload document
-                    <br />
-                    <code>Ctrl+D</code> Go to Documents
-                  </div>
-                </div>
-              }
-            >
-              <Button
-                type="text"
-                icon={<QuestionCircleOutlined />}
-                style={{ color: "#999" }}
-              />
-            </Tooltip>
+                }
+              >
+                <Button
+                  type="text"
+                  icon={<QuestionCircleOutlined />}
+                  className="app-header-icon-btn"
+                />
+              </Tooltip>
+            )}
           </div>
         </Header>
 
         <Content className="app-content">
-          <Outlet />
+          <div className="app-breadcrumb-bar">
+            <Breadcrumb items={getBreadcrumbs()} />
+          </div>
+          <ErrorBoundary key={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </Content>
       </Layout>
     </Layout>
+    <FloatingActions />
+    <ProfileModal
+      open={profileOpen}
+      onClose={() => setProfileOpen(false)}
+      user={user}
+      token={token}
+      refreshUser={refreshUser}
+    />
+  </>
   );
 }

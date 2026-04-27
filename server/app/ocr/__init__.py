@@ -1,4 +1,4 @@
-# OCR Engine Module
+
 from .engine import (
     run_ocr,
     ocr_image,

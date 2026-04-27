@@ -1,25 +1,17 @@
-/**
- * Document Service - Connects to FastAPI Backend OCR Engine
- */
+import { decryptEnvelope, encryptedFetch, getSessionId, initSession } from "../utils/crypto";
 
 const API_BASE = "/api";
 
-/**
- * Upload a document to the OCR engine
- * @param {File} file - The file to upload
- * @param {function} onProgress - Progress callback (0-100)
- * @returns {Promise<{id: string, name: string, status: string}>}
- */
 const _pollStatus = (id, onProgress) =>
   new Promise((resolve, reject) => {
-    const INTERVAL = 2000;
-    const TIMEOUT = 300000; // 5-minute hard cap
+    const INTERVAL = 800;
+    const TIMEOUT = 300000; 
     const start = Date.now();
     let pct = 55;
 
     const tick = async () => {
       try {
-        const res = await fetch(`${API_BASE}/document/${id}`);
+        const res = await encryptedFetch(`${API_BASE}/document/${id}`);
         if (!res.ok) throw new Error("Status check failed");
         const doc = await res.json();
 
@@ -29,7 +21,7 @@ const _pollStatus = (id, onProgress) =>
         } else if (doc.status === "failed") {
           reject(new Error(doc.error || "OCR processing failed"));
         } else {
-          // Still processing — nudge progress bar
+
           pct = Math.min(pct + 5, 90);
           onProgress?.(pct);
           if (Date.now() - start > TIMEOUT) {
@@ -43,10 +35,13 @@ const _pollStatus = (id, onProgress) =>
       }
     };
 
-    setTimeout(tick, INTERVAL);
+    tick();
   });
 
-export const uploadDocument = async (file, onProgress) => {
+export const uploadDocument = async (file, onProgress, onFileCreated) => {
+
+  await initSession();
+
   const formData = new FormData();
   formData.append("file", file);
 
@@ -55,18 +50,24 @@ export const uploadDocument = async (file, onProgress) => {
 
     xhr.upload.addEventListener("progress", (e) => {
       if (e.lengthComputable && onProgress) {
-        // First 50% = upload transfer
+
         const percent = Math.round((e.loaded / e.total) * 50);
         onProgress(percent);
       }
     });
 
-    xhr.addEventListener("load", () => {
+    xhr.addEventListener("load", async () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
-          const result = JSON.parse(xhr.responseText);
-          onProgress?.(52); // file received — OCR starting
-          resolve(result);
+          let parsed = JSON.parse(xhr.responseText);
+
+          if (parsed.encrypted) {
+            parsed = await decryptEnvelope(parsed);
+          }
+          onProgress?.(52); 
+
+          onFileCreated?.(parsed.id);
+          resolve(parsed);
         } catch {
           reject(new Error("Invalid response from server"));
         }
@@ -85,10 +86,15 @@ export const uploadDocument = async (file, onProgress) => {
     });
 
     xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
+
+    const sid = getSessionId();
+    if (sid) xhr.setRequestHeader("X-Session-Id", sid);
+
+    const authToken = sessionStorage.getItem("auth_token");
+    if (authToken) xhr.setRequestHeader("Authorization", `Bearer ${authToken}`);
     xhr.send(formData);
   });
 
-  // If OCR is running in the background, poll until done (50→100%)
   if (uploadResult.status === "processing" || uploadResult.status === "pending") {
     return _pollStatus(uploadResult.id, onProgress);
   }
@@ -102,18 +108,17 @@ export const uploadDocument = async (file, onProgress) => {
   };
 };
 
-/**
- * Get all documents from the server
- * @returns {Promise<Array>} List of documents
- */
+export const pollDocumentStatus = (id, onProgress) =>
+  _pollStatus(id, onProgress);
+
 export const getDocuments = async () => {
   try {
-    const response = await fetch(`${API_BASE}/documents`);
+    const response = await encryptedFetch(`${API_BASE}/documents`);
     if (!response.ok) {
       throw new Error("Failed to fetch documents");
     }
     const data = await response.json();
-    // Convert server format to frontend format
+
     return data.documents.map((doc) => ({
       id: doc.id,
       name: doc.name,
@@ -123,7 +128,7 @@ export const getDocuments = async () => {
       status: doc.status,
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
-      preview: `${API_BASE}/file/${doc.id}`,
+
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);
@@ -131,14 +136,9 @@ export const getDocuments = async () => {
   }
 };
 
-/**
- * Get a single document by ID
- * @param {string} id - Document ID
- * @returns {Promise<Object|null>} Document object or null
- */
 export const getDocument = async (id) => {
   try {
-    const response = await fetch(`${API_BASE}/document/${id}`);
+    const response = await encryptedFetch(`${API_BASE}/document/${id}`);
     if (!response.ok) {
       return null;
     }
@@ -160,32 +160,22 @@ export const getDocument = async (id) => {
   }
 };
 
-/**
- * Get file URL for viewing
- * @param {string} id - Document ID
- * @returns {string} File URL
- */
-export const getFileUrl = (id) => {
-  return `${API_BASE}/file/${id}`;
+export const fetchDocumentFile = async (id) => {
+  const response = await encryptedFetch(`${API_BASE}/file/${id}`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch file (${response.status})`);
+  }
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 };
 
-/**
- * Get file content URL (for backward compatibility)
- * @param {string} id - Document ID
- * @returns {string} File URL
- */
-export const getFileContent = (id) => {
-  return `${API_BASE}/file/${id}`;
-};
+export const getFileUrl = fetchDocumentFile;
 
-/**
- * Get OCR text for a document
- * @param {string} id - Document ID
- * @returns {Promise<{data: {text: string, status: string}}>}
- */
+export const getFileContent = fetchDocumentFile;
+
 export const getOCR = async (id) => {
   try {
-    const response = await fetch(`${API_BASE}/ocr/${id}`);
+    const response = await encryptedFetch(`${API_BASE}/ocr/${id}`);
     const data = await response.json();
     return {
       data: {
@@ -207,14 +197,8 @@ export const getOCR = async (id) => {
   }
 };
 
-/**
- * Reprocess OCR for a document
- * @param {string} id - Document ID
- * @param {string} lang - Language code (default: 'eng')
- * @returns {Promise<{text: string, status: string}>}
- */
 export const reprocessOCR = async (id, lang = "eng") => {
-  const response = await fetch(`${API_BASE}/ocr/${id}/reprocess?lang=${lang}`, {
+  const response = await encryptedFetch(`${API_BASE}/ocr/${id}/reprocess?lang=${lang}`, {
     method: "POST",
   });
 
@@ -226,13 +210,8 @@ export const reprocessOCR = async (id, lang = "eng") => {
   return response.json();
 };
 
-/**
- * Delete a document
- * @param {string} id - Document ID
- * @returns {Promise<void>}
- */
 export const deleteDocument = async (id) => {
-  const response = await fetch(`${API_BASE}/document/${id}`, {
+  const response = await encryptedFetch(`${API_BASE}/document/${id}`, {
     method: "DELETE",
   });
 
@@ -242,22 +221,13 @@ export const deleteDocument = async (id) => {
   }
 };
 
-/**
- * Bulk delete documents
- * @param {Array<string>} ids - Array of document IDs
- * @returns {Promise<void>}
- */
 export const bulkDeleteDocuments = async (ids) => {
   await Promise.all(ids.map((id) => deleteDocument(id)));
 };
 
-/**
- * Get available OCR languages
- * @returns {Promise<Array<string>>}
- */
 export const getLanguages = async () => {
   try {
-    const response = await fetch(`${API_BASE}/languages`);
+    const response = await encryptedFetch(`${API_BASE}/languages`);
     const data = await response.json();
     return data.languages || [];
   } catch (error) {
@@ -266,25 +236,15 @@ export const getLanguages = async () => {
   }
 };
 
-/**
- * Check server health
- * @returns {Promise<{status: string, tesseract_installed: boolean}>}
- */
 export const checkHealth = async () => {
   try {
-    const response = await fetch(`${API_BASE}/health`);
+    const response = await fetch(`${API_BASE}/health`); 
     return response.json();
   } catch {
     return { status: "offline", tesseract_installed: false };
   }
 };
 
-/**
- * Save annotations for a document (stored locally)
- * @param {string} docId - Document ID
- * @param {Object} annotations - Annotations data
- * @returns {{success: boolean}}
- */
 export const saveAnnotations = (docId, annotations) => {
   try {
     localStorage.setItem(`annotations_${docId}`, JSON.stringify(annotations));
@@ -295,11 +255,6 @@ export const saveAnnotations = (docId, annotations) => {
   }
 };
 
-/**
- * Load annotations for a document (from local storage)
- * @param {string} docId - Document ID
- * @returns {Object|null} Annotations or null
- */
 export const loadAnnotations = (docId) => {
   try {
     const saved = localStorage.getItem(`annotations_${docId}`);
@@ -310,11 +265,6 @@ export const loadAnnotations = (docId) => {
   }
 };
 
-/**
- * Get recent documents
- * @param {number} limit - Number of documents to return
- * @returns {Promise<Array>}
- */
 export const getRecentDocuments = async (limit = 5) => {
   const documents = await getDocuments();
   return [...documents]
@@ -322,10 +272,6 @@ export const getRecentDocuments = async (limit = 5) => {
     .slice(0, limit);
 };
 
-/**
- * Get document statistics
- * @returns {Promise<Object>}
- */
 export const getDocumentStats = async () => {
   const documents = await getDocuments();
   const total = documents.length;
@@ -368,29 +314,188 @@ export const getDocumentStats = async () => {
   };
 };
 
-export const extractData = async (documentId, sections, lang = 'eng') => {
-  try {
-    const response = await fetch(`${API_BASE}/extract/${documentId}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        sections,
-        lang,
-      }),
-    });
+export const getSchemas = async () => {
+  const res = await encryptedFetch(`${API_BASE}/schemas`);
+  if (!res.ok) throw new Error("Failed to fetch schemas");
+  return res.json(); 
+};
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Failed to extract data');
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Error extracting data:', error);
-    throw error;
+export const saveSchema = async (docType, schema) => {
+  const res = await encryptedFetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(schema),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to save schema");
   }
+  return res.json();
+};
+
+export const deleteSchema = async (docType) => {
+  const res = await encryptedFetch(`${API_BASE}/schemas/${encodeURIComponent(docType)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete schema");
+  }
+  return res.json();
+};
+
+export const postProcessText = async (text, documentType = null) => {
+  const body = { text };
+  if (documentType) body.document_type = documentType;
+  const res = await encryptedFetch(`${API_BASE}/postprocess`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Post-processing failed");
+  }
+  return res.json(); 
+};
+
+export const reloadSchemas = async () => {
+  const res = await encryptedFetch(`${API_BASE}/schemas/reload`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to reload schemas");
+  return res.json();
+};
+
+export const postProcessDocument = async (documentId, documentType = null) => {
+  const params = documentType ? `?document_type=${encodeURIComponent(documentType)}` : "";
+  const res = await encryptedFetch(`${API_BASE}/postprocess/${documentId}${params}`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Post-processing failed");
+  }
+  return res.json();
+};
+
+export const getRules = async (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
+  ).toString();
+  const res = await encryptedFetch(`${API_BASE}/rules${qs ? `?${qs}` : ""}`);
+  if (!res.ok) throw new Error("Failed to fetch rules");
+  return res.json(); 
+};
+
+export const createRule = async (rule) => {
+  const res = await encryptedFetch(`${API_BASE}/rules`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(rule),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create rule");
+  }
+  return res.json();
+};
+
+export const updateRule = async (id, updates) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update rule");
+  }
+  return res.json();
+};
+
+export const deleteRule = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete rule");
+  }
+};
+
+export const toggleRule = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/${encodeURIComponent(id)}/toggle`, {
+    method: "PATCH",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to toggle rule");
+  }
+  return res.json(); 
+};
+
+export const seedGuidelines = async () => {
+  const res = await encryptedFetch(`${API_BASE}/rules/seed/guidelines`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed guidelines");
+  }
+  return res.json(); 
+};
+
+export const softDeleteDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/doctype/${encodeURIComponent(docType)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete doc type rules");
+  }
+  return res.json(); 
+};
+
+export const getDeletedRules = async (docType = null) => {
+  const qs = docType ? `?doc_type=${encodeURIComponent(docType)}` : "";
+  const res = await encryptedFetch(`${API_BASE}/rules/bin${qs}`);
+  if (!res.ok) throw new Error("Failed to fetch recycle bin");
+  return res.json(); 
+};
+
+export const restoreDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/bin/${encodeURIComponent(docType)}/restore`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to restore doc type");
+  }
+  return res.json(); 
+};
+
+export const purgeDocType = async (docType) => {
+  const res = await encryptedFetch(
+    `${API_BASE}/rules/bin/${encodeURIComponent(docType)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to purge doc type");
+  }
+  return res.json(); 
+};
+
+export const testRules = async ({ document_type, extracted_fields, mode = "FIRST_MATCH", conflict_strategy = "PRIORITY_BASED" }) => {
+  const res = await encryptedFetch(`${API_BASE}/rules/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_type, extracted_fields, mode, conflict_strategy }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to test rules");
+  }
+  return res.json();
 };
 
 export default {
@@ -409,5 +514,157 @@ export default {
   getDocumentStats,
   saveAnnotations,
   loadAnnotations,
-  extractData,
+  getSchemas,
+  saveSchema,
+  deleteSchema,
+  reloadSchemas,
+  postProcessText,
+  postProcessDocument,
+  getRules,
+  createRule,
+  updateRule,
+  deleteRule,
+  toggleRule,
+  testRules,
+  seedGuidelines,
+  softDeleteDocType,
+  getDeletedRules,
+  restoreDocType,
+  purgeDocType,
+};
+
+export const getWorkflows = async (params = {}) => {
+  const qs = new URLSearchParams(
+    Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
+  ).toString();
+  const res = await encryptedFetch(`${API_BASE}/workflows${qs ? `?${qs}` : ""}`);
+  if (!res.ok) throw new Error("Failed to fetch workflows");
+  return res.json();
+};
+
+export const getWorkflow = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new Error("Workflow not found");
+  return res.json();
+};
+
+export const createWorkflow = async (workflow) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(workflow),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to create workflow");
+  }
+  return res.json();
+};
+
+export const updateWorkflow = async (id, updates) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update workflow");
+  }
+  return res.json();
+};
+
+export const deleteWorkflow = async (id) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to delete workflow");
+  }
+};
+
+export const executeWorkflow = async ({ workflow_id, definition, data = {}, username }) => {
+  const body = { workflow_id, definition, data };
+  if (username) body.username = username;
+  const res = await encryptedFetch(`${API_BASE}/workflows/execute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Workflow execution failed");
+  }
+  return res.json();
+};
+
+export const getWorkflowExecutions = async (workflowId) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/${encodeURIComponent(workflowId)}/executions`);
+  if (!res.ok) throw new Error("Failed to fetch executions");
+  return res.json();
+};
+
+export const getExecution = async (execId) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/executions/${encodeURIComponent(execId)}`);
+  if (!res.ok) throw new Error("Execution not found");
+  return res.json();
+};
+
+export const resumeExecution = async (execId, data = {}) => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/executions/${encodeURIComponent(execId)}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to resume execution");
+  }
+  return res.json();
+};
+
+export const seedDemoWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/demo`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed demo workflow");
+  }
+  return res.json();
+};
+
+export const seedFreddieMacWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/freddie-mac`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Freddie Mac workflow");
+  }
+  return res.json();
+};
+
+export const seedFannieMaeWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/fannie-mae`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Fannie Mae workflow");
+  }
+  return res.json();
+};
+
+export const seedResumeWorkflow = async () => {
+  const res = await encryptedFetch(`${API_BASE}/workflows/seed/resume`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed Resume Evaluation Pipeline");
+  }
+  return res.json();
+};
+
+export const seedResumeSchema = async () => {
+  const res = await encryptedFetch(`${API_BASE}/schemas/seed/resume`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to seed resume schema");
+  }
+  return res.json();
 };

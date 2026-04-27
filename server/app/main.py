@@ -1,509 +1,182 @@
 """
-FastAPI Server for OCR Document Processing
+FastAPI application entry point.
+
+All route logic lives in the routes/ package.  This file is intentionally
+kept thin: create the app, attach middleware, register routers, and handle
+the startup lifecycle event.
 """
-import os
-import uuid
-import shutil
-import json
-from datetime import datetime
-from pathlib import Path
-from typing import Optional
-
+import json as _json
 import threading
+from pathlib import Path
+from typing import cast
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body, BackgroundTasks
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response, StreamingResponse
 
-from .ocr import run_ocr, ocr_region, check_tesseract_installed, get_supported_languages
+from fastapi import Depends
 
-# Initialize FastAPI app
+from .auth import verify_token
+from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
+from .crypto import encrypt_for_session
+from .database import init_db
+from .ocr import check_tesseract_installed, get_supported_languages
+from .tasks import run_ocr_background
+from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
+from .routes import workflows as workflows_routes
+from .routes import admin_routes
+
+async def _require_auth(request: Request):
+    """FastAPI dependency — 401 unless a valid access token is present."""
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    try:
+        payload = verify_token(auth[len("Bearer "):].strip())
+    except Exception:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid or expired token.")
+    if payload.get("type") != "access":
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid token type.")
+
+class _EncryptResponseMiddleware(BaseHTTPMiddleware):
+    """Encrypt JSON API responses for clients that have established a session.
+
+    When a request carries an ``X-Session-Id`` header whose session is valid,
+    the JSON response body is replaced with:
+        { "encrypted": true, "iv": "<base64>", "ciphertext": "<base64>" }
+
+    Non-JSON responses (binary file downloads, health checks without a
+    session ID) are passed through unchanged.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        response = cast(StreamingResponse, await call_next(request))
+
+        session_id = request.headers.get("x-session-id")
+        if not session_id:
+            return response
+
+        content_type = response.headers.get("content-type", "")
+        if "application/json" not in content_type:
+            return response  
+
+        
+        body = b""
+        async for chunk in response.body_iterator:
+            if isinstance(chunk, bytes):
+                body += chunk
+            elif isinstance(chunk, memoryview):
+                body += bytes(chunk)
+            else:
+                body += chunk.encode()
+
+        encrypted = encrypt_for_session(session_id, body)
+        if encrypted is None:
+            
+            return Response(
+                content=body,
+                status_code=response.status_code,
+                media_type="application/json",
+                background=getattr(response, "background", None),
+            )
+
+        enc_body = _json.dumps({"encrypted": True, **encrypted}).encode()
+        return Response(
+            content=enc_body,
+            status_code=response.status_code,
+            media_type="application/json",
+            background=getattr(response, "background", None),
+        )
+
 app = FastAPI(
     title="OCR Document API",
     description="API for document upload and OCR processing using Tesseract",
-    version="1.0.0"
+    version="1.0.0",
 )
 
-# CORS configuration for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify exact origins
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Directory configuration
-BASE_DIR = Path(__file__).parent.parent
-UPLOAD_DIR = BASE_DIR / "uploads"
-RESULT_DIR = BASE_DIR / "results"
-METADATA_FILE = BASE_DIR / "documents.json"
+app.add_middleware(_EncryptResponseMiddleware)
 
-# Supported file types
-SUPPORTED_EXTENSIONS = {
-    '.pdf': 'application/pdf',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.tiff': 'image/tiff',
-    '.tif': 'image/tiff',
-    '.gif': 'image/gif',
-    '.bmp': 'image/bmp',
-    '.webp': 'image/webp',
-    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-}
-
-# Create directories
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-RESULT_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def load_documents():
-    """Load document metadata from JSON file"""
-    if METADATA_FILE.exists():
-        with open(METADATA_FILE, 'r') as f:
-            return json.load(f)
-    return {}
-
-
-def save_documents(documents):
-    """Save document metadata to JSON file"""
-    with open(METADATA_FILE, 'w') as f:
-        json.dump(documents, f, indent=2)
-
-
-def get_file_extension(filename: str) -> str:
-    """Get file extension from filename"""
-    return Path(filename).suffix.lower()
-
-
-def format_file_size(size_bytes: int) -> str:
-    """Format file size to human readable string"""
-    if size_bytes < 1024:
-        return f"{size_bytes} B"
-    elif size_bytes < 1024 * 1024:
-        return f"{size_bytes / 1024:.1f} KB"
-    else:
-        return f"{size_bytes / (1024 * 1024):.1f} MB"
-
+app.include_router(auth_routes.router)                                            
+app.include_router(crypto_routes.router)                                          
+app.include_router(admin_routes.router,      dependencies=[Depends(_require_auth)])
+app.include_router(documents.router,   dependencies=[Depends(_require_auth)])
+app.include_router(ocr.router,         dependencies=[Depends(_require_auth)])
+app.include_router(aus.router,         dependencies=[Depends(_require_auth)])
+app.include_router(postprocess.router, dependencies=[Depends(_require_auth)])
+app.include_router(rules_routes.router,      dependencies=[Depends(_require_auth)])
+app.include_router(workflows_routes.router,  dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():
-    """Check Tesseract installation on startup and recover stuck documents."""
+    """Initialise the DB, log Tesseract status, and recover stuck documents."""
+    
+    try:
+        init_db()
+        print("[OK] Database initialised (ocr_engine.db)")
+    except Exception as exc:
+        print(f"[WARN] Database init failed: {exc}")
+
+    
     if check_tesseract_installed():
-        print("✓ Tesseract OCR is installed and ready")
         langs = get_supported_languages()
-        print(f"✓ Available languages: {', '.join(langs)}")
+        print(f"[OK] Tesseract ready - languages: {', '.join(langs)}")
     else:
-        print("⚠ WARNING: Tesseract OCR is not installed!")
-        print("  Please install from: https://github.com/UB-Mannheim/tesseract/wiki")
+        print("[WARN] Tesseract not installed. See: https://github.com/UB-Mannheim/tesseract/wiki")
 
-    # Re-queue any documents left in 'processing' from a previous crashed/reloaded run
-    documents = load_documents()
-    stuck = [doc for doc in documents.values() if doc.get("status") == "processing"]
+    
+    from .database import db_list_documents, db_enqueue_job, db_update_document
+    import threading as _threading
+
+    stuck = [d for d in db_list_documents() if d.get("status") == "processing"]
     if stuck:
-        print(f"↻ Recovering {len(stuck)} stuck document(s)...")
+        print(f"[INFO] Recovering {len(stuck)} stuck document(s)...")
         for doc in stuck:
-            file_path = Path(doc["file_path"])
-            if file_path.exists():
-                t = threading.Thread(
-                    target=_run_ocr_background,
-                    args=(doc["id"], file_path, file_path.suffix),
-                    daemon=True,
-                )
-                t.start()
-                print(f"  → Re-queued {doc['name']} ({doc['id']})")
-            else:
-                doc["status"] = "failed"
-                doc["error"] = "File missing after server restart"
-                documents[doc["id"]] = doc
-        save_documents(documents)
-
+            doc_id = doc["id"]
+            job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
+            _threading.Thread(
+                target=run_ocr_background,
+                args=(doc_id, job_id, doc.get("lang", "eng")),
+                daemon=True,
+            ).start()
+            print(f"  -> Re-queued {doc['name']} ({doc_id})")
 
 @app.get("/")
 async def root():
-    """Health check endpoint"""
+    """Basic liveness check."""
     return {
         "status": "running",
         "tesseract_installed": check_tesseract_installed(),
-        "supported_formats": list(SUPPORTED_EXTENSIONS.keys())
+        "supported_formats": list(SUPPORTED_EXTENSIONS),
     }
-
 
 @app.get("/health")
 async def health_check():
-    """Detailed health check"""
+    """Detailed health check including Tesseract and directory status."""
+    tesseract_ok = check_tesseract_installed()
     return {
         "status": "healthy",
         "tesseract": {
-            "installed": check_tesseract_installed(),
-            "languages": get_supported_languages() if check_tesseract_installed() else []
+            "installed": tesseract_ok,
+            "languages": get_supported_languages() if tesseract_ok else [],
         },
         "directories": {
             "uploads": UPLOAD_DIR.exists(),
-            "results": RESULT_DIR.exists()
-        }
+            "results": RESULT_DIR.exists(),
+        },
     }
-
-
-def _run_ocr_background(file_id: str, file_path: Path, ext: str):
-    """Run OCR in the background and update document metadata."""
-    documents = load_documents()
-    doc = documents.get(file_id)
-    if not doc:
-        return
-    try:
-        ocr_text = run_ocr(str(file_path))
-        result_path = RESULT_DIR / f"{file_id}.txt"
-        with open(result_path, "w", encoding="utf-8") as f:
-            f.write(ocr_text)
-        doc["status"] = "completed"
-        doc["ocr_result_path"] = str(result_path)
-    except Exception as e:
-        doc["status"] = "failed"
-        doc["error"] = str(e)
-        print(f"OCR background processing failed for {file_id}: {e}")
-    documents = load_documents()  # reload in case other writes happened
-    documents[file_id] = doc
-    save_documents(documents)
-
-
-@app.post("/upload")
-async def upload_file(background_tasks: BackgroundTasks, file: UploadFile = File(...), process_ocr: bool = Query(True)):
-    """
-    Upload a document for OCR processing
-    
-    Args:
-        file: The file to upload
-        process_ocr: Whether to immediately process OCR (default: True)
-    
-    Returns:
-        Document metadata including ID and OCR status
-    """
-    # Validate file type
-    ext = get_file_extension(file.filename)
-    if ext not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type: {ext}. Supported: {list(SUPPORTED_EXTENSIONS.keys())}"
-        )
-    
-    # Generate unique ID
-    file_id = str(uuid.uuid4())
-    
-    # Save file with original extension
-    file_path = UPLOAD_DIR / f"{file_id}{ext}"
-    
-    try:
-        # Save uploaded file
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        
-        # Get file size
-        file_size = file_path.stat().st_size
-        
-        # Create document metadata
-        doc_metadata = {
-            "id": file_id,
-            "name": file.filename,
-            "type": ext.lstrip('.'),
-            "mime_type": SUPPORTED_EXTENSIONS.get(ext, 'application/octet-stream'),
-            "size": format_file_size(file_size),
-            "size_bytes": file_size,
-            "status": "pending",
-            "uploaded_at": datetime.utcnow().isoformat() + "Z",
-            "file_path": str(file_path),
-        }
-        
-        # Kick off OCR in the background so the upload returns immediately
-        if process_ocr:
-            doc_metadata["status"] = "processing"
-            background_tasks.add_task(_run_ocr_background, file_id, file_path, ext)
-
-        # Save metadata
-        documents = load_documents()
-        documents[file_id] = doc_metadata
-        save_documents(documents)
-        
-        return {
-            "id": file_id,
-            "name": file.filename,
-            "status": doc_metadata["status"],
-            "size": doc_metadata["size"],
-            "url": f"/file/{file_id}",
-            "message": "File uploaded successfully"
-        }
-        
-    except Exception as e:
-        # Clean up on error
-        if file_path.exists():
-            file_path.unlink()
-        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
-
-
-@app.get("/documents")
-async def list_documents():
-    """Get list of all uploaded documents"""
-    documents = load_documents()
-    return {
-        "documents": list(documents.values()),
-        "total": len(documents)
-    }
-
-
-@app.get("/document/{doc_id}")
-async def get_document(doc_id: str):
-    """Get document metadata by ID"""
-    documents = load_documents()
-    if doc_id not in documents:
-        raise HTTPException(status_code=404, detail="Document not found")
-    return documents[doc_id]
-
-
-@app.get("/file/{doc_id}")
-async def get_file(doc_id: str):
-    """
-    Serve the uploaded file
-    """
-    documents = load_documents()
-    
-    if doc_id not in documents:
-        # Try to find file by ID pattern
-        for file_path in UPLOAD_DIR.glob(f"{doc_id}.*"):
-            if file_path.exists():
-                return FileResponse(
-                    file_path,
-                    filename=file_path.name,
-                    media_type=SUPPORTED_EXTENSIONS.get(file_path.suffix, 'application/octet-stream')
-                )
-        raise HTTPException(status_code=404, detail="File not found")
-    
-    doc = documents[doc_id]
-    file_path = Path(doc.get("file_path", ""))
-    
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File not found on disk")
-    
-    return FileResponse(
-        file_path,
-        filename=doc["name"],
-        media_type=doc.get("mime_type", 'application/octet-stream')
-    )
-
-
-@app.get("/ocr/{doc_id}")
-async def get_ocr_result(doc_id: str):
-    """
-    Get OCR text result for a document
-    """
-    # Try to read from result file
-    result_path = RESULT_DIR / f"{doc_id}.txt"
-    
-    if result_path.exists():
-        with open(result_path, "r", encoding="utf-8") as f:
-            text = f.read()
-        return {"text": text, "status": "completed"}
-    
-    # Check document status
-    documents = load_documents()
-    if doc_id in documents:
-        doc = documents[doc_id]
-        if doc["status"] == "failed":
-            return {"text": "", "status": "failed", "error": doc.get("error", "OCR processing failed")}
-        elif doc["status"] == "pending":
-            return {"text": "", "status": "pending", "message": "OCR not yet processed"}
-        elif doc["status"] == "processing":
-            return {"text": "", "status": "processing", "message": "OCR in progress"}
-    
-    raise HTTPException(status_code=404, detail="OCR result not found")
-
-
-@app.post("/ocr/{doc_id}/reprocess")
-async def reprocess_ocr(doc_id: str, lang: str = Query("eng")):
-    """
-    Reprocess OCR for a document
-    """
-    documents = load_documents()
-    
-    if doc_id not in documents:
-        raise HTTPException(status_code=404, detail="Document not found")
-    
-    doc = documents[doc_id]
-    file_path = Path(doc.get("file_path", ""))
-    
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="Original file not found")
-    
-    try:
-        # Process OCR
-        ocr_text = run_ocr(str(file_path), lang=lang)
-        
-        # Save result
-        result_path = RESULT_DIR / f"{doc_id}.txt"
-        with open(result_path, "w", encoding="utf-8") as f:
-            f.write(ocr_text)
-        
-        # Update metadata
-        doc["status"] = "completed"
-        doc["ocr_result_path"] = str(result_path)
-        doc.pop("error", None)
-        save_documents(documents)
-        
-        return {"text": ocr_text, "status": "completed"}
-        
-    except Exception as e:
-        doc["status"] = "failed"
-        doc["error"] = str(e)
-        save_documents(documents)
-        raise HTTPException(status_code=500, detail=f"OCR processing failed: {str(e)}")
-
-
-@app.delete("/document/{doc_id}")
-async def delete_document(doc_id: str):
-    """Delete a document and its OCR result"""
-    documents = load_documents()
-    
-    if doc_id not in documents:
-        raise HTTPException(status_code=404, detail="Document not found")
-    
-    doc = documents[doc_id]
-    
-    # Delete files
-    file_path = Path(doc.get("file_path", ""))
-    if file_path.exists():
-        file_path.unlink()
-    
-    result_path = RESULT_DIR / f"{doc_id}.txt"
-    if result_path.exists():
-        result_path.unlink()
-    
-    # Remove from metadata
-    del documents[doc_id]
-    save_documents(documents)
-    
-    return {"message": "Document deleted successfully"}
-
-
-@app.post("/extract/{doc_id}")
-async def extract_data(doc_id: str, extraction_data: dict = Body(...)):
-    """
-    Extract OCR text from specific coordinates in a document
-    
-    Request body should contain:
-    {
-        "sections": [
-            {
-                "name": "section_name",
-                "coordinates": {"x": 0, "y": 0, "width": 100, "height": 50},
-                "page": 1,
-                "children": [
-                    {
-                        "name": "field_name",
-                        "type": "text",
-                        "coordinates": {"x": 0, "y": 0, "width": 100, "height": 20},
-                        "page": 1
-                    }
-                ]
-            }
-        ],
-        "lang": "eng" (optional)
-    }
-    """
-    documents = load_documents()
-    
-    if doc_id not in documents:
-        raise HTTPException(status_code=404, detail="Document not found")
-    
-    doc = documents[doc_id]
-    file_path = UPLOAD_DIR / doc["filename"]
-    
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File not found")
-    
-    lang = extraction_data.get("lang", "eng")
-    sections = extraction_data.get("sections", [])
-    
-    result = {}
-    
-    try:
-        for section in sections:
-            if section.get("type") != "section":
-                continue
-                
-            section_name = section.get("name")
-            if not section_name:
-                continue
-            
-            section_data = {}
-            
-            if section.get("coordinates"):
-                section_data["_metadata"] = {
-                    "page": section.get("page", 1),
-                    "coordinates": section["coordinates"],
-                    "status": "extracted"
-                }
-            
-            children = section.get("children", [])
-            for child in children:
-                if child.get("type") == "section":
-                    continue
-                
-                field_name = child.get("name")
-                if not field_name:
-                    continue
-                
-                coords = child.get("coordinates")
-                page = child.get("page", 1)
-                
-                if coords and all(k in coords for k in ["x", "y", "width", "height"]):
-                    try:
-                        extracted_text = ocr_region(
-                            str(file_path),
-                            page,
-                            coords["x"],
-                            coords["y"],
-                            coords["width"],
-                            coords["height"],
-                            lang
-                        )
-                        
-                        section_data[field_name] = {
-                            "value": extracted_text.strip(),
-                            "type": child.get("type", "text"),
-                            "coordinates": coords,
-                            "page": page,
-                            "extractionMethod": "OCR"
-                        }
-                    except Exception as e:
-                        section_data[field_name] = {
-                            "value": "",
-                            "type": child.get("type", "text"),
-                            "coordinates": coords,
-                            "page": page,
-                            "error": str(e)
-                        }
-            
-            result[section_name] = section_data
-        
-        return {
-            "document_id": doc_id,
-            "document_name": doc["name"],
-            "extracted_data": result
-        }
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
-
-
-@app.get("/languages")
-async def get_languages():
-    """Get available OCR languages"""
-    if check_tesseract_installed():
-        return {"languages": get_supported_languages()}
-    return {"languages": [], "error": "Tesseract not installed"}
-
 
 if __name__ == "__main__":
     import uvicorn

@@ -52,12 +52,12 @@ export default function ViewerToolbar({
   scale,
   currentPage,
   totalPages,
-  // rotation, // Available for future use
+
   annotationMode,
   thumbnailsVisible,
   onZoomIn,
   onZoomOut,
-  // onZoomReset, // Available for future use
+
   onFitWidth,
   onFitPage,
   onScaleChange,
@@ -89,7 +89,6 @@ export default function ViewerToolbar({
     }
   };
 
-  // Update page input when currentPage changes
   if (pageInput !== currentPage && document.activeElement?.type !== "number") {
     setPageInput(currentPage);
   }
@@ -116,7 +115,7 @@ export default function ViewerToolbar({
 
   return (
     <div className="viewer-toolbar">
-      {/* Left: Thumbnails Toggle & Page Navigation */}
+
       <Space size="small">
         <Tooltip
           title={thumbnailsVisible ? "Hide thumbnails" : "Show thumbnails"}
@@ -150,9 +149,9 @@ export default function ViewerToolbar({
             onChange={handlePageInputChange}
             onBlur={handlePageInputBlur}
             onKeyDown={handlePageInputKeyDown}
-            style={{ width: 50 }}
+            className="u-w-50"
           />
-          <span style={{ color: "#666" }}>/ {totalPages}</span>
+          <span className="u-c-666">/ {totalPages}</span>
         </Space>
 
         <Tooltip title="Next page (→)">
@@ -165,7 +164,6 @@ export default function ViewerToolbar({
         </Tooltip>
       </Space>
 
-      {/* Center: Zoom Controls */}
       <Space size="small">
         <Tooltip title="Zoom out (Ctrl+-)">
           <Button
@@ -182,7 +180,7 @@ export default function ViewerToolbar({
           step={0.05}
           value={scale}
           onChange={onScaleChange}
-          style={{ width: 100 }}
+          className="u-w-100"
           tooltip={{ formatter: (v) => `${Math.round(v * 100)}%` }}
         />
 
@@ -205,7 +203,7 @@ export default function ViewerToolbar({
           }}
           trigger={["click"]}
         >
-          <Button size="small" style={{ minWidth: 60 }}>
+          <Button size="small" className="u-minw-60">
             {Math.round(scale * 100)}%
           </Button>
         </Dropdown>
@@ -225,7 +223,6 @@ export default function ViewerToolbar({
         </Tooltip>
       </Space>
 
-      {/* Right: Tools */}
       <Space size="small">
         <Tooltip title="Rotate (R)">
           <Button

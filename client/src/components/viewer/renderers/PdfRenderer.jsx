@@ -3,7 +3,7 @@ import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
 
 const PdfRenderer = forwardRef(function PdfRenderer(
-  { file, page, scale, onLoad, onError, onTextExtract },
+  { file, page, scale, onLoad, onError, onTextExtract, highlightText },
   ref,
 ) {
   const [numPages, setNumPages] = useState(null);
@@ -12,15 +12,26 @@ const PdfRenderer = forwardRef(function PdfRenderer(
   const [textContent, setTextContent] = useState({});
   const documentRef = useRef(null);
 
-  const handleDocumentLoadSuccess = ({ numPages }) => {
-    setNumPages(numPages);
+  const numPagesRef = useRef(null);
+  const textContentRef = useRef({});
+
+  const handleDocumentLoadSuccess = ({ numPages: n }) => {
+    numPagesRef.current = n;
+    setNumPages(n);
+
+    onLoad?.({ numPages: n, width: 0, height: 0 });
   };
 
   const handlePageLoadSuccess = (pageInfo) => {
     const { width, height } = pageInfo;
     setPageWidth(width);
     setPageHeight(height);
-    onLoad?.({ numPages, width, height });
+
+    onLoad?.({ numPages: numPagesRef.current ?? numPages, width, height });
+
+    if (documentRef.current) {
+      extractTextContent(documentRef.current, page);
+    }
   };
 
   const handleDocumentLoadError = (error) => {
@@ -28,12 +39,13 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     onError?.(error);
   };
 
-  // Extract text content for search
   const extractTextContent = async (pdfDocument, pageNum) => {
     try {
       const pdfPage = await pdfDocument.getPage(pageNum);
       const content = await pdfPage.getTextContent();
       const text = content.items.map((item) => item.str).join(" ");
+
+      textContentRef.current = { ...textContentRef.current, [pageNum]: text };
       setTextContent((prev) => ({ ...prev, [pageNum]: text }));
       onTextExtract?.(text, pageNum);
       return text;
@@ -43,7 +55,6 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     }
   };
 
-  // Search implementation
   const search = (query) => {
     if (!query || !textContent) return [];
 
@@ -58,7 +69,6 @@ const PdfRenderer = forwardRef(function PdfRenderer(
         const end = Math.min(text.length, index + query.length + 50);
         const context = text.slice(start, end);
 
-        // Count matches
         const matches = (lowerText.match(new RegExp(lowerQuery, "g")) || [])
           .length;
 
@@ -76,14 +86,16 @@ const PdfRenderer = forwardRef(function PdfRenderer(
     return results.sort((a, b) => a.page - b.page);
   };
 
-  // Expose methods via ref
   useImperativeHandle(ref, () => ({
     search,
-    getTextContent: () => textContent,
+
+    getTextContent: () => textContentRef.current,
     extractAllText: async () => {
       if (!documentRef.current) return;
-      for (let i = 1; i <= numPages; i++) {
-        if (!textContent[i]) {
+      const n = numPagesRef.current;
+      if (!n) return;
+      for (let i = 1; i <= n; i++) {
+        if (!textContentRef.current[i]) {
           await extractTextContent(documentRef.current, i);
         }
       }
@@ -96,7 +108,7 @@ const PdfRenderer = forwardRef(function PdfRenderer(
       onLoadSuccess={handleDocumentLoadSuccess}
       onLoadError={handleDocumentLoadError}
       loading={
-        <div style={{ padding: 40, textAlign: "center" }}>
+        <div className="u-ui-22">
           <Spin size="large" tip="Loading PDF..." />
         </div>
       }
@@ -108,16 +120,23 @@ const PdfRenderer = forwardRef(function PdfRenderer(
         onLoadSuccess={handlePageLoadSuccess}
         renderTextLayer={true}
         renderAnnotationLayer={true}
+        customTextRenderer={
+          highlightText?.trim()
+            ? ({ str }) => {
+                const escaped = highlightText.replace(
+                  /[.*+?^${}()|[\]\\]/g,
+                  "\\$&"
+                );
+                return str.replace(
+                  new RegExp(`(${escaped})`, "gi"),
+                  '<mark class="pdf-text-highlight">$1</mark>'
+                );
+              }
+            : undefined
+        }
         loading={
           <div
-            style={{
-              width: pageWidth * scale || 600,
-              height: pageHeight * scale || 800,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#f5f5f5",
-            }}
+            className="u-ui-21" style={{ width: pageWidth * scale || 600, height: pageHeight * scale || 800 }}
           >
             <Spin />
           </div>

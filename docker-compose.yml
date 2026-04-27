@@ -7,15 +7,23 @@ services:
       dockerfile: Dockerfile
     container_name: ocr-backend
     restart: unless-stopped
-    volumes:
-      # Persist uploaded files and OCR results across restarts
-      - ocr_uploads:/app/uploads
-      - ocr_results:/app/results
-      - ocr_data:/app/documents.json
     environment:
       - PYTHONUNBUFFERED=1
+      - TESSERACT_CMD=/usr/bin/tesseract
+      - POPPLER_PATH=/usr/bin
+    volumes:
+      # Persist uploaded files, OCR results, and metadata across restarts
+      - ocr_uploads:/app/uploads
+      - ocr_results:/app/results
+      - ocr_data:/app/data
     expose:
       - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   frontend:
     build:
@@ -26,7 +34,8 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   ocr_uploads:

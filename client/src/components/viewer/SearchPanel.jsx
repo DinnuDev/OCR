@@ -43,7 +43,7 @@ export default function SearchPanel({
     const parts = text.split(new RegExp(`(${query})`, "gi"));
     return parts.map((part, i) =>
       part.toLowerCase() === query.toLowerCase() ? (
-        <mark key={i} style={{ background: "#ffff00", padding: 0 }}>
+        <mark key={i} className="u-ui-27">
           {part}
         </mark>
       ) : (
@@ -54,7 +54,7 @@ export default function SearchPanel({
 
   return (
     <div className="search-panel">
-      <div style={{ padding: 12, borderBottom: "1px solid #f0f0f0" }}>
+      <div className="u-search-panel">
         <Input
           placeholder="Search in document..."
           prefix={<SearchOutlined />}
@@ -75,7 +75,7 @@ export default function SearchPanel({
         {results.length > 0 && (
           <Text
             type="secondary"
-            style={{ fontSize: 12, marginTop: 8, display: "block" }}
+            className="u-ui-26"
           >
             {results.length} result{results.length !== 1 ? "s" : ""} found
           </Text>
@@ -87,7 +87,7 @@ export default function SearchPanel({
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description="No results found"
-            style={{ padding: 24 }}
+            className="u-p-24"
           />
         )}
 
@@ -101,21 +101,16 @@ export default function SearchPanel({
                 onClick={() => onResultClick(item.page)}
               >
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginBottom: 4,
-                  }}
+                  className="u-ui-25"
                 >
                   <Tag color="blue">Page {item.page}</Tag>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
+                  <Text type="secondary" className="u-fs-12">
                     {item.matches} match{item.matches !== 1 ? "es" : ""}
                   </Text>
                 </div>
                 <Text
                   ellipsis={{ rows: 2 }}
-                  style={{ fontSize: 13, color: "#333" }}
+                  className="u-ui-24"
                 >
                   {highlightMatch(item.context || "", searchText)}
                 </Text>

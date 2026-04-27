@@ -8,18 +8,14 @@ import { useCallback, useRef, useState } from "react";
 
 const { Text } = Typography;
 
-/**
- * TextSelectionLayer - Allows users to select areas of the document
- * and extract/highlight text within those regions
- */
 export default function TextSelectionLayer({
   width,
   height,
-  // scale - Reserved for future scaling features
-  mode, // 'select' | 'highlight' | null
+
+  mode, 
   onTextSelected,
   ocrText = "",
-  // documentId - Reserved for persisting highlights
+
   pageNumber = 1,
 }) {
   const [isSelecting, setIsSelecting] = useState(false);
@@ -30,7 +26,6 @@ export default function TextSelectionLayer({
   const containerRef = useRef(null);
   const startPosRef = useRef({ x: 0, y: 0 });
 
-  // Get position relative to container
   const getRelativePosition = useCallback((e) => {
     if (!containerRef.current) return { x: 0, y: 0 };
     const rect = containerRef.current.getBoundingClientRect();
@@ -40,7 +35,6 @@ export default function TextSelectionLayer({
     };
   }, []);
 
-  // Start selection
   const handleMouseDown = useCallback(
     (e) => {
       if (!mode) return;
@@ -61,7 +55,6 @@ export default function TextSelectionLayer({
     [mode, getRelativePosition],
   );
 
-  // Update selection while dragging
   const handleMouseMove = useCallback(
     (e) => {
       if (!isSelecting || !mode) return;
@@ -79,7 +72,6 @@ export default function TextSelectionLayer({
     [isSelecting, mode, getRelativePosition],
   );
 
-  // End selection
   const handleMouseUp = useCallback(
     (e) => {
       if (!isSelecting || !mode) return;
@@ -92,7 +84,7 @@ export default function TextSelectionLayer({
         setShowPopover(true);
 
         if (mode === "highlight") {
-          // Add to highlights
+
           const newSelection = {
             ...selection,
             id: Date.now(),
@@ -108,19 +100,15 @@ export default function TextSelectionLayer({
     [isSelecting, mode, selection, getRelativePosition, pageNumber],
   );
 
-  // Extract text from the selected region
   const extractTextFromSelection = useCallback(() => {
     if (!ocrText || !selection) return "";
 
-    // For now, return a portion of OCR text based on the selection area
-    // In a real implementation, this would use coordinates from the OCR engine
     const totalArea = width * height;
     const selectionArea = selection.width * selection.height;
     const selectionRatio = selectionArea / totalArea;
 
-    // Calculate approximate text portion
     const totalLength = ocrText.length;
-    const startRatio = (selection.y / height) * 0.8; // Approximate start position
+    const startRatio = (selection.y / height) * 0.8; 
     const extractLength = Math.max(
       50,
       Math.floor(totalLength * selectionRatio * 2),
@@ -132,7 +120,6 @@ export default function TextSelectionLayer({
     return extracted || "No text found in selected area";
   }, [ocrText, selection, width, height]);
 
-  // Copy selected text
   const handleCopySelection = useCallback(() => {
     const text = extractTextFromSelection();
     navigator.clipboard
@@ -148,7 +135,6 @@ export default function TextSelectionLayer({
     setSelection(null);
   }, [extractTextFromSelection, onTextSelected, selection]);
 
-  // Add highlight
   const handleAddHighlight = useCallback(() => {
     if (selection) {
       const newSelection = {
@@ -165,18 +151,15 @@ export default function TextSelectionLayer({
     setSelection(null);
   }, [selection, extractTextFromSelection, pageNumber]);
 
-  // Clear selection
   const handleClearSelection = useCallback(() => {
     setShowPopover(false);
     setSelection(null);
   }, []);
 
-  // Remove a highlight
   const removeHighlight = useCallback((id) => {
     setSelections((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
-  // Clear all highlights
   const clearAllHighlights = useCallback(() => {
     setSelections([]);
     message.info("All highlights cleared");
@@ -186,7 +169,7 @@ export default function TextSelectionLayer({
 
   const popoverContent = (
     <Space direction="vertical" size="small">
-      <Text type="secondary" style={{ fontSize: 12 }}>
+      <Text type="secondary" className="u-fs-12">
         Selected area: {selection?.width?.toFixed(0)}x
         {selection?.height?.toFixed(0)}px
       </Text>
@@ -220,21 +203,11 @@ export default function TextSelectionLayer({
   return (
     <div
       ref={containerRef}
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: width || "100%",
-        height: height || "100%",
-        cursor:
-          mode === "select"
+      className="u-ui-33" style={{ width: width || "100%", height: height || "100%", cursor: mode === "select"
             ? "crosshair"
             : mode === "highlight"
               ? "text"
-              : "default",
-        pointerEvents: mode ? "auto" : "none",
-        zIndex: 10,
-      }}
+              : "default", pointerEvents: mode ? "auto" : "none" }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -245,23 +218,13 @@ export default function TextSelectionLayer({
         }
       }}
     >
-      {/* Existing highlights */}
+
       {selections
         .filter((s) => s.pageNumber === pageNumber)
         .map((sel) => (
           <div
             key={sel.id}
-            style={{
-              position: "absolute",
-              left: sel.x,
-              top: sel.y,
-              width: sel.width,
-              height: sel.height,
-              backgroundColor: sel.color,
-              border: "1px solid rgba(255, 193, 7, 0.6)",
-              pointerEvents: "auto",
-              cursor: "pointer",
-            }}
+            className="u-ui-32" style={{ left: sel.x, top: sel.y, width: sel.width, height: sel.height, backgroundColor: sel.color }}
             onClick={(e) => {
               e.stopPropagation();
               if (window.confirm("Remove this highlight?")) {
@@ -272,25 +235,14 @@ export default function TextSelectionLayer({
           />
         ))}
 
-      {/* Current selection */}
       {selection && selection.width > 0 && selection.height > 0 && (
         <div
-          style={{
-            position: "absolute",
-            left: selection.x,
-            top: selection.y,
-            width: selection.width,
-            height: selection.height,
-            backgroundColor: isSelecting
+          className="u-ui-31" style={{ left: selection.x, top: selection.y, width: selection.width, height: selection.height, backgroundColor: isSelecting
               ? "rgba(24, 144, 255, 0.2)"
-              : "rgba(24, 144, 255, 0.3)",
-            border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}`,
-            pointerEvents: "none",
-          }}
+              : "rgba(24, 144, 255, 0.3)", border: `2px dashed ${isSelecting ? "#1890ff" : "#096dd9"}` }}
         />
       )}
 
-      {/* Selection popover */}
       {showPopover && selection && (
         <Popover
           content={popoverContent}
@@ -299,48 +251,23 @@ export default function TextSelectionLayer({
           trigger="click"
         >
           <div
-            style={{
-              position: "absolute",
-              left: popoverPosition.x - 5,
-              top: popoverPosition.y - 5,
-              width: 10,
-              height: 10,
-              cursor: "pointer",
-            }}
+            className="u-ui-30" style={{ left: popoverPosition.x - 5, top: popoverPosition.y - 5 }}
           />
         </Popover>
       )}
 
-      {/* Mode indicator */}
       {mode && (
         <div
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-            padding: "4px 8px",
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
-            color: "white",
-            borderRadius: 4,
-            fontSize: 12,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-          }}
+          className="u-ui-29"
         >
           {mode === "select" ? <SelectOutlined /> : <HighlightOutlined />}
           {mode === "select" ? "Select Area" : "Highlight Text"}
         </div>
       )}
 
-      {/* Clear highlights button */}
       {selections.length > 0 && (
         <div
-          style={{
-            position: "absolute",
-            bottom: 8,
-            right: 8,
-          }}
+          className="u-ui-28"
         >
           <Button size="small" danger onClick={clearAllHighlights}>
             Clear Highlights ({selections.length})

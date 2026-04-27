@@ -6,9 +6,9 @@ const { Text } = Typography;
 
 const FallbackRenderer = forwardRef(function FallbackRenderer(
   { file, onLoad },
-  ref, // eslint-disable-line no-unused-vars
+  ref, 
 ) {
-  // Get file info
+
   let fileName = "Unknown file";
   let fileSize = null;
   let fileUrl = null;
@@ -23,7 +23,6 @@ const FallbackRenderer = forwardRef(function FallbackRenderer(
 
   const ext = fileName.split(".").pop()?.toUpperCase() || "UNKNOWN";
 
-  // Notify parent that we've "loaded" (even though we can't display)
   if (onLoad) {
     setTimeout(() => onLoad({ numPages: 1, width: 400, height: 300 }), 0);
   }
@@ -37,7 +36,7 @@ const FallbackRenderer = forwardRef(function FallbackRenderer(
 
   return (
     <Result
-      icon={<FileUnknownOutlined style={{ fontSize: 64, color: "#d9d9d9" }} />}
+      icon={<FileUnknownOutlined className="u-ui-11" />}
       title="Preview Not Available"
       subTitle={
         <div>

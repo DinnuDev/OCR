@@ -1,7 +1,12 @@
 import {
   AppstoreOutlined,
+  ApartmentOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  ExperimentOutlined,
   EyeOutlined,
   FileExcelOutlined,
   FileImageOutlined,
@@ -10,15 +15,19 @@ import {
   FileWordOutlined,
   FilterOutlined,
   MoreOutlined,
+  PlayCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
   TableOutlined,
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import {
+  Alert,
+  Badge,
   Button,
   Card,
   Col,
+  Descriptions,
   Dropdown,
   Empty,
   Input,
@@ -28,6 +37,7 @@ import {
   Segmented,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
   Tooltip,
@@ -38,21 +48,29 @@ import { useNavigate } from "react-router-dom";
 import {
   bulkDeleteDocuments,
   deleteDocument,
+  executeWorkflow,
+  fetchDocumentFile,
   getDocuments,
-  getFileContent,
+  getOCR,
+  getSchemas,
+  getWorkflows,
+  postProcessDocument,
 } from "../services/documentService";
+import "./Documents.css";
 
 const { Title, Text } = Typography;
 
+const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
 const typeIcons = {
-  pdf: <FilePdfOutlined style={{ color: "#ff4d4f" }} />,
-  tiff: <FileImageOutlined style={{ color: "#722ed1" }} />,
-  png: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  jpg: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  jpeg: <FileImageOutlined style={{ color: "#13c2c2" }} />,
-  docx: <FileWordOutlined style={{ color: "#1890ff" }} />,
-  xlsx: <FileExcelOutlined style={{ color: "#52c41a" }} />,
-  default: <FileTextOutlined style={{ color: "#666" }} />,
+  pdf: <FilePdfOutlined className="u-c-ff4d4f" />,
+  tiff: <FileImageOutlined className="u-c-722ed1" />,
+  png: <FileImageOutlined className="u-c-13c2c2" />,
+  jpg: <FileImageOutlined className="u-c-13c2c2" />,
+  jpeg: <FileImageOutlined className="u-c-13c2c2" />,
+  docx: <FileWordOutlined className="u-c-1890ff" />,
+  xlsx: <FileExcelOutlined className="u-c-52c41a" />,
+  default: <FileTextOutlined className="u-c-666" />,
 };
 
 const statusColors = {
@@ -67,12 +85,28 @@ export default function Documents() {
   const [searchText, setSearchText] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [viewMode, setViewMode] = useState("cards"); // table | cards | list
+  const [viewMode, setViewMode] = useState("cards"); 
   const [selectedRows, setSelectedRows] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [schemas, setSchemas] = useState({});
 
-  // Load documents on mount and provide refresh capability
+  const [extractModal, setExtractModal] = useState({ open: false, doc: null });
+  const [selectedSchema, setSelectedSchema] = useState(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractResult, setExtractResult] = useState(null);
+  const [extractError, setExtractError] = useState(null);
+
+  // ── Workflow execution on document ────────────────────────────────────────
+  const [wfRunModal, setWfRunModal]           = useState({ open: false, doc: null });
+  const [wfRunWorkflows, setWfRunWorkflows]   = useState([]);
+  const [wfRunWfLoading, setWfRunWfLoading]   = useState(false);
+  const [wfRunWorkflowId, setWfRunWorkflowId] = useState(null);
+  const [wfRunInput, setWfRunInput]           = useState("{}");
+  const [wfRunRunning, setWfRunRunning]       = useState(false);
+  const [wfRunResult, setWfRunResult]         = useState(null);
+  const [wfRunDocLoading, setWfRunDocLoading] = useState(false);
+
   const loadDocuments = useCallback(async () => {
     setLoading(true);
     try {
@@ -88,6 +122,89 @@ export default function Documents() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    getSchemas().then(setSchemas).catch(() => {});
+  }, []);
+
+  const handleOpenExtract = (doc, e) => {
+    if (e) e.stopPropagation();
+    if (doc.status !== "completed") {
+      message.warning("OCR must complete before extraction");
+      return;
+    }
+    setExtractModal({ open: true, doc });
+    setSelectedSchema(null);
+    setExtractResult(null);
+    setExtractError(null);
+  };
+
+  const handleRunExtract = async () => {
+    if (!extractModal.doc) return;
+    setExtracting(true);
+    setExtractResult(null);
+    setExtractError(null);
+    try {
+      const result = await postProcessDocument(
+        extractModal.doc.id,
+        selectedSchema || undefined
+      );
+      setExtractResult(result);
+    } catch (e) {
+      setExtractError(e.message);
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleOpenRunWorkflow = async (doc, e) => {
+    if (e) e.stopPropagation();
+    if (doc.status !== "completed") {
+      message.warning("OCR must complete before running a workflow");
+      return;
+    }
+    setWfRunModal({ open: true, doc });
+    setWfRunWorkflowId(null);
+    setWfRunInput("{}");
+    setWfRunResult(null);
+    // Load active workflows
+    setWfRunWfLoading(true);
+    try {
+      const wfs = await getWorkflows();
+      setWfRunWorkflows(wfs.filter((w) => w.is_active));
+    } catch { message.error("Failed to load workflows"); }
+    finally { setWfRunWfLoading(false); }
+    // Auto-load extracted fields from document
+    setWfRunDocLoading(true);
+    try {
+      try {
+        const pp = await postProcessDocument(doc.id);
+        const fields = pp.extracted_fields || pp.fields || {};
+        setWfRunInput(JSON.stringify(Object.keys(fields).length ? fields : pp, null, 2));
+      } catch {
+        const ocr = await getOCR(doc.id);
+        setWfRunInput(JSON.stringify({ text: ocr.data?.text || "" }, null, 2));
+      }
+    } catch { message.error("Failed to load document data"); }
+    finally { setWfRunDocLoading(false); }
+  };
+
+  const handleRunWorkflow = async () => {
+    if (!wfRunWorkflowId || !wfRunModal.doc) return;
+    let data = {};
+    try { data = JSON.parse(wfRunInput); }
+    catch { message.error("Invalid JSON in input data"); return; }
+    setWfRunRunning(true);
+    setWfRunResult(null);
+    try {
+      const result = await executeWorkflow({ workflow_id: wfRunWorkflowId, data });
+      setWfRunResult(result);
+    } catch (err) {
+      message.error("Execution failed: " + err.message);
+    } finally {
+      setWfRunRunning(false);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     return documents.filter((doc) => {
@@ -139,18 +256,20 @@ export default function Documents() {
     });
   };
 
-  const handleDownload = (record) => {
-    const fileContent = getFileContent(record.id);
-    if (fileContent) {
+  const handleDownload = async (record) => {
+    try {
+      const blobUrl = await fetchDocumentFile(record.id);
       const link = document.createElement("a");
-      link.href = fileContent;
+      link.href = blobUrl;
       link.download = record.name;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       message.success("Download started");
-    } else {
-      message.warning("File content not available for download");
+    } catch (err) {
+      message.error(err.message || "Failed to download file");
     }
   };
 
@@ -162,10 +281,18 @@ export default function Documents() {
       onClick: () => navigate(`/viewer/${record.id}`),
     },
     {
-      key: "json-extractor",
-      icon: <FileTextOutlined />,
-      label: "Use in JSON Extractor",
-      onClick: () => navigate(`/json-extractor/builder/new?documentId=${record.id}`),
+      key: "extract",
+      icon: <ExperimentOutlined />,
+      label: "Extract Data",
+      disabled: record.status !== "completed",
+      onClick: () => handleOpenExtract(record),
+    },
+    {
+      key: "run_workflow",
+      icon: <PlayCircleOutlined />,
+      label: "Run Workflow",
+      disabled: record.status !== "completed",
+      onClick: () => handleOpenRunWorkflow(record),
     },
     {
       key: "download",
@@ -194,7 +321,7 @@ export default function Documents() {
           {typeIcons[record.type] || typeIcons.default}
           <Text
             strong
-            style={{ cursor: "pointer" }}
+            className="u-cursor-pointer"
             onClick={() => navigate(`/viewer/${record.id}`)}
           >
             {text}
@@ -262,15 +389,8 @@ export default function Documents() {
   if (documents.length === 0 && !loading) {
     return (
       <div>
-        <div
-          style={{
-            marginBottom: 24,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <Title level={3} style={{ margin: 0 }}>
+        <div className="page-header-row">
+          <Title level={3} className="u-m-0">
             Documents
           </Title>
           <Button type="primary" onClick={() => navigate("/upload")}>
@@ -293,15 +413,8 @@ export default function Documents() {
 
   return (
     <div>
-      <div
-        style={{
-          marginBottom: 24,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <Title level={3} style={{ margin: 0 }}>
+      <div className="page-header-row">
+        <Title level={3} className="u-m-0">
           Documents
         </Title>
         <Space>
@@ -324,7 +437,7 @@ export default function Documents() {
       </div>
 
       <Card>
-        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Row gutter={[16, 16]} className="u-mb-16">
           <Col xs={24} sm={12} md={8}>
             <Input
               placeholder="Search documents..."
@@ -336,7 +449,7 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              style={{ width: "100%" }}
+              className="u-w-100pct"
               value={typeFilter}
               onChange={setTypeFilter}
               placeholder="Type"
@@ -352,7 +465,7 @@ export default function Documents() {
           </Col>
           <Col xs={12} sm={6} md={4}>
             <Select
-              style={{ width: "100%" }}
+              className="u-w-100pct"
               value={statusFilter}
               onChange={setStatusFilter}
               placeholder="Status"
@@ -368,7 +481,7 @@ export default function Documents() {
             xs={24}
             sm={24}
             md={8}
-            style={{ display: "flex", justifyContent: "flex-end" }}
+            className="u-ui-68"
           >
             <Segmented
               options={[
@@ -394,7 +507,6 @@ export default function Documents() {
           </Col>
         </Row>
 
-        {/* Table View */}
         {viewMode === "table" && (
           <Table
             className="document-table"
@@ -415,7 +527,6 @@ export default function Documents() {
           />
         )}
 
-        {/* Cards View - Amazon Style Product Cards */}
         {viewMode === "cards" && (
           <Row gutter={[16, 16]}>
             {filteredDocuments.length === 0 ? (
@@ -423,37 +534,22 @@ export default function Documents() {
                 <Empty description="No documents match your filters" />
               </Col>
             ) : (
-              filteredDocuments.map((doc) => (
-                <Col xs={24} sm={12} md={8} lg={6} xl={4} key={doc.id}>
-                  <Card
-                    hoverable
-                    className="document-card"
-                    onClick={() => navigate(`/viewer/${doc.id}`)}
-                    cover={
-                      <div
-                        style={{
-                          height: 180,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background:
-                            "linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%)",
-                          overflow: "hidden",
-                          position: "relative",
-                        }}
-                      >
-                        {doc.preview &&
-                        ["png", "jpg", "jpeg", "gif", "webp"].includes(
-                          doc.type,
-                        ) ? (
+              filteredDocuments.map((doc) => {
+                const isImage = ["png", "jpg", "jpeg", "gif", "webp"].includes(doc.type);
+                const hasPreview = isImage && doc.preview;
+                return (
+                  <Col xs={24} sm={12} md={8} lg={6} xl={4} key={doc.id}>
+                    <div
+                      className={`doc-card doc-card--${doc.type} doc-card--status-${doc.status}`}
+                      onClick={() => navigate(`/viewer/${doc.id}`)}
+                    >
+                      {/* ── Cover ── */}
+                      <div className="doc-card__cover">
+                        {hasPreview ? (
                           <img
                             src={doc.preview}
                             alt={doc.name}
-                            style={{
-                              maxWidth: "100%",
-                              maxHeight: "100%",
-                              objectFit: "contain",
-                            }}
+                            className="doc-card__preview-img"
                             onError={(e) => {
                               e.target.style.display = "none";
                               e.target.nextSibling.style.display = "flex";
@@ -461,97 +557,91 @@ export default function Documents() {
                           />
                         ) : null}
                         <div
-                          style={{
-                            display:
-                              doc.preview &&
-                              ["png", "jpg", "jpeg", "gif", "webp"].includes(
-                                doc.type,
-                              )
-                                ? "none"
-                                : "flex",
-                            fontSize: 64,
-                            color: "#8c8c8c",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            gap: 8,
-                          }}
+                          className="doc-card__cover-icon"
+                          style={{ display: hasPreview ? "none" : "flex" }}
                         >
                           {typeIcons[doc.type] || typeIcons.default}
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            {doc.type.toUpperCase()}
-                          </Text>
                         </div>
-                        <Tag
-                          color={statusColors[doc.status]}
-                          style={{
-                            position: "absolute",
-                            top: 8,
-                            right: 8,
-                            margin: 0,
-                          }}
+
+                        {/* Status badge */}
+                        <div className={`doc-card__status-badge doc-card__status-badge--${doc.status}`}>
+                          {doc.status === "completed" && <CheckCircleOutlined />}
+                          {doc.status === "processing" && <Spin size="small" indicator={<ReloadOutlined spin style={{ fontSize: 10 }} />} />}
+                          {doc.status === "pending" && <ClockCircleOutlined />}
+                          {doc.status === "failed" && <CloseCircleOutlined />}
+                          <span>{doc.status}</span>
+                        </div>
+
+                        {/* Type pill */}
+                        <div className={`doc-card__type-pill doc-card__type-pill--${doc.type}`}>
+                          {doc.type.toUpperCase()}
+                        </div>
+
+                        {/* Hover overlay */}
+                        <div
+                          className="doc-card__overlay"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {doc.status}
-                        </Tag>
+                          <Tooltip title="Open viewer">
+                            <button className="doc-card__overlay-btn doc-card__overlay-btn--blue" onClick={(e) => { e.stopPropagation(); navigate(`/viewer/${doc.id}`); }}>
+                              <EyeOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title={doc.status === "completed" ? "Extract Data" : "OCR not complete"}>
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--cyan"
+                              disabled={doc.status !== "completed"}
+                              onClick={(e) => { e.stopPropagation(); handleOpenExtract(doc, e); }}
+                            >
+                              <ExperimentOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title={doc.status === "completed" ? "Run Workflow" : "OCR not complete"}>
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--purple"
+                              disabled={doc.status !== "completed"}
+                              onClick={(e) => { e.stopPropagation(); handleOpenRunWorkflow(doc, e); }}
+                            >
+                              <PlayCircleOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title="Download">
+                            <button className="doc-card__overlay-btn doc-card__overlay-btn--green" onClick={(e) => { e.stopPropagation(); handleDownload(doc); }}>
+                              <DownloadOutlined />
+                            </button>
+                          </Tooltip>
+                          <Tooltip title="Delete">
+                            <button
+                              className="doc-card__overlay-btn doc-card__overlay-btn--red"
+                              onClick={(e) => { e.stopPropagation(); handleDelete(doc.id); }}
+                            >
+                              <DeleteOutlined />
+                            </button>
+                          </Tooltip>
+                        </div>
                       </div>
-                    }
-                    actions={[
-                      <Tooltip title="View" key="view">
-                        <EyeOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/viewer/${doc.id}`);
-                          }}
-                        />
-                      </Tooltip>,
-                      <Tooltip title="Download" key="download">
-                        <DownloadOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDownload(doc);
-                          }}
-                        />
-                      </Tooltip>,
-                      <Tooltip title="Delete" key="delete">
-                        <DeleteOutlined
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(doc.id);
-                          }}
-                          style={{ color: "#ff4d4f" }}
-                        />
-                      </Tooltip>,
-                    ]}
-                  >
-                    <Card.Meta
-                      title={
-                        <Text
-                          ellipsis={{ tooltip: doc.name }}
-                          style={{ fontSize: 14 }}
-                        >
-                          {doc.name}
-                        </Text>
-                      }
-                      description={
-                        <Space
-                          direction="vertical"
-                          size={2}
-                          style={{ width: "100%" }}
-                        >
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            {doc.size} •{" "}
-                            {new Date(doc.uploadedAt).toLocaleDateString()}
-                          </Text>
-                        </Space>
-                      }
-                    />
-                  </Card>
-                </Col>
-              ))
+
+                      {/* ── Body ── */}
+                      <div className="doc-card__body">
+                        <Tooltip title={doc.name} mouseEnterDelay={0.5}>
+                          <div className="doc-card__name">{doc.name}</div>
+                        </Tooltip>
+                        <div className="doc-card__meta">
+                          <span className="doc-card__meta-size">{doc.size}</span>
+                          <span className="doc-card__meta-dot">·</span>
+                          <span className="doc-card__meta-date">
+                            {new Date(doc.uploadedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </Col>
+                );
+              })
             )}
           </Row>
         )}
 
-        {/* List View - Compact List */}
         {viewMode === "list" && (
           <div className="document-list">
             {filteredDocuments.length === 0 ? (
@@ -562,25 +652,15 @@ export default function Documents() {
                   key={doc.id}
                   size="small"
                   hoverable
-                  style={{ marginBottom: 8 }}
+                  className="u-mb-8"
                   onClick={() => navigate(`/viewer/${doc.id}`)}
                 >
                   <div
-                    style={{ display: "flex", alignItems: "center", gap: 16 }}
+                    className="u-app-header"
                   >
-                    {/* Thumbnail */}
+
                     <div
-                      style={{
-                        width: 60,
-                        height: 60,
-                        flexShrink: 0,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        background: "#f5f5f5",
-                        borderRadius: 4,
-                        overflow: "hidden",
-                      }}
+                      className="u-ui-63"
                     >
                       {doc.preview &&
                       ["png", "jpg", "jpeg", "gif", "webp"].includes(
@@ -589,52 +669,46 @@ export default function Documents() {
                         <img
                           src={doc.preview}
                           alt={doc.name}
-                          style={{
-                            maxWidth: "100%",
-                            maxHeight: "100%",
-                            objectFit: "cover",
-                          }}
+                          className="u-ui-62"
                           onError={(e) => {
                             e.target.style.display = "none";
                             e.target.parentElement.innerHTML = `<span style="font-size: 24px">${doc.type === "pdf" ? "📄" : "📁"}</span>`;
                           }}
                         />
                       ) : (
-                        <span style={{ fontSize: 28 }}>
+                        <span className="u-fs-28">
                           {typeIcons[doc.type] || typeIcons.default}
                         </span>
                       )}
                     </div>
 
-                    {/* Document Info */}
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="u-ui-61">
                       <Text
                         strong
                         ellipsis
-                        style={{ display: "block", marginBottom: 4 }}
+                        className="u-ui-60"
                       >
                         {doc.name}
                       </Text>
                       <Space size={16}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {doc.type.toUpperCase()}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {doc.size}
                         </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text type="secondary" className="u-fs-12">
                           {new Date(doc.uploadedAt).toLocaleDateString()}
                         </Text>
                         <Tag
                           color={statusColors[doc.status]}
-                          style={{ margin: 0 }}
+                          className="u-m-0"
                         >
                           {doc.status}
                         </Tag>
                       </Space>
                     </div>
 
-                    {/* Actions */}
                     <Space size={8}>
                       <Tooltip title="View">
                         <Button
@@ -644,6 +718,34 @@ export default function Documents() {
                             e.stopPropagation();
                             navigate(`/viewer/${doc.id}`);
                           }}
+                        />
+                      </Tooltip>
+                      <Tooltip
+                        title={
+                          doc.status === "completed"
+                            ? "Extract Data"
+                            : "OCR not complete"
+                        }
+                      >
+                        <Button
+                          type="text"
+                          icon={<ExperimentOutlined />}
+                          disabled={doc.status !== "completed"}
+                          onClick={(e) => handleOpenExtract(doc, e)}
+                        />
+                      </Tooltip>
+                      <Tooltip
+                        title={
+                          doc.status === "completed"
+                            ? "Run Workflow"
+                            : "OCR not complete"
+                        }
+                      >
+                        <Button
+                          type="text"
+                          icon={<PlayCircleOutlined />}
+                          disabled={doc.status !== "completed"}
+                          onClick={(e) => handleOpenRunWorkflow(doc, e)}
                         />
                       </Tooltip>
                       <Tooltip title="Download">
@@ -675,6 +777,326 @@ export default function Documents() {
           </div>
         )}
       </Card>
+
+      <Modal
+        title={
+          <Space>
+            <ExperimentOutlined className="u-c-1677ff" />
+            <span>Extract Data</span>
+            {extractModal.doc && (
+              <Text type="secondary" className="u-ui-59">
+                — {extractModal.doc.name}
+              </Text>
+            )}
+          </Space>
+        }
+        open={extractModal.open}
+        onCancel={() => setExtractModal({ open: false, doc: null })}
+        footer={
+          <Space className="u-ui-58">
+            <div>
+              {extractResult && (
+                <Space size={6}>
+                  <Tag
+                    color={extractResult.valid ? "success" : "warning"}
+                    icon={
+                      extractResult.valid ? (
+                        <CheckCircleOutlined />
+                      ) : (
+                        <CloseCircleOutlined />
+                      )
+                    }
+                  >
+                    {extractResult.valid ? "Valid" : "Invalid"}
+                  </Tag>
+                  <Badge
+                    count={`${
+                      Object.values(extractResult.data || {}).filter(
+                        (v) => v !== null && v !== undefined
+                      ).length
+                    }/${
+                      Object.keys(extractResult.data || {}).length
+                    } fields`}
+                    className="u-ui-57"
+                  />
+                </Space>
+              )}
+            </div>
+            <Space>
+              <Button onClick={() => setExtractModal({ open: false, doc: null })}>
+                Close
+              </Button>
+              <Button
+                type="primary"
+                icon={<ExperimentOutlined />}
+                loading={extracting}
+                onClick={handleRunExtract}
+              >
+                Run Extraction
+              </Button>
+            </Space>
+          </Space>
+        }
+        width={620}
+        destroyOnClose
+      >
+        <div className="u-mb-12">
+          <Text type="secondary" className="u-ui-56">
+            Schema (leave blank for auto-detect)
+          </Text>
+          <Select
+            showSearch
+            allowClear
+            placeholder="Auto-detect schema…"
+            value={selectedSchema}
+            onChange={setSelectedSchema}
+            options={Object.keys(schemas)
+              .sort()
+              .map((t) => ({ value: t, label: fmtSchema(t) }))}
+            className="u-w-100pct"
+            filterOption={(input, opt) =>
+              opt.label.toLowerCase().includes(input.toLowerCase())
+            }
+          />
+        </div>
+
+        {extractError && (
+          <Alert
+            type="error"
+            message={extractError}
+            showIcon
+            className="u-mb-12"
+          />
+        )}
+
+        {extractResult && (
+          <div>
+            <div className="u-mb-10">
+              <Space size={6}>
+                <Text type="secondary" className="u-fs-12">Detected type:</Text>
+                <Tag color="blue">{fmtSchema(extractResult.document_type)}</Tag>
+              </Space>
+            </div>
+
+            {extractResult.errors?.length > 0 && (
+              <Alert
+                type="warning"
+                message={extractResult.errors.join(" \u00b7 ")}
+                className="u-ui-55"
+              />
+            )}
+
+            <Descriptions
+              bordered
+              size="small"
+              column={1}
+              className="u-ui-54"
+              items={Object.entries(extractResult.data || {}).map(([k, v]) => ({
+                key: k,
+                label: (
+                  <Text code className="u-fs-12">
+                    {k}
+                  </Text>
+                ),
+                children:
+                  v !== null && v !== undefined ? (
+                    <Text className="u-fs-13">{String(v)}</Text>
+                  ) : (
+                    <Text type="secondary" className="u-fs-12">
+                      &mdash;
+                    </Text>
+                  ),
+              }))}
+            />
+          </div>
+        )}
+
+        {!extractResult && !extractError && !extracting && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Select a schema and click Run Extraction"
+            className="u-m-24px-0"
+          />
+        )}
+
+        {extracting && (
+          <div className="u-ui-53">
+            <Space direction="vertical">
+              <ExperimentOutlined className="u-ui-52" />
+              <Text type="secondary">Running extraction…</Text>
+            </Space>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Run Workflow on Document ─────────────────────────────── */}
+      <Modal
+        title={
+          <Space>
+            <ApartmentOutlined className="u-c-722ed1" />
+            <span>Run Workflow</span>
+            {wfRunModal.doc && (
+              <Typography.Text type="secondary" className="u-fs-13">
+                — {wfRunModal.doc.name}
+              </Typography.Text>
+            )}
+          </Space>
+        }
+        open={wfRunModal.open}
+        onCancel={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}
+        footer={
+          <Space className="u-ui-58">
+            <div>
+              {wfRunResult && (
+                <Space size={6}>
+                  <Tag
+                    color={
+                      wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
+                        ? "success"
+                        : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
+                        ? "error"
+                        : wfRunResult.final_result
+                        ? "warning"
+                        : "processing"
+                    }
+                  >
+                    {wfRunResult.final_result
+                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
+                      : (wfRunResult.status || "completed").toUpperCase()}
+                  </Tag>
+                  {wfRunResult.trace?.length > 0 && (
+                    <Typography.Text type="secondary" className="u-fs-11">
+                      {wfRunResult.trace.length} step{wfRunResult.trace.length !== 1 ? "s" : ""}
+                    </Typography.Text>
+                  )}
+                </Space>
+              )}
+            </div>
+            <Space>
+              <Button onClick={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}>
+                Close
+              </Button>
+              <Button
+                type="primary"
+                icon={<PlayCircleOutlined />}
+                loading={wfRunRunning}
+                disabled={!wfRunWorkflowId || wfRunDocLoading}
+                onClick={handleRunWorkflow}
+              >
+                Run Workflow
+              </Button>
+            </Space>
+          </Space>
+        }
+        width={640}
+        destroyOnClose
+      >
+        {/* Workflow selector */}
+        <div className="u-mb-14">
+          <Typography.Text type="secondary" className="u-ui-56">Workflow</Typography.Text>
+          <Select
+            loading={wfRunWfLoading}
+            showSearch
+            allowClear
+            placeholder={wfRunWfLoading ? "Loading workflows…" : wfRunWorkflows.length === 0 && !wfRunWfLoading ? "No active workflows found" : "Select a workflow…"}
+            value={wfRunWorkflowId || undefined}
+            onChange={(id) => { setWfRunWorkflowId(id || null); setWfRunResult(null); }}
+            options={wfRunWorkflows.map((w) => ({ value: w.id, label: w.name, docType: w.document_type }))}
+            className="u-w-100pct"
+            optionFilterProp="label"
+            optionRender={(opt) => (
+              <Space>
+                <ApartmentOutlined />
+                <span>{opt.data.label}</span>
+                {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
+              </Space>
+            )}
+          />
+        </div>
+
+        {/* Input data */}
+        <div className="u-mb-14">
+          <Typography.Text type="secondary" className="u-ui-56">
+            Input Data (extracted from document — editable)
+          </Typography.Text>
+          {wfRunDocLoading ? (
+            <div className="u-ui-53">
+              <Spin size="small" />
+              <Typography.Text type="secondary" className="u-ml-8">Extracting fields from document…</Typography.Text>
+            </div>
+          ) : (
+            <Input.TextArea
+              rows={7}
+              value={wfRunInput}
+              onChange={(e) => setWfRunInput(e.target.value)}
+              placeholder='{"field": "value"}'
+              style={{ fontFamily: "monospace", fontSize: 12 }}
+            />
+          )}
+        </div>
+
+        {/* Result */}
+        {wfRunResult && (
+          <div>
+            <Alert
+              type={
+                wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
+                  ? "success"
+                  : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
+                  ? "error"
+                  : "warning"
+              }
+              message={
+                <Space>
+                  <Typography.Text strong>
+                    {wfRunResult.final_result
+                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
+                      : (wfRunResult.status || "Completed").toUpperCase()}
+                  </Typography.Text>
+                  <Tag>{wfRunResult.status}</Tag>
+                </Space>
+              }
+              showIcon
+              className="u-mb-8"
+            />
+            <Button
+              size="small"
+              type="link"
+              style={{ padding: 0 }}
+              onClick={() =>
+                Modal.info({
+                  title: "Execution Trace",
+                  width: 700,
+                  content: (
+                    <pre style={{ fontSize: 12, maxHeight: 420, overflow: "auto" }}>
+                      {JSON.stringify(wfRunResult.trace, null, 2)}
+                    </pre>
+                  ),
+                })
+              }
+            >
+              View full trace
+            </Button>
+          </div>
+        )}
+
+        {!wfRunResult && !wfRunRunning && !wfRunDocLoading && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Select a workflow and click Run Workflow"
+            className="u-m-24px-0"
+          />
+        )}
+
+        {wfRunRunning && (
+          <div className="u-ui-53">
+            <Space direction="vertical" align="center">
+              <ApartmentOutlined className="u-ui-52" />
+              <Typography.Text type="secondary">Running workflow…</Typography.Text>
+            </Space>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

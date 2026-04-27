@@ -3,7 +3,7 @@ import { forwardRef, useRef, useState } from "react";
 
 const ImageRenderer = forwardRef(function ImageRenderer(
   { file, scale, onLoad, onError },
-  ref, // eslint-disable-line no-unused-vars
+  ref, 
 ) {
   const [imageSrc, setImageSrc] = useState(null);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -14,13 +14,11 @@ const ImageRenderer = forwardRef(function ImageRenderer(
   const [prevScale, setPrevScale] = useState(scale);
   const containerRef = useRef(null);
 
-  // Handle file change - React 19 pattern for derived state
   if (file !== prevFile) {
     setPrevFile(file);
     setImageLoaded(false);
     setPosition({ x: 0, y: 0 });
 
-    // Process file synchronously during render
     if (typeof file === "string") {
       setImageSrc(file);
     } else if (file instanceof File) {
@@ -34,7 +32,6 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     }
   }
 
-  // Handle scale change - reset position when zooming out below 1
   if (scale !== prevScale) {
     if (scale <= 1 && prevScale > 1) {
       setPosition({ x: 0, y: 0 });
@@ -53,7 +50,6 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     onError?.(new Error("Failed to load image"));
   };
 
-  // Pan functionality
   const handleMouseDown = (e) => {
     if (scale > 1) {
       setIsDragging(true);
@@ -79,11 +75,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
   return (
     <div
       ref={containerRef}
-      style={{
-        position: "relative",
-        overflow: "hidden",
-        cursor: scale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
-      }}
+      className="u-ui-14" style={{ cursor: scale > 1 ? (isDragging ? "grabbing" : "grab") : "default" }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -91,14 +83,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
     >
       {isLoading && (
         <div
-          style={{
-            width: 600,
-            height: 400,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#f5f5f5",
-          }}
+          className="u-ui-13"
         >
           <Spin size="large" tip="Loading image..." />
         </div>
@@ -110,15 +95,7 @@ const ImageRenderer = forwardRef(function ImageRenderer(
           alt="Document"
           onLoad={handleImageLoad}
           onError={handleImageError}
-          style={{
-            display: isLoading ? "none" : "block",
-            maxWidth: "100%",
-            transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`,
-            transformOrigin: "top left",
-            transition: isDragging ? "none" : "transform 0.1s ease",
-            userSelect: "none",
-            pointerEvents: "none",
-          }}
+          className="u-ui-12" style={{ display: isLoading ? "none" : "block", transform: `scale(${scale}) translate(${position.x / scale}px, ${position.y / scale}px)`, transition: isDragging ? "none" : "transform 0.1s ease" }}
           draggable={false}
         />
       )}

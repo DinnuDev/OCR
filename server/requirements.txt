@@ -8,5 +8,34 @@ pytesseract==0.3.10
 Pillow==10.2.0
 pdf2image==1.17.0
 
+# Post-processing pipeline
+jsonschema>=4.0.0
+
+# ML field extraction — spaCy NER (optional but recommended)
+# After installing, download the model: python -m spacy download en_core_web_sm
+# For higher accuracy use en_core_web_trf (requires torch):
+#   python -m spacy download en_core_web_trf
+spacy>=3.7.0
+
 # File handling
 aiofiles==23.2.1
+
+# Office document text extraction (Word, Excel, PowerPoint)
+python-docx>=1.1.0
+openpyxl>=3.1.0
+xlrd>=2.0.1
+python-pptx>=0.6.23
+
+# HTTP client (used for AUS push integration)
+httpx>=0.26.0
+
+# Cryptography — AES-256-GCM storage encryption + ECDH P-256 session key exchange
+cryptography>=41.0.0
+
+# Authentication — TOTP MFA + JWT + bcrypt
+pyotp>=2.9.0
+PyJWT>=2.8.0
+bcrypt>=4.0.0
+
+# Encrypted SQLite database (SQLCipher AES-256-CBC file-level encryption)
+sqlcipher3-wheels>=0.5.7

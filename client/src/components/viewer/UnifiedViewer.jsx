@@ -1,6 +1,7 @@
 import { FileUnknownOutlined } from "@ant-design/icons";
 import { Empty, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
+import "./viewer.css";
 import AnnotationLayer from "./AnnotationLayer.jsx";
 import SearchPanel from "./SearchPanel.jsx";
 import TextSelectionLayer from "./TextSelectionLayer.jsx";
@@ -36,6 +37,8 @@ export default function UnifiedViewer({
   onTextExtracted,
   onTextSelected,
   ocrText = "",
+  highlightText = null,
+  highlightVersion = 0,
   showThumbnails = true,
   showAnnotations = true,
 }) {
@@ -54,7 +57,6 @@ export default function UnifiedViewer({
   const contentRef = useRef(null);
   const rendererRef = useRef(null);
 
-  // Determine file type from extension or provided type
   const getFileType = useCallback(() => {
     if (fileType) return fileType.toLowerCase();
     if (typeof file === "string") {
@@ -71,7 +73,6 @@ export default function UnifiedViewer({
   const type = getFileType();
   const Renderer = RENDERERS[type] || FallbackRenderer;
 
-  // Zoom controls
   const handleZoomIn = () => setScale((s) => Math.min(s + 0.25, 4));
   const handleZoomOut = () => setScale((s) => Math.max(s - 0.25, 0.25));
   const handleZoomReset = () => setScale(1);
@@ -91,7 +92,6 @@ export default function UnifiedViewer({
     }
   };
 
-  // Page navigation
   const handlePageChange = (page) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page);
@@ -101,23 +101,23 @@ export default function UnifiedViewer({
   const handlePrevPage = () => handlePageChange(currentPage - 1);
   const handleNextPage = () => handlePageChange(currentPage + 1);
 
-  // Rotation
   const handleRotate = () => setRotation((r) => (r + 90) % 360);
 
-  // Document loaded callback
   const handleDocumentLoad = useCallback(({ numPages, width, height }) => {
-    setLoading(false);
+
     if (numPages) setTotalPages(numPages);
-    if (width && height) setPageDimensions({ width, height });
+
+    if (width && height) {
+      setPageDimensions({ width, height });
+      setLoading(false);
+    }
   }, []);
 
-  // Error callback
   const handleError = useCallback((err) => {
     setLoading(false);
     setError(err.message || "Failed to load document");
   }, []);
 
-  // Text extraction callback (for search)
   const handleTextExtract = useCallback(
     (text, pageNum) => {
       if (onTextExtracted) {
@@ -127,9 +127,8 @@ export default function UnifiedViewer({
     [onTextExtracted],
   );
 
-  // Search
   const handleSearch = useCallback((query) => {
-    // Search is handled by the renderer
+
     if (rendererRef.current?.search) {
       const results = rendererRef.current.search(query);
       setSearchResults(results);
@@ -141,7 +140,41 @@ export default function UnifiedViewer({
     setShowSearch(false);
   }, []);
 
-  // Keyboard shortcuts
+  useEffect(() => {
+    if (!highlightText?.trim()) return;
+
+    const navigateTo = (tc) => {
+      const lq = highlightText.toLowerCase();
+      const entry = Object.entries(tc).find(([, t]) =>
+        t.toLowerCase().includes(lq)
+      );
+      if (entry) setCurrentPage(Number(entry[0]));
+    };
+
+    const tc = rendererRef.current?.getTextContent?.();
+    if (tc && Object.keys(tc).length > 0) {
+      navigateTo(tc);
+    } else {
+
+      rendererRef.current?.extractAllText?.().then(() => {
+
+        const tc2 = rendererRef.current?.getTextContent?.();
+        if (tc2 && Object.keys(tc2).length > 0) navigateTo(tc2);
+      });
+    }
+
+  }, [highlightText, highlightVersion]);
+
+  useEffect(() => {
+    if (!highlightText?.trim()) return;
+    const timer = setTimeout(() => {
+      const mark = contentRef.current?.querySelector("mark.pdf-text-highlight");
+      if (mark) mark.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 400);
+    return () => clearTimeout(timer);
+
+  }, [currentPage, highlightText, highlightVersion]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
@@ -192,7 +225,7 @@ export default function UnifiedViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [currentPage, totalPages]);
 
   if (!file) {
@@ -200,7 +233,7 @@ export default function UnifiedViewer({
       <div className="viewer-main">
         <Empty
           image={
-            <FileUnknownOutlined style={{ fontSize: 64, color: "#d9d9d9" }} />
+            <FileUnknownOutlined className="u-ui-11" />
           }
           description="No document selected"
         />
@@ -209,8 +242,8 @@ export default function UnifiedViewer({
   }
 
   return (
-    <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-      {/* Thumbnail Sidebar */}
+    <div className="u-ui-35">
+
       {thumbnailsVisible && totalPages > 1 && (
         <ThumbnailSidebar
           file={file}
@@ -222,11 +255,7 @@ export default function UnifiedViewer({
         />
       )}
 
-      {/* Main Viewer */}
-      <div
-        className="viewer-main"
-        style={{ flex: 1, display: "flex", flexDirection: "column" }}
-      >
+      <div className="viewer-main u-viewer-main">
         <ViewerToolbar
           scale={scale}
           currentPage={currentPage}
@@ -262,11 +291,8 @@ export default function UnifiedViewer({
 
           {!error && (
             <div
-              className="viewer-document"
-              style={{
-                transform: `rotate(${rotation}deg)`,
-                transition: "transform 0.3s ease",
-              }}
+              className="viewer-document u-transition-transform-0-3s-ease"
+              style={{ transform: `rotate(${rotation}deg)` }}
             >
               <Renderer
                 ref={rendererRef}
@@ -276,6 +302,7 @@ export default function UnifiedViewer({
                 onLoad={handleDocumentLoad}
                 onError={handleError}
                 onTextExtract={handleTextExtract}
+                highlightText={highlightText}
               />
 
               {showAnnotations && annotationMode && (
@@ -288,7 +315,6 @@ export default function UnifiedViewer({
                 />
               )}
 
-              {/* Text Selection Layer for area selection and highlighting */}
               {(annotationMode === "select" ||
                 annotationMode === "highlight") && (
                 <TextSelectionLayer
