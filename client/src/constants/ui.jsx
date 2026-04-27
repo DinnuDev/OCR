@@ -1,4 +1,7 @@
 import {
+  CalendarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
   FileExcelOutlined,
   FileImageOutlined,
   FileOutlined,
@@ -6,6 +9,7 @@ import {
   FilePptOutlined,
   FileTextOutlined,
   FileWordOutlined,
+  FolderOpenOutlined,
 } from "@ant-design/icons";
 
 /**
@@ -78,10 +82,10 @@ export const SUPPORTED_FORMATS = [
 
 // ── Dashboard stat cards config ──────────────────────────────────────────────
 export const STAT_CARDS = [
-  { key: "total",     label: "Total Documents", accent: "#2F54EB", cls: "stat-card-blue",   bg: "rgba(47,84,235,0.12)"  },
-  { key: "processed", label: "Processed",       accent: "#52c41a", cls: "stat-card-green",  bg: "rgba(82,196,26,0.12)"  },
-  { key: "pending",   label: "In Queue",         accent: "#faad14", cls: "stat-card-orange", bg: "rgba(250,173,20,0.12)" },
-  { key: "thisWeek",  label: "This Week",        accent: "#722ed1", cls: "stat-card-purple", bg: "rgba(114,46,209,0.12)" },
+  { key: "total",     label: "Total Documents", accent: "#2F54EB", cls: "stat-card-blue",   bg: "rgba(47,84,235,0.12)",  icon: FolderOpenOutlined  },
+  { key: "processed", label: "Processed",       accent: "#52c41a", cls: "stat-card-green",  bg: "rgba(82,196,26,0.12)",  icon: CheckCircleOutlined },
+  { key: "pending",   label: "In Queue",         accent: "#faad14", cls: "stat-card-orange", bg: "rgba(250,173,20,0.12)", icon: ClockCircleOutlined },
+  { key: "thisWeek",  label: "This Week",        accent: "#722ed1", cls: "stat-card-purple", bg: "rgba(114,46,209,0.12)", icon: CalendarOutlined    },
 ];
 
 // ── Layout / responsive breakpoints ─────────────────────────────────────────

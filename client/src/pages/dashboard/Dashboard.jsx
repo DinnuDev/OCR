@@ -1,14 +1,18 @@
 import {
   ApartmentOutlined,
+  ApiOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
+  FileSearchOutlined,
+  FileTextOutlined,
   InboxOutlined,
   LoadingOutlined,
   PlusOutlined,
   ReloadOutlined,
+  ThunderboltOutlined,
   UploadOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
@@ -214,7 +218,7 @@ export default function Dashboard() {
             <div className="dash-hero-pills">
               <span className={`dash-status-pill ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`}>
                 <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"} u-m-0`} />
-                <CloudServerOutlined className="u-fs-11" />
+                <ApiOutlined className="u-fs-11" />
                 {healthStatus === null ? "Checking\u2026" : isOnline ? "Engine Online" : "Engine Offline"}
               </span>
               {isOnline && healthStatus?.tesseract?.installed && (
