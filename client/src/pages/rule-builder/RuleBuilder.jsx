@@ -434,7 +434,7 @@ function TestPanel({ schemas }) {
             )}
             <div className="u-ml-auto">
               <span className="u-ui-84">
-                {result.rules_evaluated} evaluated · {result.matched_rule_count} matched
+                {result.rules_evaluated} evaluated  {result.matched_rule_count} matched
               </span>
             </div>
           </div>
@@ -488,7 +488,7 @@ function renderCondNode(node, depth) {
     return (
       <div className="rb-cond-group" style={{ marginLeft: depth * 14 }}>
         <span className={`rb-cond-mode rb-cond-mode-${mode}`}>{mode.toUpperCase()}</span>
-        <span className="rb-cond-mode-desc">{mode === "all" ? "— all must pass" : "— any must pass"}</span>
+        <span className="rb-cond-mode-desc">{mode === "all" ? " all must pass" : " any must pass"}</span>
         <div className="rb-cond-children">
           {kids.map((c, i) => <div key={i}>{renderCondNode(c, depth + 1)}</div>)}
           {kids.length === 0 && <span className="rb-cond-empty">empty group</span>}
@@ -498,7 +498,7 @@ function renderCondNode(node, depth) {
   }
   return (
     <div className="rb-cond-leaf" style={{ marginLeft: depth * 14 }}>
-      <code className="rb-cond-field">{node.field || "—"}</code>
+      <code className="rb-cond-field">{node.field || ""}</code>
       <span className="rb-cond-op">{node.operator}</span>
       <code className="rb-cond-val">{String(node.value ?? "")}</code>
     </div>
@@ -579,7 +579,7 @@ function DocTypeCard({ docType, rules, onClick, onAddRule, onDelete, onEditRule 
         </div>
       ) : (
         <div className="rb-dt-card-empty-hint">
-          {total === 0 ? "No rules yet — click to add" : "No decisions defined"}
+          {total === 0 ? "No rules yet  click to add" : "No decisions defined"}
         </div>
       )}
 
@@ -712,10 +712,10 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
             onKeyDown={(e) => e.key === "Enter" && onAddRule(null)}
           >
             <span className="rb-table-col-name"><PlusOutlined className="u-mr-6" />New Rule</span>
-            <span className="rb-table-col-rules">—</span>
-            <span className="rb-table-col-active">—</span>
-            <span className="rb-table-col-inactive">—</span>
-            <span className="rb-table-col-conditions">—</span>
+            <span className="rb-table-col-rules"></span>
+            <span className="rb-table-col-active"></span>
+            <span className="rb-table-col-inactive"></span>
+            <span className="rb-table-col-conditions"></span>
             <span className="rb-table-col-decisions"></span>
             <span className="rb-table-col-actions"></span>
           </div>
@@ -741,7 +741,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
                 <span className="rb-table-col-rules">{dtRules.length}</span>
                 <span className="rb-table-col-active">{activeCount}</span>
                 <span className="rb-table-col-inactive" style={{ color: inactiveCount > 0 ? "#8c8c8c" : "transparent" }}>{inactiveCount || 0}</span>
-                <span className="rb-table-col-conditions u-c-var-text-secondary-888">{totalConds > 0 ? totalConds : "—"}</span>
+                <span className="rb-table-col-conditions u-c-var-text-secondary-888">{totalConds > 0 ? totalConds : ""}</span>
                 <span className="rb-table-col-decisions">
                   {decisionPills.length > 0 ? (
                     <span className="rb-table-decisions">
@@ -752,7 +752,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
                         </span>
                       ))}
                     </span>
-                  ) : <span className="u-ui-80">—</span>}
+                  ) : <span className="u-ui-80"></span>}
                 </span>
                 <span className="rb-table-col-actions" onClick={(e) => e.stopPropagation()}>
                   <button className="rb-dt-card-add-btn" onClick={() => onAddRule(dt)}>
@@ -810,7 +810,7 @@ function LandingGrid({ rules, schemas, loading, onSelect, onAddRule, onSoftDelet
             ).map(([dt, dtRules]) => (
               <div key={dt} className="rb-recycle-card">
                 <div className="rb-recycle-card-type">{dt}</div>
-                <div className="rb-recycle-card-count">{dtRules.length} rule{dtRules.length !== 1 ? "s" : ""} · inactive</div>
+                <div className="rb-recycle-card-count">{dtRules.length} rule{dtRules.length !== 1 ? "s" : ""}  inactive</div>
                 <div className="rb-recycle-card-actions">
                   <Button
                     size="small"
@@ -1064,7 +1064,7 @@ export default function RuleBuilder() {
           <Space align="center">
             <Input
               prefix={<SearchOutlined className="u-c-var-text-secondary-aaa" />}
-              placeholder="Search types…"
+              placeholder="Search types"
               value={gridSearch}
               onChange={(e) => setGridSearch(e.target.value)}
               allowClear
@@ -1120,7 +1120,7 @@ export default function RuleBuilder() {
             </svg>
             Rule Sets
           </button>
-          <span className="rb-breadcrumb-sep">›</span>
+          <span className="rb-breadcrumb-sep"></span>
           <span className="rb-breadcrumb-current">{tableTitle}</span>
         </div>
       )}
@@ -1151,7 +1151,7 @@ export default function RuleBuilder() {
             <div className="rb-toolbar">
               <Input
                 prefix={<SearchOutlined className="u-c-var-text-secondary-aaa" />}
-                placeholder={`Search in ${tableTitle}…`}
+                placeholder={`Search in ${tableTitle}`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear

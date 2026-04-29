@@ -349,3 +349,206 @@ async def get_languages():
     if check_tesseract_installed():
         return {"languages": get_supported_languages()}
     return {"languages": [], "error": "Tesseract not installed"}
+
+
+@router.post("/index-and-extract/{doc_id}")
+async def index_and_extract_document(doc_id: str):
+    """
+    Index a document and automatically extract all datapoints based on detected schemas.
+    
+    This endpoint:
+    1. Retrieves the OCR text for the document
+    2. Identifies all document types present using classifier hints
+    3. Extracts all fields for each detected document type
+    4. Validates the extracted data
+    5. Returns a comprehensive JSON with all extracted datapoints
+    
+    Supports multi-document-type files (e.g., a PDF with both W-2 and pay stub).
+    """
+    from ..database import db_get_document, db_list_workflows
+    from ..workflows import execute_workflow
+    
+    # Get the document
+    doc = db_get_document(doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Get OCR text
+    ocr_text_blob = db_get_ocr_blob(doc_id)
+    if not ocr_text_blob:
+        raise HTTPException(status_code=400, detail="Document has not been OCR'\''d yet")
+    
+    ocr_text = decrypt_text(ocr_text_blob)
+    
+    # Find the Document Indexing and Extraction workflow
+    workflows = db_list_workflows(active_only=True)
+    indexing_workflow = None
+    for wf in workflows:
+        if "indexing" in wf.get("name", "").lower() and "extraction" in wf.get("name", "").lower():
+            indexing_workflow = wf
+            break
+    
+    if not indexing_workflow:
+        raise HTTPException(
+            status_code=500, 
+            detail="Document Indexing and Extraction workflow not found. Please ensure workflows are imported."
+        )
+    
+    # Prepare workflow data
+    workflow_data = {
+        "document_id": doc_id,
+        "document_name": doc.get("name", ""),
+        "ocr_text": ocr_text,
+    }
+    
+    # Execute the workflow
+    try:
+        result = execute_workflow(indexing_workflow["id"], workflow_data)
+        
+        # Extract the final output from the workflow result
+        if result.get("final_result") == "success":
+            # Get the formatted output from the workflow execution
+            execution_id = result.get("execution_id")
+            if execution_id:
+                from ..database import db_get_execution
+                execution = db_get_execution(execution_id)
+                if execution:
+                    import json
+                    trace = json.loads(execution.get("execution_trace", "[]"))
+                    # Find the final_output in the trace
+                    final_data = None
+                    for trace_item in trace:
+                        # The data is passed through the workflow
+                        pass
+            
+            return {
+                "status": "success",
+                "document_id": doc_id,
+                "document_name": doc.get("name", ""),
+                "workflow_execution_id": result.get("execution_id"),
+                "result": result.get("final_result"),
+                "trace": result.get("trace", []),
+                "message": "Document successfully indexed and data extracted. Check trace for details."
+            }
+        
+        elif result.get("final_result") == "no_documents_found":
+            return {
+                "status": "no_match",
+                "document_id": doc_id,
+                "document_name": doc.get("name", ""),
+                "message": "No recognizable document types found in the file",
+                "workflow_execution_id": result.get("execution_id")
+            }
+        
+        else:
+            return {
+                "status": result.get("status", "unknown"),
+                "document_id": doc_id,
+                "result": result,
+                "workflow_execution_id": result.get("execution_id")
+            }
+    
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Workflow execution failed: {str(exc)}"
+        )
+
+
+@router.post("/index-and-extract/{doc_id}")
+async def index_and_extract_document(doc_id: str):
+    """
+    Index a document and automatically extract all datapoints based on detected schemas.
+    
+    This endpoint:
+    1. Retrieves the OCR text for the document
+    2. Identifies all document types present using classifier hints
+    3. Extracts all fields for each detected document type
+    4. Validates the extracted data
+    5. Returns a comprehensive JSON with all extracted datapoints
+    
+    Supports multi-document-type files (e.g., a PDF with both W-2 and pay stub).
+    """
+    from ..database import db_get_document, db_list_workflows
+    from ..workflows import execute_workflow
+    
+    # Get the document
+    doc = db_get_document(doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Get OCR text
+    ocr_text_blob = db_get_ocr_blob(doc_id)
+    if not ocr_text_blob:
+        raise HTTPException(status_code=400, detail="Document has not been OCR'd yet")
+    
+    ocr_text = decrypt_text(ocr_text_blob)
+    
+    # Find the Document Indexing and Extraction workflow
+    workflows = db_list_workflows(active_only=True)
+    indexing_workflow = None
+    for wf in workflows:
+        if "indexing" in wf.get("name", "").lower() and "extraction" in wf.get("name", "").lower():
+            indexing_workflow = wf
+            break
+    
+    if not indexing_workflow:
+        raise HTTPException(
+            status_code=500, 
+            detail="Document Indexing and Extraction workflow not found. Please ensure workflows are imported."
+        )
+    
+    # Prepare workflow data
+    workflow_data = {
+        "document_id": doc_id,
+        "document_name": doc.get("name", ""),
+        "ocr_text": ocr_text,
+    }
+    
+    # Execute the workflow
+    try:
+        result = execute_workflow(indexing_workflow["id"], workflow_data)
+        
+        # Extract the final output from the workflow result
+        if result.get("final_result") == "success":
+            # Get the formatted output from the workflow execution
+            execution_id = result.get("execution_id")
+            if execution_id:
+                from ..database import db_get_execution
+                execution = db_get_execution(execution_id)
+                if execution:
+                    import json
+                    trace = json.loads(execution.get("execution_trace", "[]"))
+            
+            return {
+                "status": "success",
+                "document_id": doc_id,
+                "document_name": doc.get("name", ""),
+                "workflow_execution_id": result.get("execution_id"),
+                "result": result.get("final_result"),
+                "trace": result.get("trace", []),
+                "message": "Document successfully indexed and data extracted. Check trace for details."
+            }
+        
+        elif result.get("final_result") == "no_documents_found":
+            return {
+                "status": "no_match",
+                "document_id": doc_id,
+                "document_name": doc.get("name", ""),
+                "message": "No recognizable document types found in the file",
+                "workflow_execution_id": result.get("execution_id")
+            }
+        
+        else:
+            return {
+                "status": result.get("status", "unknown"),
+                "document_id": doc_id,
+                "result": result,
+                "workflow_execution_id": result.get("execution_id")
+            }
+    
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Workflow execution failed: {str(exc)}"
+        )

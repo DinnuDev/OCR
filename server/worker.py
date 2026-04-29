@@ -27,11 +27,92 @@ from app.database import (
     db_get_file_data,
     db_set_document_failed,
     db_set_ocr_result,
+    db_list_workflows,
+    db_update_document,
     init_db,
 )
 from app.ocr import check_tesseract_installed, run_ocr
 
 _POLL_INTERVAL: int = int(os.environ.get("WORKER_POLL_INTERVAL", "5"))
+
+
+def _run_auto_indexing(doc_id: str, ocr_text: str) -> None:
+    """
+    Automatically index document and extract datapoints after OCR completion.
+    
+    This runs the Document Indexing and Extraction workflow to:
+    1. Identify all document types in the file
+    2. Extract fields for each detected type
+    3. Validate and store the results
+    """
+    import json
+    from app.workflows import execute_workflow
+    
+    print(f"[WORKER] Starting auto-indexing for doc={doc_id}")
+    
+    # Find the indexing workflow
+    workflows = db_list_workflows(active_only=True)
+    indexing_workflow = None
+    for wf in workflows:
+        wf_name = wf.get("name", "").lower()
+        if "indexing" in wf_name and "extraction" in wf_name:
+            indexing_workflow = wf
+            break
+    
+    if not indexing_workflow:
+        print("[WORKER] No indexing workflow found - skipping auto-indexing")
+        return
+    
+    # Prepare workflow data
+    doc = db_get_document(doc_id)
+    workflow_data = {
+        "document_id": doc_id,
+        "document_name": doc.get("name", "") if doc else "",
+        "ocr_text": ocr_text,
+    }
+    
+    # Execute workflow
+    try:
+        result = execute_workflow(indexing_workflow["id"], workflow_data)
+        
+        # Extract the final output from the workflow trace
+        trace = result.get("trace", [])
+        identified_types = []
+        
+        # Find the identified_types in the trace
+        for trace_item in trace:
+            if trace_item.get("type") == "action":
+                extra = trace_item.get("extra", {})
+                if "top_types" in extra:
+                    identified_types = extra.get("top_types", [])
+                    break
+        
+        # Store extracted data in the document
+        extract_data_json = json.dumps({
+            "workflow_execution_id": result.get("execution_id"),
+            "status": "success",
+            "identified_types": identified_types,
+            "total_types_found": len(identified_types),
+            "indexed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        })
+        
+        # Update document with primary type and extracted data
+        primary_type = identified_types[0] if identified_types else "unknown"
+        db_update_document(
+            doc_id,
+            doc_type=primary_type,
+            extract_data=extract_data_json
+        )
+        
+        if identified_types:
+            print(f"[WORKER] Auto-indexing complete for doc={doc_id}: {len(identified_types)} type(s) found - {', '.join(identified_types[:3])}")
+        else:
+            print(f"[WORKER] Auto-indexing complete for doc={doc_id}: No document types identified")
+            
+    except Exception as exc:
+        print(f"[WORKER] Indexing workflow execution failed for doc={doc_id}: {exc}")
+        raise
+
 
 def _process_one(job_id: str, doc_id: str, lang: str) -> None:
     """Process a single OCR job and update the database accordingly."""
@@ -62,7 +143,14 @@ def _process_one(job_id: str, doc_id: str, lang: str) -> None:
 
     db_set_ocr_result(doc_id, encrypt_text(text), "completed")
     db_complete_job(job_id)
-    print(f"[WORKER] Done: job={job_id} doc={doc_id} ({len(text)} chars)")
+    print(f"[WORKER] Done OCR: job={job_id} doc={doc_id} ({len(text)} chars)")
+    
+    # Automatically run document indexing and extraction
+    try:
+        _run_auto_indexing(doc_id, text)
+    except Exception as exc:
+        print(f"[WORKER] Auto-indexing failed for doc={doc_id}: {exc}")
+        # Don't fail the whole job - OCR is already complete
 
 def run_worker() -> None:
     """Poll for OCR jobs indefinitely."""

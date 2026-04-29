@@ -448,6 +448,40 @@ def _migrate_legacy_data() -> None:
                 except Exception as exc:
                     print(f"[DB] Warning: rules import failed: {exc}")
 
+        # Import workflows from workflows.json
+        workflow_count = conn.execute("SELECT COUNT(*) FROM workflows").fetchone()[0]
+        need_workflows = workflow_count == 0
+        
+        if need_workflows:
+            workflows_file = DATA_DIR / "workflows.json"
+            if workflows_file.exists():
+                try:
+                    import json as _json
+                    workflows_data = _json.loads(workflows_file.read_text(encoding="utf-8"))
+                    count = 0
+                    for wf_key, wf_def in workflows_data.items():
+                        import uuid
+                        wf_id = str(uuid.uuid4())
+                        conn.execute(
+                            """INSERT OR IGNORE INTO workflows 
+                               (id, name, document_type, definition, is_active, version, created_at, updated_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                wf_id,
+                                wf_def.get("name", wf_key),
+                                wf_def.get("document_type", ""),
+                                _json.dumps(wf_def.get("definition", {}), ensure_ascii=False),
+                                1,  # is_active
+                                1,  # version
+                                _now(),
+                                _now()
+                            ]
+                        )
+                        count += 1
+                    print(f"[DB] Imported {count} workflow(s) from workflows.json")
+                except Exception as exc:
+                    print(f"[DB] Warning: workflows import failed: {exc}")
+
 def _encrypt_totp(secret: str) -> str:
     """Encrypt a TOTP secret string to a base64-encoded DB value."""
     return base64.b64encode(encrypt_text(secret)).decode()

@@ -1047,5 +1047,2993 @@
       "irs transcript request",
       "request for transcript"
     ]
+  },
+  "Closing Disclosure": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "applicant", "buyer name"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["subject property", "property address", "sale address"]
+      },
+      "closing_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["closing date", "settlement date", "disbursement date"]
+      },
+      "sale_price": {
+        "type": "number",
+        "required": true,
+        "aliases": ["sale price", "purchase price"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan amount", "principal amount", "base loan amount"]
+      },
+      "interest_rate": {
+        "type": "number",
+        "required": true,
+        "aliases": ["interest rate", "note rate", "rate"]
+      },
+      "monthly_principal_interest": {
+        "type": "number",
+        "required": true,
+        "aliases": ["principal and interest", "p&i", "monthly p&i"]
+      },
+      "apr": {
+        "type": "number",
+        "required": true,
+        "aliases": ["apr", "annual percentage rate"]
+      },
+      "total_closing_costs": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total closing costs", "closing costs", "total fees"]
+      },
+      "cash_to_close": {
+        "type": "number",
+        "required": true,
+        "aliases": ["cash to close", "cash required", "funds to close"]
+      },
+      "lender_credits": {
+        "type": "number",
+        "required": false,
+        "aliases": ["lender credits", "credits from lender"]
+      },
+      "seller_credits": {
+        "type": "number",
+        "required": false,
+        "aliases": ["seller credits", "seller concessions", "seller paid costs"]
+      },
+      "total_loan_costs": {
+        "type": "number",
+        "required": false,
+        "aliases": ["total loan costs", "loan costs total"]
+      },
+      "total_other_costs": {
+        "type": "number",
+        "required": false,
+        "aliases": ["total other costs", "other costs"]
+      },
+      "prepaid_interest": {
+        "type": "number",
+        "required": false,
+        "aliases": ["prepaid interest", "per diem interest"]
+      },
+      "impound_initial_deposit": {
+        "type": "number",
+        "required": false,
+        "aliases": ["initial escrow deposit", "escrow reserve", "impound reserve"]
+      },
+      "loan_term_months": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan term", "term in months", "amortization period"]
+      },
+      "loan_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["loan type", "loan product", "mortgage type"]
+      },
+      "prepayment_penalty": {
+        "type": "string",
+        "required": false,
+        "aliases": ["prepayment penalty", "prepay penalty"]
+      },
+      "balloon_payment": {
+        "type": "string",
+        "required": false,
+        "aliases": ["balloon payment", "balloon"]
+      },
+      "escrow_waived": {
+        "type": "string",
+        "required": false,
+        "aliases": ["escrow waived", "no escrow", "impound waived"]
+      }
+    },
+    "classifier_hints": [
+      "closing disclosure",
+      "cd",
+      "tila-respa",
+      "trid",
+      "final loan terms"
+    ]
+  },
+  "Loan Estimate": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "applicant"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["subject property", "property"]
+      },
+      "sale_price": {
+        "type": "number",
+        "required": true,
+        "aliases": ["sale price", "purchase price"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan amount", "base loan amount"]
+      },
+      "interest_rate": {
+        "type": "number",
+        "required": true,
+        "aliases": ["interest rate", "rate"]
+      },
+      "monthly_principal_interest": {
+        "type": "number",
+        "required": true,
+        "aliases": ["principal & interest", "p&i"]
+      },
+      "estimated_total_monthly_payment": {
+        "type": "number",
+        "required": true,
+        "aliases": ["estimated total monthly payment", "total monthly payment", "piti"]
+      },
+      "estimated_closing_costs": {
+        "type": "number",
+        "required": true,
+        "aliases": ["estimated closing costs", "closing costs"]
+      },
+      "estimated_cash_to_close": {
+        "type": "number",
+        "required": true,
+        "aliases": ["estimated cash to close", "cash to close"]
+      },
+      "apr": {
+        "type": "number",
+        "required": true,
+        "aliases": ["apr", "annual percentage rate"]
+      },
+      "loan_term_months": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan term", "term"]
+      },
+      "loan_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["loan type", "product"]
+      },
+      "rate_lock_period": {
+        "type": "number",
+        "required": false,
+        "aliases": ["rate lock", "lock period", "rate lock days"]
+      },
+      "origination_charges": {
+        "type": "number",
+        "required": false,
+        "aliases": ["origination charges", "lender fees"]
+      },
+      "points": {
+        "type": "number",
+        "required": false,
+        "aliases": ["discount points", "points"]
+      },
+      "issue_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date issued", "le date"]
+      }
+    },
+    "classifier_hints": [
+      "loan estimate",
+      "le",
+      "initial loan estimate",
+      "tila-respa loan estimate"
+    ]
+  },
+  "Title Insurance Policy": {
+    "fields": {
+      "policy_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["policy number", "policy no"]
+      },
+      "insured_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["insured", "owner", "borrower"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "premises", "land"]
+      },
+      "policy_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["amount of insurance", "coverage amount", "policy amount"]
+      },
+      "effective_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["effective date", "date of policy"]
+      },
+      "premium_paid": {
+        "type": "number",
+        "required": false,
+        "aliases": ["premium", "title premium"]
+      },
+      "title_company": {
+        "type": "string",
+        "required": true,
+        "aliases": ["title company", "insurer", "underwriter"]
+      },
+      "policy_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["owners policy", "lenders policy", "type"]
+      },
+      "exceptions_count": {
+        "type": "number",
+        "required": false,
+        "aliases": ["number of exceptions", "exceptions"]
+      },
+      "endorsements": {
+        "type": "string",
+        "required": false,
+        "aliases": ["endorsements", "special endorsements"]
+      }
+    },
+    "classifier_hints": [
+      "title insurance",
+      "title policy",
+      "owners policy",
+      "lenders policy",
+      "alta policy"
+    ]
+  },
+  "Homeowners Insurance": {
+    "fields": {
+      "policy_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["policy number", "policy no"]
+      },
+      "insured_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["named insured", "insured", "policyholder"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property address", "location", "insured location"]
+      },
+      "policy_effective_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["effective date", "policy effective"]
+      },
+      "policy_expiration_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["expiration date", "policy expires"]
+      },
+      "dwelling_coverage": {
+        "type": "number",
+        "required": true,
+        "aliases": ["coverage a", "dwelling", "coverage amount"]
+      },
+      "annual_premium": {
+        "type": "number",
+        "required": true,
+        "aliases": ["annual premium", "total premium", "premium"]
+      },
+      "deductible": {
+        "type": "number",
+        "required": true,
+        "aliases": ["deductible", "aop deductible"]
+      },
+      "hurricane_deductible": {
+        "type": "number",
+        "required": false,
+        "aliases": ["hurricane deductible", "wind deductible", "windstorm deductible"]
+      },
+      "liability_coverage": {
+        "type": "number",
+        "required": false,
+        "aliases": ["personal liability", "coverage e", "liability"]
+      },
+      "insurance_company": {
+        "type": "string",
+        "required": true,
+        "aliases": ["company", "insurer", "carrier"]
+      },
+      "agent_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["agent", "producer"]
+      },
+      "mortgagee_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["mortgagee", "loss payee", "lender"]
+      },
+      "flood_coverage": {
+        "type": "string",
+        "required": false,
+        "aliases": ["flood insurance", "nfip", "flood"]
+      }
+    },
+    "classifier_hints": [
+      "homeowners insurance",
+      "hazard insurance",
+      "property insurance",
+      "ho-3",
+      "ho-6",
+      "insurance declaration",
+      "dec page"
+    ]
+  },
+  "Gift Letter": {
+    "fields": {
+      "donor_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["donor", "gift giver", "donor name"]
+      },
+      "donor_relationship": {
+        "type": "string",
+        "required": true,
+        "aliases": ["relationship to borrower", "relationship", "donor relationship"]
+      },
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "recipient", "donee"]
+      },
+      "gift_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gift amount", "amount of gift", "gift funds"]
+      },
+      "gift_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["date of gift", "gift date", "transfer date"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property address", "subject property"]
+      },
+      "no_repayment_required": {
+        "type": "string",
+        "required": true,
+        "aliases": ["no repayment", "not a loan", "repayment not expected"]
+      },
+      "donor_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["donor signature", "signature"]
+      },
+      "signature_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date signed", "signature date"]
+      },
+      "funds_source": {
+        "type": "string",
+        "required": false,
+        "aliases": ["source of funds", "source", "funds from"]
+      },
+      "deposited_to_account": {
+        "type": "string",
+        "required": false,
+        "aliases": ["deposited to", "account deposited"]
+      }
+    },
+    "classifier_hints": [
+      "gift letter",
+      "gift funds letter",
+      "donor letter",
+      "gift affidavit"
+    ]
+  },
+  "Letter of Explanation": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "from", "applicant"]
+      },
+      "date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "letter date"]
+      },
+      "explanation_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["regarding", "re:", "subject", "type"]
+      },
+      "loan_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["loan number", "loan #", "application number"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": false,
+        "aliases": ["property address", "subject property"]
+      },
+      "explanation_provided": {
+        "type": "string",
+        "required": true,
+        "aliases": ["explanation", "details", "description"]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["signature", "signed"]
+      },
+      "supporting_docs_attached": {
+        "type": "string",
+        "required": false,
+        "aliases": ["attachments", "supporting documentation", "documents attached"]
+      }
+    },
+    "classifier_hints": [
+      "letter of explanation",
+      "loe",
+      "lox",
+      "explanation letter",
+      "borrower letter"
+    ]
+  },
+  "Property Tax Bill": {
+    "fields": {
+      "property_owner": {
+        "type": "string",
+        "required": true,
+        "aliases": ["owner", "taxpayer", "property owner"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property address", "location", "parcel address"]
+      },
+      "parcel_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["parcel number", "apn", "tax id", "parcel id"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["tax year", "fiscal year"]
+      },
+      "assessed_value": {
+        "type": "number",
+        "required": true,
+        "aliases": ["assessed value", "tax assessed value"]
+      },
+      "annual_tax_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["annual taxes", "total tax", "yearly tax"]
+      },
+      "installment_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["installment", "payment amount", "semi-annual amount"]
+      },
+      "due_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["due date", "payment due"]
+      },
+      "delinquent": {
+        "type": "string",
+        "required": false,
+        "aliases": ["delinquent", "past due", "overdue"]
+      },
+      "paid_status": {
+        "type": "string",
+        "required": false,
+        "aliases": ["paid", "payment status"]
+      },
+      "supplemental_tax": {
+        "type": "number",
+        "required": false,
+        "aliases": ["supplemental", "supplemental tax"]
+      },
+      "exemptions": {
+        "type": "string",
+        "required": false,
+        "aliases": ["exemptions", "homeowner exemption"]
+      }
+    },
+    "classifier_hints": [
+      "property tax",
+      "tax bill",
+      "real estate tax",
+      "county tax bill",
+      "property tax statement"
+    ]
+  },
+  "HOA Statement": {
+    "fields": {
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "unit address"]
+      },
+      "owner_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["owner", "homeowner"]
+      },
+      "hoa_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["association", "hoa", "homeowners association"]
+      },
+      "monthly_dues": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly dues", "monthly fee", "hoa dues", "assessment"]
+      },
+      "special_assessment": {
+        "type": "number",
+        "required": false,
+        "aliases": ["special assessment", "one-time assessment"]
+      },
+      "current_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["balance", "amount due", "current balance"]
+      },
+      "delinquent_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["delinquent", "past due", "arrears"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["statement date", "date"]
+      },
+      "includes_amenities": {
+        "type": "string",
+        "required": false,
+        "aliases": ["amenities", "includes"]
+      },
+      "reserve_fund_contribution": {
+        "type": "number",
+        "required": false,
+        "aliases": ["reserve", "capital contribution"]
+      }
+    },
+    "classifier_hints": [
+      "hoa statement",
+      "homeowners association",
+      "hoa dues",
+      "condo fee",
+      "association statement"
+    ]
+  },
+  "Credit Report": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["consumer name", "borrower", "applicant"]
+      },
+      "report_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["report date", "date ordered", "credit report date"]
+      },
+      "experian_score": {
+        "type": "number",
+        "required": false,
+        "aliases": ["experian", "experian fico"]
+      },
+      "equifax_score": {
+        "type": "number",
+        "required": false,
+        "aliases": ["equifax", "equifax fico"]
+      },
+      "transunion_score": {
+        "type": "number",
+        "required": false,
+        "aliases": ["transunion", "trans union fico"]
+      },
+      "middle_score": {
+        "type": "number",
+        "required": true,
+        "aliases": ["middle score", "representative score", "qualifying score"]
+      },
+      "total_accounts": {
+        "type": "number",
+        "required": false,
+        "aliases": ["total accounts", "number of accounts"]
+      },
+      "open_accounts": {
+        "type": "number",
+        "required": false,
+        "aliases": ["open accounts", "active accounts"]
+      },
+      "derogatory_accounts": {
+        "type": "number",
+        "required": false,
+        "aliases": ["derogatory", "derogs", "negative accounts"]
+      },
+      "collections": {
+        "type": "number",
+        "required": false,
+        "aliases": ["collections", "collection accounts"]
+      },
+      "total_inquiries": {
+        "type": "number",
+        "required": false,
+        "aliases": ["inquiries", "hard inquiries", "credit inquiries"]
+      },
+      "recent_inquiries_6mo": {
+        "type": "number",
+        "required": false,
+        "aliases": ["recent inquiries", "inquiries last 6 months"]
+      },
+      "public_records": {
+        "type": "number",
+        "required": false,
+        "aliases": ["public records", "judgments", "bankruptcies"]
+      },
+      "total_monthly_debt": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total monthly obligations", "monthly debt", "liabilities"]
+      },
+      "revolving_utilization": {
+        "type": "number",
+        "required": false,
+        "aliases": ["utilization", "credit utilization", "revolving utilization"]
+      },
+      "oldest_account_age": {
+        "type": "number",
+        "required": false,
+        "aliases": ["oldest account", "credit history length"]
+      },
+      "late_payments_12mo": {
+        "type": "number",
+        "required": false,
+        "aliases": ["late payments", "30 day lates", "delinquencies"]
+      }
+    },
+    "classifier_hints": [
+      "credit report",
+      "tri-merge",
+      "merged credit report",
+      "fico score",
+      "credit bureau report",
+      "rmcr"
+    ]
+  },
+  "Purchase Agreement": {
+    "fields": {
+      "buyer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["buyer", "purchaser", "buyer name"]
+      },
+      "seller_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["seller", "seller name"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "real property", "premises"]
+      },
+      "purchase_price": {
+        "type": "number",
+        "required": true,
+        "aliases": ["purchase price", "sale price", "price"]
+      },
+      "earnest_money": {
+        "type": "number",
+        "required": true,
+        "aliases": ["earnest money deposit", "emd", "deposit"]
+      },
+      "contract_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["contract date", "date of agreement", "effective date"]
+      },
+      "closing_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["closing date", "settlement date", "close of escrow"]
+      },
+      "financing_contingency": {
+        "type": "string",
+        "required": false,
+        "aliases": ["financing contingency", "loan contingency"]
+      },
+      "appraisal_contingency": {
+        "type": "string",
+        "required": false,
+        "aliases": ["appraisal contingency", "appraisal condition"]
+      },
+      "inspection_contingency": {
+        "type": "string",
+        "required": false,
+        "aliases": ["inspection contingency", "home inspection"]
+      },
+      "seller_concessions": {
+        "type": "number",
+        "required": false,
+        "aliases": ["seller concessions", "seller credits", "seller paid costs"]
+      },
+      "personal_property_included": {
+        "type": "string",
+        "required": false,
+        "aliases": ["personal property", "included items", "fixtures"]
+      },
+      "contingency_removal_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["contingency removal", "free look period end"]
+      }
+    },
+    "classifier_hints": [
+      "purchase agreement",
+      "sales contract",
+      "purchase contract",
+      "real estate contract",
+      "offer to purchase"
+    ]
+  },
+  "Preliminary Title Report": {
+    "fields": {
+      "order_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["order number", "file number", "escrow number"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "premises"]
+      },
+      "vesting": {
+        "type": "string",
+        "required": true,
+        "aliases": ["vested in", "current owner", "title holder"]
+      },
+      "effective_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["effective date", "report date"]
+      },
+      "title_company": {
+        "type": "string",
+        "required": true,
+        "aliases": ["title company", "title insurer"]
+      },
+      "exceptions_count": {
+        "type": "number",
+        "required": false,
+        "aliases": ["number of exceptions", "exceptions"]
+      },
+      "liens_found": {
+        "type": "number",
+        "required": false,
+        "aliases": ["liens", "encumbrances", "judgments"]
+      },
+      "easements_count": {
+        "type": "number",
+        "required": false,
+        "aliases": ["easements", "rights of way"]
+      },
+      "property_taxes_current": {
+        "type": "string",
+        "required": false,
+        "aliases": ["taxes current", "tax status"]
+      },
+      "legal_description": {
+        "type": "string",
+        "required": true,
+        "aliases": ["legal description", "legal"]
+      },
+      "apn": {
+        "type": "string",
+        "required": true,
+        "aliases": ["apn", "assessor parcel number", "parcel number"]
+      }
+    },
+    "classifier_hints": [
+      "preliminary title",
+      "prelim",
+      "title commitment",
+      "title report",
+      "preliminary report"
+    ]
+  },
+  "Condo Questionnaire": {
+    "fields": {
+      "project_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["project name", "condominium name", "development name"]
+      },
+      "total_units": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total units", "number of units"]
+      },
+      "owner_occupied_percentage": {
+        "type": "number",
+        "required": true,
+        "aliases": ["owner occupied", "owner occupancy", "owner occupied %"]
+      },
+      "investor_owned_percentage": {
+        "type": "number",
+        "required": false,
+        "aliases": ["investor owned", "rental units %", "non owner occupied"]
+      },
+      "hoa_dues": {
+        "type": "number",
+        "required": true,
+        "aliases": ["hoa dues", "monthly assessment", "monthly fees"]
+      },
+      "special_assessments": {
+        "type": "string",
+        "required": true,
+        "aliases": ["special assessments", "pending assessments"]
+      },
+      "litigation_pending": {
+        "type": "string",
+        "required": true,
+        "aliases": ["litigation", "lawsuits", "pending litigation"]
+      },
+      "insurance_coverage": {
+        "type": "string",
+        "required": true,
+        "aliases": ["insurance", "master insurance", "blanket insurance"]
+      },
+      "fha_approved": {
+        "type": "string",
+        "required": false,
+        "aliases": ["fha approved", "fha certification"]
+      },
+      "va_approved": {
+        "type": "string",
+        "required": false,
+        "aliases": ["va approved", "va certification"]
+      },
+      "reserve_fund_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["reserves", "reserve fund", "reserve balance"]
+      },
+      "delinquent_dues_percentage": {
+        "type": "number",
+        "required": true,
+        "aliases": ["delinquent dues", "delinquency rate", "past due %"]
+      },
+      "commercial_space_percentage": {
+        "type": "number",
+        "required": false,
+        "aliases": ["commercial space", "commercial %", "non-residential"]
+      },
+      "project_control": {
+        "type": "string",
+        "required": true,
+        "aliases": ["project control", "developer control", "hoa control"]
+      }
+    },
+    "classifier_hints": [
+      "condo questionnaire",
+      "condominium questionnaire",
+      "hoa questionnaire",
+      "condo certification",
+      "pud questionnaire"
+    ]
+  },
+  "Profit and Loss Statement": {
+    "fields": {
+      "business_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["business name", "company name", "dba"]
+      },
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["owner", "proprietor", "borrower"]
+      },
+      "statement_period": {
+        "type": "string",
+        "required": true,
+        "aliases": ["period", "reporting period", "dates"]
+      },
+      "gross_revenue": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross revenue", "total income", "gross receipts", "sales"]
+      },
+      "cost_of_goods_sold": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cogs", "cost of sales", "cost of goods sold"]
+      },
+      "gross_profit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross profit", "gross margin"]
+      },
+      "operating_expenses": {
+        "type": "number",
+        "required": true,
+        "aliases": ["operating expenses", "total expenses", "expenses"]
+      },
+      "net_income": {
+        "type": "number",
+        "required": true,
+        "aliases": ["net profit", "net income", "net earnings", "bottom line"]
+      },
+      "depreciation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["depreciation", "depreciation expense"]
+      },
+      "amortization": {
+        "type": "number",
+        "required": false,
+        "aliases": ["amortization", "amortization expense"]
+      },
+      "interest_expense": {
+        "type": "number",
+        "required": false,
+        "aliases": ["interest", "interest expense", "debt service"]
+      },
+      "net_income_add_back": {
+        "type": "number",
+        "required": false,
+        "aliases": ["add backs", "adjusted net income", "qualifying income"]
+      },
+      "year_over_year_change": {
+        "type": "number",
+        "required": false,
+        "aliases": ["yoy change", "income variance"]
+      },
+      "ytd_vs_prior_ytd": {
+        "type": "number",
+        "required": false,
+        "aliases": ["ytd comparison", "ytd variance"]
+      }
+    },
+    "classifier_hints": [
+      "profit and loss",
+      "p&l",
+      "income statement",
+      "p&l statement",
+      "profit loss statement"
+    ]
+  },
+  "4506-T": {
+    "fields": {
+      "taxpayer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name shown on tax return", "taxpayer"]
+      },
+      "ssn_ein": {
+        "type": "string",
+        "required": true,
+        "aliases": ["ssn", "ein", "taxpayer identification number"]
+      },
+      "current_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["current name address", "address"]
+      },
+      "previous_address": {
+        "type": "string",
+        "required": false,
+        "aliases": ["previous address", "prior address"]
+      },
+      "tax_form_requested": {
+        "type": "string",
+        "required": true,
+        "aliases": ["transcript requested", "form 1040", "tax return"]
+      },
+      "tax_years_requested": {
+        "type": "string",
+        "required": true,
+        "aliases": ["tax periods", "years requested"]
+      },
+      "taxpayer_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["signature", "taxpayer signature"]
+      },
+      "spouse_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["spouse signature", "joint signature"]
+      },
+      "signature_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date signed", "signature date"]
+      },
+      "third_party_designee": {
+        "type": "string",
+        "required": false,
+        "aliases": ["designee", "third party", "lender"]
+      }
+    },
+    "classifier_hints": [
+      "4506-t",
+      "4506t",
+      "request for transcript",
+      "irs form 4506-t",
+      "tax transcript request"
+    ]
+  },
+  "Deed of Trust": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["trustor", "borrower", "grantor"]
+      },
+      "lender_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lender", "beneficiary"]
+      },
+      "trustee_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["trustee"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "real property", "premises"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["principal amount", "loan amount", "indebtedness"]
+      },
+      "recording_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["recorded date", "recording date"]
+      },
+      "legal_description": {
+        "type": "string",
+        "required": true,
+        "aliases": ["legal description", "legal"]
+      },
+      "lien_position": {
+        "type": "string",
+        "required": false,
+        "aliases": ["lien position", "first lien", "second lien", "position"]
+      }
+    },
+    "classifier_hints": [
+      "deed of trust",
+      "mortgage deed",
+      "security instrument",
+      "trust deed"
+    ]
+  },
+  "HUD-1 Settlement Statement": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "buyer"]
+      },
+      "seller_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["seller"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property location", "address"]
+      },
+      "settlement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["settlement date", "closing date"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan amount", "principal"]
+      },
+      "cash_from_borrower": {
+        "type": "number",
+        "required": true,
+        "aliases": ["cash from borrower", "cash to close", "line 303"]
+      },
+      "total_settlement_charges": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total settlement charges", "line 1400", "closing costs"]
+      },
+      "sale_price": {
+        "type": "number",
+        "required": true,
+        "aliases": ["contract sales price", "purchase price", "line 101"]
+      },
+      "loan_origination_fee": {
+        "type": "number",
+        "required": false,
+        "aliases": ["origination charge", "line 801"]
+      },
+      "title_services": {
+        "type": "number",
+        "required": false,
+        "aliases": ["title charges", "line 1100"]
+      },
+      "recording_fees": {
+        "type": "number",
+        "required": false,
+        "aliases": ["recording charges", "line 1200"]
+      },
+      "prepaids": {
+        "type": "number",
+        "required": false,
+        "aliases": ["items required by lender", "line 900"]
+      },
+      "escrow_deposit": {
+        "type": "number",
+        "required": false,
+        "aliases": ["reserves", "line 1000"]
+      }
+    },
+    "classifier_hints": [
+      "hud-1",
+      "hud1",
+      "settlement statement",
+      "closing statement",
+      "hud settlement"
+    ]
+  },
+  "Verification of Rent": {
+    "fields": {
+      "tenant_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["tenant", "renter", "lessee"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["rental property", "address"]
+      },
+      "landlord_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["landlord", "property manager", "lessor"]
+      },
+      "monthly_rent": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly rent", "rent amount"]
+      },
+      "lease_start_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lease start", "move in date", "tenancy began"]
+      },
+      "lease_end_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["lease end", "lease expiration"]
+      },
+      "payment_history_12mo": {
+        "type": "string",
+        "required": true,
+        "aliases": ["payment history", "rental history", "on time payments"]
+      },
+      "late_payments": {
+        "type": "number",
+        "required": false,
+        "aliases": ["late payments", "delinquencies"]
+      },
+      "current_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["balance owed", "amount due"]
+      },
+      "rent_paid_timely": {
+        "type": "string",
+        "required": true,
+        "aliases": ["timely payments", "pays on time"]
+      }
+    },
+    "classifier_hints": [
+      "verification of rent",
+      "vor",
+      "rental verification",
+      "landlord verification"
+    ]
+  },
+  "Rental Agreement": {
+    "fields": {
+      "landlord_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["landlord", "owner", "lessor"]
+      },
+      "tenant_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["tenant", "lessee", "renter"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["premises", "rental property"]
+      },
+      "monthly_rent": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly rent", "rent amount", "base rent"]
+      },
+      "security_deposit": {
+        "type": "number",
+        "required": false,
+        "aliases": ["security deposit", "deposit"]
+      },
+      "lease_term": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lease term", "term"]
+      },
+      "start_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["commencement date", "start date", "lease start"]
+      },
+      "end_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["expiration date", "end date", "lease end"]
+      },
+      "utilities_included": {
+        "type": "string",
+        "required": false,
+        "aliases": ["utilities", "included utilities"]
+      },
+      "pets_allowed": {
+        "type": "string",
+        "required": false,
+        "aliases": ["pets", "pet policy"]
+      }
+    },
+    "classifier_hints": [
+      "rental agreement",
+      "lease agreement",
+      "residential lease",
+      "tenant lease"
+    ]
+  },
+  "Divorce Decree": {
+    "fields": {
+      "petitioner_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["petitioner", "plaintiff"]
+      },
+      "respondent_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["respondent", "defendant"]
+      },
+      "case_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["case number", "docket number"]
+      },
+      "decree_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of decree", "judgment date", "decree entered"]
+      },
+      "alimony_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["alimony", "spousal support", "maintenance"]
+      },
+      "alimony_duration": {
+        "type": "string",
+        "required": false,
+        "aliases": ["duration of alimony", "support term"]
+      },
+      "child_support_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["child support", "support amount"]
+      },
+      "number_of_children": {
+        "type": "number",
+        "required": false,
+        "aliases": ["children", "number of dependents"]
+      },
+      "property_division": {
+        "type": "string",
+        "required": false,
+        "aliases": ["property settlement", "asset division"]
+      },
+      "debt_responsibility": {
+        "type": "string",
+        "required": false,
+        "aliases": ["debt division", "liability assignment"]
+      },
+      "final_decree": {
+        "type": "string",
+        "required": true,
+        "aliases": ["final", "decree is final", "final judgment"]
+      }
+    },
+    "classifier_hints": [
+      "divorce decree",
+      "final decree",
+      "dissolution decree",
+      "judgment of divorce",
+      "divorce judgment"
+    ]
+  },
+  "Promissory Note": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "maker", "payor"]
+      },
+      "lender_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lender", "payee", "holder"]
+      },
+      "principal_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["principal", "loan amount", "principal sum"]
+      },
+      "interest_rate": {
+        "type": "number",
+        "required": true,
+        "aliases": ["interest rate", "rate", "annual rate"]
+      },
+      "note_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "note date", "execution date"]
+      },
+      "maturity_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["maturity date", "final payment date", "due date"]
+      },
+      "monthly_payment": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly payment", "payment amount", "installment"]
+      },
+      "first_payment_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["first payment due", "initial payment date"]
+      },
+      "late_charge": {
+        "type": "number",
+        "required": false,
+        "aliases": ["late fee", "late charge", "delinquency charge"]
+      },
+      "prepayment_penalty": {
+        "type": "string",
+        "required": false,
+        "aliases": ["prepayment penalty", "prepayment provision"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "secured property", "collateral"]
+      }
+    },
+    "classifier_hints": [
+      "promissory note",
+      "note",
+      "borrower promise to pay",
+      "mortgage note"
+    ]
+  },
+  "Schedule C": {
+    "fields": {
+      "business_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["business name", "name of proprietor"]
+      },
+      "taxpayer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name", "proprietor"]
+      },
+      "ssn": {
+        "type": "string",
+        "required": true,
+        "aliases": ["social security number", "ssn"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["tax year", "year"]
+      },
+      "principal_business_code": {
+        "type": "string",
+        "required": false,
+        "aliases": ["business code", "naics code"]
+      },
+      "gross_receipts": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross receipts", "gross income", "line 1"]
+      },
+      "returns_and_allowances": {
+        "type": "number",
+        "required": false,
+        "aliases": ["returns", "allowances", "line 2"]
+      },
+      "cost_of_goods_sold": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cogs", "cost of goods", "line 4"]
+      },
+      "gross_profit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross profit", "line 7"]
+      },
+      "total_expenses": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total expenses", "line 28"]
+      },
+      "net_profit_loss": {
+        "type": "number",
+        "required": true,
+        "aliases": ["net profit", "net loss", "line 31"]
+      },
+      "depreciation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["depreciation", "line 13"]
+      },
+      "business_use_of_home": {
+        "type": "number",
+        "required": false,
+        "aliases": ["home office", "line 30"]
+      },
+      "vehicle_expenses": {
+        "type": "number",
+        "required": false,
+        "aliases": ["car and truck expenses", "line 9"]
+      }
+    },
+    "classifier_hints": [
+      "schedule c",
+      "schedule c-ez",
+      "profit or loss from business",
+      "sole proprietorship",
+      "self-employment income"
+    ]
+  },
+  "Form 1120": {
+    "fields": {
+      "corporation_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name", "corporation"]
+      },
+      "ein": {
+        "type": "string",
+        "required": true,
+        "aliases": ["employer identification number", "ein", "federal id"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["tax year", "year ending"]
+      },
+      "total_receipts": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross receipts", "line 1a", "total receipts"]
+      },
+      "cost_of_goods_sold": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cogs", "line 2"]
+      },
+      "gross_profit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross profit", "line 3"]
+      },
+      "total_income": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total income", "line 11"]
+      },
+      "total_deductions": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total deductions", "line 27"]
+      },
+      "taxable_income": {
+        "type": "number",
+        "required": true,
+        "aliases": ["taxable income", "line 28"]
+      },
+      "total_tax": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total tax", "line 31"]
+      },
+      "officer_compensation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["compensation of officers", "line 12"]
+      },
+      "depreciation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["depreciation", "line 20"]
+      }
+    },
+    "classifier_hints": [
+      "form 1120",
+      "1120",
+      "u.s. corporation income tax return",
+      "corporate tax return"
+    ]
+  },
+  "Form 1120S": {
+    "fields": {
+      "corporation_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name", "s corporation"]
+      },
+      "ein": {
+        "type": "string",
+        "required": true,
+        "aliases": ["employer identification number", "ein"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["tax year", "year ending"]
+      },
+      "gross_receipts": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross receipts", "line 1a"]
+      },
+      "cost_of_goods_sold": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cogs", "line 2"]
+      },
+      "gross_profit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross profit", "line 3"]
+      },
+      "total_income": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total income", "line 6"]
+      },
+      "total_deductions": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total deductions", "line 20"]
+      },
+      "ordinary_income_loss": {
+        "type": "number",
+        "required": true,
+        "aliases": ["ordinary business income", "line 21"]
+      },
+      "officer_compensation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["compensation of officers", "line 7"]
+      },
+      "depreciation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["depreciation", "line 14"]
+      }
+    },
+    "classifier_hints": [
+      "form 1120s",
+      "1120-s",
+      "1120s",
+      "s corporation income tax return",
+      "s-corp tax return"
+    ]
+  },
+  "Form 1065": {
+    "fields": {
+      "partnership_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name of partnership", "partnership"]
+      },
+      "ein": {
+        "type": "string",
+        "required": true,
+        "aliases": ["employer identification number", "ein"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["tax year", "year ending"]
+      },
+      "gross_receipts": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross receipts", "line 1a"]
+      },
+      "cost_of_goods_sold": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cogs", "line 2"]
+      },
+      "gross_profit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["gross profit", "line 3"]
+      },
+      "total_income": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total income", "line 8"]
+      },
+      "total_deductions": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total deductions", "line 20"]
+      },
+      "ordinary_income_loss": {
+        "type": "number",
+        "required": true,
+        "aliases": ["ordinary business income", "line 22"]
+      },
+      "guaranteed_payments": {
+        "type": "number",
+        "required": false,
+        "aliases": ["guaranteed payments", "line 10"]
+      },
+      "depreciation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["depreciation", "line 16a"]
+      },
+      "number_of_partners": {
+        "type": "number",
+        "required": false,
+        "aliases": ["number of schedules k-1", "partners"]
+      }
+    },
+    "classifier_hints": [
+      "form 1065",
+      "1065",
+      "partnership return",
+      "u.s. return of partnership income"
+    ]
+  },
+  "Form 1099-MISC": {
+    "fields": {
+      "payer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["payer", "payer's name"]
+      },
+      "recipient_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["recipient", "recipient's name"]
+      },
+      "recipient_ssn_ein": {
+        "type": "string",
+        "required": true,
+        "aliases": ["recipient's tin", "ssn", "ein"]
+      },
+      "tax_year": {
+        "type": "number",
+        "required": true,
+        "aliases": ["year", "tax year"]
+      },
+      "rents": {
+        "type": "number",
+        "required": false,
+        "aliases": ["rents", "box 1"]
+      },
+      "royalties": {
+        "type": "number",
+        "required": false,
+        "aliases": ["royalties", "box 2"]
+      },
+      "other_income": {
+        "type": "number",
+        "required": false,
+        "aliases": ["other income", "box 3"]
+      },
+      "nonemployee_compensation": {
+        "type": "number",
+        "required": false,
+        "aliases": ["nonemployee compensation", "box 7"]
+      },
+      "total_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total", "amount"]
+      }
+    },
+    "classifier_hints": [
+      "1099-misc",
+      "1099 misc",
+      "form 1099-misc",
+      "miscellaneous income",
+      "1099-nec"
+    ]
+  },
+  "Balance Sheet": {
+    "fields": {
+      "business_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["company name", "business"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["as of", "date", "period ending"]
+      },
+      "total_assets": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total assets", "assets"]
+      },
+      "current_assets": {
+        "type": "number",
+        "required": true,
+        "aliases": ["current assets", "liquid assets"]
+      },
+      "cash": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cash", "cash and equivalents"]
+      },
+      "accounts_receivable": {
+        "type": "number",
+        "required": false,
+        "aliases": ["accounts receivable", "a/r", "receivables"]
+      },
+      "inventory": {
+        "type": "number",
+        "required": false,
+        "aliases": ["inventory"]
+      },
+      "fixed_assets": {
+        "type": "number",
+        "required": false,
+        "aliases": ["fixed assets", "ppe", "property plant equipment"]
+      },
+      "total_liabilities": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total liabilities", "liabilities"]
+      },
+      "current_liabilities": {
+        "type": "number",
+        "required": true,
+        "aliases": ["current liabilities"]
+      },
+      "accounts_payable": {
+        "type": "number",
+        "required": false,
+        "aliases": ["accounts payable", "a/p", "payables"]
+      },
+      "long_term_debt": {
+        "type": "number",
+        "required": false,
+        "aliases": ["long-term debt", "notes payable"]
+      },
+      "total_equity": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total equity", "stockholders equity", "owner's equity"]
+      },
+      "retained_earnings": {
+        "type": "number",
+        "required": false,
+        "aliases": ["retained earnings"]
+      }
+    },
+    "classifier_hints": [
+      "balance sheet",
+      "statement of financial position",
+      "assets and liabilities"
+    ]
+  },
+  "Social Security Award Letter": {
+    "fields": {
+      "recipient_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["beneficiary", "recipient", "name"]
+      },
+      "ssn": {
+        "type": "string",
+        "required": true,
+        "aliases": ["social security number", "ssn", "claim number"]
+      },
+      "monthly_benefit_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly benefit", "benefit amount", "payment amount"]
+      },
+      "benefit_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["type of benefit", "benefit type"]
+      },
+      "effective_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["effective date", "entitlement date"]
+      },
+      "cola_increase": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cola", "cost of living adjustment"]
+      },
+      "medicare_deduction": {
+        "type": "number",
+        "required": false,
+        "aliases": ["medicare premium", "part b deduction"]
+      },
+      "net_payment": {
+        "type": "number",
+        "required": true,
+        "aliases": ["net amount", "payment after deductions"]
+      },
+      "payment_frequency": {
+        "type": "string",
+        "required": false,
+        "aliases": ["frequency", "payment schedule"]
+      }
+    },
+    "classifier_hints": [
+      "social security",
+      "ssa award letter",
+      "benefit verification letter",
+      "ssdi",
+      "retirement benefits"
+    ]
+  },
+  "Pension Statement": {
+    "fields": {
+      "recipient_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["pensioner", "beneficiary", "participant"]
+      },
+      "plan_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["pension plan", "plan name", "retirement plan"]
+      },
+      "monthly_benefit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly benefit", "monthly payment", "pension amount"]
+      },
+      "annual_benefit": {
+        "type": "number",
+        "required": false,
+        "aliases": ["annual benefit", "yearly amount"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["statement date", "date"]
+      },
+      "payment_start_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["commencement date", "start date"]
+      },
+      "benefit_type": {
+        "type": "string",
+        "required": false,
+        "aliases": ["type", "single life", "joint survivor"]
+      },
+      "cost_of_living_adjustment": {
+        "type": "string",
+        "required": false,
+        "aliases": ["cola", "adjustment"]
+      },
+      "survivor_benefit": {
+        "type": "number",
+        "required": false,
+        "aliases": ["survivor benefit", "spousal benefit"]
+      }
+    },
+    "classifier_hints": [
+      "pension statement",
+      "pension benefit",
+      "retirement income",
+      "annuity statement"
+    ]
+  },
+  "Disability Income Statement": {
+    "fields": {
+      "recipient_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["claimant", "beneficiary", "disabled worker"]
+      },
+      "policy_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["policy number", "claim number"]
+      },
+      "monthly_benefit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly benefit", "payment amount", "disability payment"]
+      },
+      "benefit_start_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["effective date", "benefit begins"]
+      },
+      "benefit_end_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["termination date", "benefit ends"]
+      },
+      "insurance_company": {
+        "type": "string",
+        "required": false,
+        "aliases": ["carrier", "insurer", "provider"]
+      },
+      "employer_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["employer", "company"]
+      },
+      "disability_type": {
+        "type": "string",
+        "required": false,
+        "aliases": ["type", "short-term", "long-term", "total disability"]
+      },
+      "tax_status": {
+        "type": "string",
+        "required": false,
+        "aliases": ["taxable", "non-taxable"]
+      }
+    },
+    "classifier_hints": [
+      "disability income",
+      "disability statement",
+      "ltd",
+      "std",
+      "disability benefits"
+    ]
+  },
+  "Retirement Account Statement": {
+    "fields": {
+      "account_holder": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account holder", "participant", "owner"]
+      },
+      "account_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account type", "401k", "ira", "403b", "457"]
+      },
+      "account_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account number", "account #"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["statement date", "as of"]
+      },
+      "current_balance": {
+        "type": "number",
+        "required": true,
+        "aliases": ["account balance", "total balance", "current value"]
+      },
+      "vested_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["vested balance", "vested amount"]
+      },
+      "employee_contributions": {
+        "type": "number",
+        "required": false,
+        "aliases": ["employee contributions", "your contributions"]
+      },
+      "employer_contributions": {
+        "type": "number",
+        "required": false,
+        "aliases": ["employer contributions", "company match"]
+      },
+      "ytd_contributions": {
+        "type": "number",
+        "required": false,
+        "aliases": ["year to date contributions", "ytd"]
+      },
+      "institution_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["financial institution", "custodian", "plan administrator"]
+      },
+      "loan_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["outstanding loan", "401k loan"]
+      }
+    },
+    "classifier_hints": [
+      "401k statement",
+      "ira statement",
+      "retirement account",
+      "403b",
+      "457 plan",
+      "retirement statement"
+    ]
+  },
+  "Investment Account Statement": {
+    "fields": {
+      "account_holder": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account holder", "investor", "owner"]
+      },
+      "account_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account type", "brokerage", "individual", "joint"]
+      },
+      "account_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["account number", "account #"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["statement date", "as of"]
+      },
+      "total_account_value": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total value", "account value", "market value"]
+      },
+      "cash_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cash", "available cash", "money market"]
+      },
+      "securities_value": {
+        "type": "number",
+        "required": false,
+        "aliases": ["securities", "holdings value"]
+      },
+      "ytd_income": {
+        "type": "number",
+        "required": false,
+        "aliases": ["year to date income", "dividends", "interest"]
+      },
+      "unrealized_gain_loss": {
+        "type": "number",
+        "required": false,
+        "aliases": ["unrealized gain/loss", "market gain"]
+      },
+      "institution_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["brokerage firm", "financial institution", "broker"]
+      },
+      "margin_balance": {
+        "type": "number",
+        "required": false,
+        "aliases": ["margin loan", "debit balance"]
+      }
+    },
+    "classifier_hints": [
+      "brokerage statement",
+      "investment account",
+      "securities account",
+      "investment statement"
+    ]
+  },
+  "Government Issued ID": {
+    "fields": {
+      "id_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["type", "driver license", "passport", "state id"]
+      },
+      "full_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["name", "legal name"]
+      },
+      "id_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["license number", "passport number", "id number"]
+      },
+      "date_of_birth": {
+        "type": "string",
+        "required": true,
+        "aliases": ["dob", "birth date", "date of birth"]
+      },
+      "issue_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["issued", "issue date"]
+      },
+      "expiration_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["expires", "expiration", "exp"]
+      },
+      "address": {
+        "type": "string",
+        "required": false,
+        "aliases": ["address", "residence"]
+      },
+      "issuing_state_country": {
+        "type": "string",
+        "required": true,
+        "aliases": ["state", "country", "issuing authority"]
+      },
+      "sex": {
+        "type": "string",
+        "required": false,
+        "aliases": ["sex", "gender"]
+      },
+      "height": {
+        "type": "string",
+        "required": false,
+        "aliases": ["height", "hgt"]
+      },
+      "eye_color": {
+        "type": "string",
+        "required": false,
+        "aliases": ["eyes", "eye color"]
+      }
+    },
+    "classifier_hints": [
+      "driver license",
+      "drivers license",
+      "passport",
+      "state id",
+      "identification card",
+      "government id"
+    ]
+  },
+  "Marriage Certificate": {
+    "fields": {
+      "spouse_1_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["groom", "spouse 1", "first party"]
+      },
+      "spouse_2_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["bride", "spouse 2", "second party"]
+      },
+      "marriage_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of marriage", "marriage date", "wed date"]
+      },
+      "marriage_location": {
+        "type": "string",
+        "required": true,
+        "aliases": ["place of marriage", "location", "city and state"]
+      },
+      "certificate_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["certificate number", "registration number"]
+      },
+      "date_filed": {
+        "type": "string",
+        "required": false,
+        "aliases": ["filed date", "recorded date"]
+      },
+      "issuing_authority": {
+        "type": "string",
+        "required": true,
+        "aliases": ["county clerk", "registrar", "issuing office"]
+      },
+      "spouse_1_maiden_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["maiden name", "previous name"]
+      },
+      "spouse_2_maiden_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["maiden name", "previous name"]
+      }
+    },
+    "classifier_hints": [
+      "marriage certificate",
+      "certificate of marriage",
+      "marriage license",
+      "marriage record"
+    ]
+  },
+  "Home Inspection Report": {
+    "fields": {
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "inspection address", "subject property"]
+      },
+      "inspection_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of inspection", "inspection date"]
+      },
+      "inspector_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["inspector", "inspector name"]
+      },
+      "inspector_license": {
+        "type": "string",
+        "required": false,
+        "aliases": ["license number", "certification"]
+      },
+      "client_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["client", "buyer"]
+      },
+      "property_age": {
+        "type": "number",
+        "required": false,
+        "aliases": ["year built", "age", "construction date"]
+      },
+      "square_footage": {
+        "type": "number",
+        "required": false,
+        "aliases": ["square feet", "sq ft", "living area"]
+      },
+      "major_defects_found": {
+        "type": "string",
+        "required": false,
+        "aliases": ["defects", "major issues", "safety hazards"]
+      },
+      "roof_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["roof", "roof condition"]
+      },
+      "foundation_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["foundation", "structural"]
+      },
+      "hvac_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["heating and cooling", "hvac", "mechanical"]
+      },
+      "plumbing_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["plumbing", "water systems"]
+      },
+      "electrical_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["electrical", "wiring"]
+      },
+      "overall_condition": {
+        "type": "string",
+        "required": false,
+        "aliases": ["overall", "general condition", "summary"]
+      }
+    },
+    "classifier_hints": [
+      "home inspection",
+      "inspection report",
+      "property inspection",
+      "residential inspection"
+    ]
+  },
+  "Property Survey": {
+    "fields": {
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "location", "subject property"]
+      },
+      "survey_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of survey", "survey date"]
+      },
+      "surveyor_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["surveyor", "licensed surveyor"]
+      },
+      "surveyor_license": {
+        "type": "string",
+        "required": false,
+        "aliases": ["license number", "pls number"]
+      },
+      "legal_description": {
+        "type": "string",
+        "required": true,
+        "aliases": ["legal description", "legal"]
+      },
+      "parcel_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["apn", "parcel number", "tax id"]
+      },
+      "lot_size": {
+        "type": "number",
+        "required": false,
+        "aliases": ["lot size", "acreage", "square footage"]
+      },
+      "property_boundaries": {
+        "type": "string",
+        "required": false,
+        "aliases": ["boundaries", "property lines", "metes and bounds"]
+      },
+      "easements": {
+        "type": "string",
+        "required": false,
+        "aliases": ["easements", "rights of way"]
+      },
+      "encroachments": {
+        "type": "string",
+        "required": false,
+        "aliases": ["encroachments", "encroachment found"]
+      },
+      "flood_zone": {
+        "type": "string",
+        "required": false,
+        "aliases": ["flood zone", "fema zone"]
+      },
+      "setback_violations": {
+        "type": "string",
+        "required": false,
+        "aliases": ["setback", "zoning violations"]
+      }
+    },
+    "classifier_hints": [
+      "property survey",
+      "boundary survey",
+      "land survey",
+      "surveyor's report",
+      "plat"
+    ]
+  },
+  "Flood Zone Determination": {
+    "fields": {
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "location", "subject property"]
+      },
+      "determination_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "certification date"]
+      },
+      "flood_zone": {
+        "type": "string",
+        "required": true,
+        "aliases": ["flood zone", "fema zone", "zone designation"]
+      },
+      "in_special_flood_hazard_area": {
+        "type": "string",
+        "required": true,
+        "aliases": ["sfha", "special flood hazard area", "flood hazard"]
+      },
+      "flood_insurance_required": {
+        "type": "string",
+        "required": true,
+        "aliases": ["flood insurance required", "insurance mandatory"]
+      },
+      "map_panel_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["map number", "panel number", "firm panel"]
+      },
+      "map_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["map date", "effective date", "firm date"]
+      },
+      "community_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["nfip community number", "community id"]
+      },
+      "lender_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["lender", "loan number"]
+      },
+      "determination_company": {
+        "type": "string",
+        "required": true,
+        "aliases": ["provider", "determination service"]
+      }
+    },
+    "classifier_hints": [
+      "flood determination",
+      "flood zone",
+      "fema flood",
+      "standard flood hazard determination",
+      "sfhd"
+    ]
+  },
+  "Bankruptcy Discharge Papers": {
+    "fields": {
+      "debtor_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["debtor", "petitioner", "filer"]
+      },
+      "case_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["bankruptcy case number", "case no"]
+      },
+      "chapter": {
+        "type": "string",
+        "required": true,
+        "aliases": ["chapter 7", "chapter 13", "chapter"]
+      },
+      "filing_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date filed", "filing date", "petition date"]
+      },
+      "discharge_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of discharge", "discharge date"]
+      },
+      "court_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["bankruptcy court", "court", "district"]
+      },
+      "total_debt_discharged": {
+        "type": "number",
+        "required": false,
+        "aliases": ["total debt", "liabilities discharged"]
+      },
+      "trustee_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["trustee", "bankruptcy trustee"]
+      },
+      "reaffirmation_agreements": {
+        "type": "string",
+        "required": false,
+        "aliases": ["reaffirmations", "debts reaffirmed"]
+      }
+    },
+    "classifier_hints": [
+      "bankruptcy discharge",
+      "discharge papers",
+      "chapter 7 discharge",
+      "chapter 13 discharge",
+      "bankruptcy order"
+    ]
+  },
+  "Initial Escrow Statement": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "homeowner"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "subject property"]
+      },
+      "loan_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["loan number", "account number"]
+      },
+      "statement_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "effective date"]
+      },
+      "monthly_escrow_payment": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly payment", "escrow payment", "reserve payment"]
+      },
+      "initial_deposit": {
+        "type": "number",
+        "required": true,
+        "aliases": ["initial deposit", "cushion", "starting balance"]
+      },
+      "annual_property_tax": {
+        "type": "number",
+        "required": true,
+        "aliases": ["property taxes", "annual taxes"]
+      },
+      "annual_insurance": {
+        "type": "number",
+        "required": true,
+        "aliases": ["homeowners insurance", "hazard insurance"]
+      },
+      "annual_hoa_dues": {
+        "type": "number",
+        "required": false,
+        "aliases": ["hoa dues", "association fees"]
+      },
+      "total_annual_disbursements": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total disbursements", "annual payments"]
+      },
+      "cushion_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["cushion", "reserve cushion"]
+      },
+      "servicer_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["servicer", "mortgage servicer", "lender"]
+      }
+    },
+    "classifier_hints": [
+      "initial escrow",
+      "escrow statement",
+      "escrow disclosure",
+      "initial escrow account disclosure"
+    ]
+  },
+  "Escrow Account Statement": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "account holder"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "subject property"]
+      },
+      "loan_number": {
+        "type": "string",
+        "required": true,
+        "aliases": ["loan number", "account number"]
+      },
+      "statement_period": {
+        "type": "string",
+        "required": true,
+        "aliases": ["period", "statement period"]
+      },
+      "beginning_balance": {
+        "type": "number",
+        "required": true,
+        "aliases": ["opening balance", "beginning balance"]
+      },
+      "ending_balance": {
+        "type": "number",
+        "required": true,
+        "aliases": ["closing balance", "ending balance"]
+      },
+      "total_payments_in": {
+        "type": "number",
+        "required": true,
+        "aliases": ["payments received", "deposits"]
+      },
+      "total_disbursements": {
+        "type": "number",
+        "required": true,
+        "aliases": ["payments out", "disbursements"]
+      },
+      "property_tax_paid": {
+        "type": "number",
+        "required": false,
+        "aliases": ["taxes paid", "property tax disbursement"]
+      },
+      "insurance_paid": {
+        "type": "number",
+        "required": false,
+        "aliases": ["insurance paid", "hazard insurance"]
+      },
+      "hoa_dues_paid": {
+        "type": "number",
+        "required": false,
+        "aliases": ["hoa paid", "association dues"]
+      },
+      "shortage_surplus": {
+        "type": "number",
+        "required": false,
+        "aliases": ["shortage", "surplus", "overage"]
+      },
+      "new_monthly_payment": {
+        "type": "number",
+        "required": false,
+        "aliases": ["new payment", "revised payment"]
+      }
+    },
+    "classifier_hints": [
+      "escrow analysis",
+      "annual escrow statement",
+      "escrow account statement",
+      "escrow review"
+    ]
+  },
+  "Truth in Lending Disclosure": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "applicant"]
+      },
+      "creditor_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["creditor", "lender"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["amount financed", "loan amount"]
+      },
+      "apr": {
+        "type": "number",
+        "required": true,
+        "aliases": ["annual percentage rate", "apr"]
+      },
+      "finance_charge": {
+        "type": "number",
+        "required": true,
+        "aliases": ["finance charge", "total interest"]
+      },
+      "total_of_payments": {
+        "type": "number",
+        "required": true,
+        "aliases": ["total payments", "total amount payable"]
+      },
+      "payment_schedule": {
+        "type": "string",
+        "required": true,
+        "aliases": ["payment schedule", "number of payments"]
+      },
+      "monthly_payment": {
+        "type": "number",
+        "required": true,
+        "aliases": ["monthly payment", "payment amount"]
+      },
+      "prepayment_penalty": {
+        "type": "string",
+        "required": false,
+        "aliases": ["prepayment penalty", "prepayment"]
+      },
+      "late_charge": {
+        "type": "string",
+        "required": false,
+        "aliases": ["late charge", "late payment fee"]
+      },
+      "disclosure_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "disclosure date"]
+      }
+    },
+    "classifier_hints": [
+      "truth in lending",
+      "tila",
+      "federal truth in lending",
+      "regulation z"
+    ]
+  },
+  "Occupancy Affidavit": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "affiant", "homeowner"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "subject property", "premises"]
+      },
+      "occupancy_type": {
+        "type": "string",
+        "required": true,
+        "aliases": ["primary residence", "occupancy", "owner occupied"]
+      },
+      "move_in_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date of occupancy", "move in date", "occupancy date"]
+      },
+      "affidavit_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date signed", "execution date"]
+      },
+      "loan_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["loan number", "loan #"]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["signature", "signed"]
+      },
+      "co_borrower_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["co-borrower signature", "spouse signature"]
+      },
+      "notary_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["notary public", "notary"]
+      },
+      "notary_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["notarized date", "notary date"]
+      }
+    },
+    "classifier_hints": [
+      "occupancy affidavit",
+      "owner occupancy",
+      "certification of occupancy",
+      "affidavit of occupancy"
+    ]
+  },
+  "Right of Rescission": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "customer"]
+      },
+      "transaction_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "transaction date"]
+      },
+      "rescission_deadline": {
+        "type": "string",
+        "required": true,
+        "aliases": ["rescission period ends", "deadline", "expiration"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "subject property"]
+      },
+      "creditor_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["creditor", "lender"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": false,
+        "aliases": ["loan amount", "credit amount"]
+      },
+      "rescission_waived": {
+        "type": "string",
+        "required": false,
+        "aliases": ["waived", "waiver", "rescission waived"]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["signature", "borrower signature"]
+      },
+      "co_borrower_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["co-borrower signature", "spouse signature"]
+      }
+    },
+    "classifier_hints": [
+      "right of rescission",
+      "notice of right to cancel",
+      "rescission notice",
+      "3-day rescission"
+    ]
+  },
+  "Credit Authorization Form": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["applicant", "borrower", "name"]
+      },
+      "co_borrower_name": {
+        "type": "string",
+        "required": false,
+        "aliases": ["co-applicant", "co-borrower"]
+      },
+      "ssn": {
+        "type": "string",
+        "required": true,
+        "aliases": ["social security number", "ssn"]
+      },
+      "date_of_birth": {
+        "type": "string",
+        "required": true,
+        "aliases": ["dob", "birth date", "date of birth"]
+      },
+      "current_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["address", "current address", "residence"]
+      },
+      "authorization_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "date signed"]
+      },
+      "lender_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lender", "creditor", "financial institution"]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["signature", "applicant signature"]
+      },
+      "co_borrower_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["co-borrower signature", "co-applicant signature"]
+      },
+      "purpose": {
+        "type": "string",
+        "required": false,
+        "aliases": ["purpose", "loan purpose"]
+      }
+    },
+    "classifier_hints": [
+      "credit authorization",
+      "authorization to obtain credit",
+      "credit inquiry authorization",
+      "credit check authorization"
+    ]
+  },
+  "Intent to Proceed": {
+    "fields": {
+      "borrower_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["borrower", "applicant"]
+      },
+      "property_address": {
+        "type": "string",
+        "required": true,
+        "aliases": ["property", "subject property"]
+      },
+      "loan_amount": {
+        "type": "number",
+        "required": true,
+        "aliases": ["loan amount", "requested amount"]
+      },
+      "lender_name": {
+        "type": "string",
+        "required": true,
+        "aliases": ["lender", "creditor"]
+      },
+      "loan_estimate_received_date": {
+        "type": "string",
+        "required": false,
+        "aliases": ["le received", "date received"]
+      },
+      "intent_date": {
+        "type": "string",
+        "required": true,
+        "aliases": ["date", "intent date", "date signed"]
+      },
+      "borrower_signature": {
+        "type": "string",
+        "required": true,
+        "aliases": ["signature", "borrower signature"]
+      },
+      "co_borrower_signature": {
+        "type": "string",
+        "required": false,
+        "aliases": ["co-borrower signature"]
+      },
+      "loan_number": {
+        "type": "string",
+        "required": false,
+        "aliases": ["loan number", "application number"]
+      }
+    },
+    "classifier_hints": [
+      "intent to proceed",
+      "borrower intent",
+      "intent form",
+      "proceed with application"
+    ]
   }
 }
