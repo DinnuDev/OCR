@@ -76,14 +76,24 @@ def get_db():
             conn.execute(f"PRAGMA key=\"x'{_db_key()}'\"")
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
-        conn.row_factory = _sqlite_impl.Row
+        conn.row_factory = _sqlite_impl.Row  # type: ignore
         yield conn
         conn.commit()
-    except Exception:
+    except (_sqlite_impl.DatabaseError, Exception) as e:
         conn.rollback()
+        # Handle "file is not a database" error (wrong encryption key)
+        if "file is not a database" in str(e) or "hmac check failed" in str(e):
+            conn.close()
+            print(f"\n[ERROR] Database decryption failed - the encryption key has changed.")
+            print(f"[INFO] This usually happens when the storage key is regenerated.")
+            print(f"[INFO] To fix: Delete {DB_PATH} and restart to create a fresh database.")
+            print(f"[INFO] Or: Set STORAGE_ENCRYPTION_KEY environment variable with your original key.\n")
         raise
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except:
+            pass
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -197,8 +207,27 @@ def init_db() -> None:
     """
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[DB] Using {'SQLCipher (full-file AES-256)' if _SQLCIPHER else 'SQLite (column-level AES-256)'} at {DB_PATH}")
-    with get_db() as conn:
-        conn.executescript(_DDL)
+    
+    # Check if database exists and can be opened
+    try:
+        with get_db() as conn:
+            conn.executescript(_DDL)
+    except (_sqlite_impl.DatabaseError, Exception) as e:
+        if "file is not a database" in str(e) or "hmac check failed" in str(e):
+            print(f"\n{'='*70}")
+            print(f"[CRITICAL] Database decryption failed!")
+            print(f"{'='*70}")
+            print(f"The database exists but cannot be decrypted with the current key.")
+            print(f"\nPossible solutions:")
+            print(f"  1. Delete the database file: {DB_PATH}")
+            print(f"     Then restart to create a fresh database.")
+            print(f"  2. Set the correct STORAGE_ENCRYPTION_KEY environment variable")
+            print(f"     from your original setup.")
+            print(f"\nFor development: rm {DB_PATH} is safe (you'll lose data).")
+            print(f"For production: Recover the original encryption key first!")
+            print(f"{'='*70}\n")
+            raise RuntimeError(f"Database init failed: {e}")
+        raise
     
     with get_db() as conn:
         try:
@@ -289,7 +318,15 @@ def _migrate_legacy_data() -> None:
         user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     need_users = user_count == 0
 
-    if not (need_docs or need_users):
+    with get_db() as conn:
+        schema_count = conn.execute("SELECT COUNT(*) FROM schemas").fetchone()[0]
+    need_schemas = schema_count == 0
+
+    with get_db() as conn:
+        rule_count = conn.execute("SELECT COUNT(*) FROM rules").fetchone()[0]
+    need_rules = rule_count == 0
+
+    if not (need_docs or need_users or need_schemas or need_rules):
         return
 
     print("[DB] Migrating legacy data …")
@@ -357,6 +394,59 @@ def _migrate_legacy_data() -> None:
                     print(f"[DB] Migrated {count} user(s) from users.json")
                 except Exception as exc:
                     print(f"[DB] Warning: user migration failed: {exc}")
+
+        # Import schemas from guidelines_schemas.json
+        if need_schemas:
+            schemas_file = DATA_DIR / "guidelines_schemas.json"
+            if schemas_file.exists():
+                try:
+                    import json as _json
+                    schemas_data = _json.loads(schemas_file.read_text(encoding="utf-8"))
+                    count = 0
+                    for doc_type, schema in schemas_data.items():
+                        conn.execute(
+                            """INSERT OR IGNORE INTO schemas (doc_type, schema_json, created_at)
+                               VALUES (?, ?, ?)""",
+                            [doc_type, _json.dumps(schema, ensure_ascii=False), _now()]
+                        )
+                        count += 1
+                    print(f"[DB] Imported {count} schema(s) from guidelines_schemas.json")
+                except Exception as exc:
+                    print(f"[DB] Warning: schema import failed: {exc}")
+
+        # Import rules from guidelines_rules.json
+        if need_rules:
+            rules_file = DATA_DIR / "guidelines_rules.json"
+            if rules_file.exists():
+                try:
+                    import json as _json
+                    rules_data = _json.loads(rules_file.read_text(encoding="utf-8"))
+                    count = 0
+                    for doc_type, rules_list in rules_data.items():
+                        for rule in rules_list:
+                            import uuid
+                            rule_id = str(uuid.uuid4())
+                            conn.execute(
+                                """INSERT OR IGNORE INTO rules 
+                                   (id, name, document_type, priority, conditions, actions, 
+                                    is_active, created_by, created_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                [
+                                    rule_id,
+                                    rule.get("name", "Imported Rule"),
+                                    doc_type,
+                                    rule.get("priority", 100),
+                                    _json.dumps(rule.get("conditions", {}), ensure_ascii=False),
+                                    _json.dumps(rule.get("actions", {}), ensure_ascii=False),
+                                    1,  # is_active
+                                    "system",  # created_by
+                                    _now()
+                                ]
+                            )
+                            count += 1
+                    print(f"[DB] Imported {count} rule(s) from guidelines_rules.json")
+                except Exception as exc:
+                    print(f"[DB] Warning: rules import failed: {exc}")
 
 def _encrypt_totp(secret: str) -> str:
     """Encrypt a TOTP secret string to a base64-encoded DB value."""

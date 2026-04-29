@@ -129,6 +129,46 @@ async def startup_event():
     except Exception as exc:
         print(f"[WARN] Database init failed: {exc}")
 
+    # Create default admin user if no users exist
+    from .database import db_get_all_users, db_create_user_rbac, db_update_user_rbac
+    from .auth import hash_password
+    
+    try:
+        users = db_get_all_users()
+        if not users:
+            default_username = "admin"
+            default_password = "Admin@123"
+            
+            # Create admin user with all permissions (MFA disabled)
+            db_create_user_rbac(
+                username=default_username,
+                password_hash=hash_password(default_password),
+                roles=["admin"],
+                permissions=["*"],  # All permissions
+                is_active=True,
+                mfa_enabled=False,
+                first_name="System",
+                last_name="Administrator",
+                email="admin@example.com",
+                display_name="Admin"
+            )
+            
+            print("\n" + "="*70)
+            print("DEFAULT ADMIN USER CREATED")
+            print("="*70)
+            print(f"Username: {default_username}")
+            print(f"Password: {default_password}")
+            print(f"MFA: Disabled")
+            print("\nWARNING: Change the default password after first login!")
+            print("WARNING: Enable MFA for production environments!")
+            print("="*70 + "\n")
+        elif "admin" in users:
+            # Ensure admin user has MFA disabled
+            db_update_user_rbac("admin", mfa_enabled=False)
+            print("[INFO] Updated admin user - MFA disabled")
+    except Exception as exc:
+        print(f"[WARN] Could not create default admin user: {exc}")
+
     
     if check_tesseract_installed():
         langs = get_supported_languages()
