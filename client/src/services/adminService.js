@@ -57,3 +57,13 @@ export async function deleteUser(token, username) {
     })
   );
 }
+
+/** Sync schemas, rules, and workflows from JSON files (admin only). */
+export async function syncFromFiles(token) {
+  return _handle(
+    await fetch(`${API_BASE}/admin/sync-from-files`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}

@@ -17,6 +17,7 @@ import {
   ReloadOutlined,
   SafetyOutlined,
   SearchOutlined,
+  SyncOutlined,
   TeamOutlined,
   ThunderboltOutlined,
   UnlockOutlined,
@@ -52,6 +53,7 @@ import {
   deleteUser,
   listUsers,
   updateUser,
+  syncFromFiles,
 } from "../../services/adminService.js";
 import "./AdminPanel.css";
 
@@ -511,6 +513,29 @@ export default function AdminPanel() {
     }
   }
 
+  async function handleSyncData() {
+    const hide = message.loading("Syncing schemas, rules, and workflows from JSON files...", 0);
+    try {
+      const result = await syncFromFiles(token);
+      hide();
+      
+      if (result.success) {
+        message.success(
+          `Synced successfully! Schemas: ${result.stats.schemas_synced}, Rules: ${result.stats.rules_synced}, Workflows: ${result.stats.workflows_synced}`,
+          5
+        );
+      } else {
+        message.warning(
+          `Sync completed with errors: ${result.stats.errors.join(", ")}`,
+          8
+        );
+      }
+    } catch (err) {
+      hide();
+      message.error(err.message || "Failed to sync data from JSON files.");
+    }
+  }
+
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
@@ -738,6 +763,11 @@ export default function AdminPanel() {
             allowClear
             style={{ width: 230 }}
           />
+          <Tooltip title="Reload schemas, rules, and workflows from JSON files">
+            <Button icon={<SyncOutlined />} onClick={handleSyncData}>
+              Sync Data
+            </Button>
+          </Tooltip>
           <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
             Refresh
           </Button>

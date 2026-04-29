@@ -21,6 +21,11 @@ from ..database import (
     db_get_all_system_settings,
     db_get_system_setting,
     db_set_system_setting,
+    db_upsert_schema,
+    db_insert_rule,
+    db_get_all_schemas,
+    db_get_rules,
+    get_db,
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -117,10 +122,17 @@ def get_allowed_routes(role: str = Query("user"), request: Request = None):
     if role == "admin" and "admin" in caller_roles:
         return ALL_ROUTES + ADMIN_ROUTES
 
-    # Admin simulating user mode, or a regular user → filter by saved permissions
+    # Check permissions - handle wildcard "*" for all access
     user_perms = set(caller.get("permissions") or [])
+    
+    # If user has wildcard permission, grant access to all routes
+    if "*" in user_perms:
+        return ALL_ROUTES
+    
+    # If no specific permissions, default to dashboard only
     if not user_perms:
-        user_perms = {"dashboard"}  # always at least dashboard
+        user_perms = {"dashboard"}
+        
     return [r for r in ALL_ROUTES if r["key"] in user_perms]
 
 
@@ -223,3 +235,143 @@ def update_system_settings(req: SystemSettingsRequest, request: Request):
     """Update system settings. Admin only."""
     _require_admin(request)
     return db_get_all_system_settings()
+
+
+@router.post("/sync-from-files")
+def sync_from_json_files(request: Request):
+    """
+    Sync schemas and rules from JSON files to database.
+    
+    This is useful when you pull updated JSON files from git and want to
+    reload them into the database without deleting the entire database.
+    Admin only.
+    """
+    import json
+    import uuid
+    from datetime import datetime, timezone
+    from pathlib import Path
+    
+    _require_admin(request)
+    
+    from ..config import DATA_DIR
+    
+    stats = {
+        "schemas_synced": 0,
+        "rules_synced": 0,
+        "workflows_synced": 0,
+        "errors": []
+    }
+    
+    def _now():
+        return datetime.now(timezone.utc).isoformat()
+    
+    # Sync schemas from guidelines_schemas.json
+    schemas_file = DATA_DIR / "guidelines_schemas.json"
+    if schemas_file.exists():
+        try:
+            schemas_data = json.loads(schemas_file.read_text(encoding="utf-8"))
+            for doc_type, schema in schemas_data.items():
+                schema_json = json.dumps(schema, ensure_ascii=False)
+                db_upsert_schema(doc_type, schema_json)
+                stats["schemas_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Schema sync failed: {str(e)}")
+    
+    # Sync rules from guidelines_rules.json
+    rules_file = DATA_DIR / "guidelines_rules.json"
+    if rules_file.exists():
+        try:
+            rules_data = json.loads(rules_file.read_text(encoding="utf-8"))
+            
+            # Delete existing rules and insert fresh ones
+            with get_db() as conn:
+                for doc_type, rules_list in rules_data.items():
+                    # Clear old rules for this doc type
+                    conn.execute("DELETE FROM rules WHERE document_type = ?", [doc_type])
+                    
+                    # Insert new rules
+                    for rule in rules_list:
+                        rule_id = str(uuid.uuid4())
+                        conn.execute(
+                            """INSERT INTO rules 
+                               (id, name, document_type, priority, conditions, actions, 
+                                is_active, version, created_at, updated_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                rule_id,
+                                rule.get("name", "Imported Rule"),
+                                doc_type,
+                                rule.get("priority", 100),
+                                json.dumps(rule.get("conditions", {}), ensure_ascii=False),
+                                json.dumps(rule.get("actions", {}), ensure_ascii=False),
+                                1,  # is_active
+                                0,  # version
+                                _now(),
+                                _now()
+                            ]
+                        )
+                        stats["rules_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Rules sync failed: {str(e)}")
+    
+    # Sync workflows from workflows.json
+    workflows_file = DATA_DIR / "workflows.json"
+    if workflows_file.exists():
+        try:
+            workflows_data = json.loads(workflows_file.read_text(encoding="utf-8"))
+            
+            with get_db() as conn:
+                # Get existing workflow IDs mapped by name
+                existing = {}
+                for row in conn.execute("SELECT id, name FROM workflows").fetchall():
+                    existing[row["name"]] = row["id"]
+                
+                for wf_key, wf_def in workflows_data.items():
+                    wf_name = wf_def.get("name", wf_key)
+                    wf_doc_type = wf_def.get("document_type", "")
+                    wf_definition = json.dumps(wf_def.get("definition", {}), ensure_ascii=False)
+                    
+                    if wf_name in existing:
+                        # Update existing workflow
+                        conn.execute(
+                            """UPDATE workflows 
+                               SET definition = ?, document_type = ?, updated_at = ?
+                               WHERE id = ?""",
+                            [wf_definition, wf_doc_type, _now(), existing[wf_name]]
+                        )
+                    else:
+                        # Insert new workflow
+                        wf_id = str(uuid.uuid4())
+                        conn.execute(
+                            """INSERT INTO workflows 
+                               (id, name, document_type, definition, is_active, version, created_at, updated_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                wf_id,
+                                wf_name,
+                                wf_doc_type,
+                                wf_definition,
+                                1,  # is_active
+                                1,  # version
+                                _now(),
+                                _now()
+                            ]
+                        )
+                    stats["workflows_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Workflows sync failed: {str(e)}")
+    
+    # Reload processor cache
+    try:
+        from ..postprocessing import OCRProcessor
+        # Force reload of schemas
+        processor = OCRProcessor()
+        processor.reload_schemas()
+    except Exception as e:
+        stats["errors"].append(f"Processor reload failed: {str(e)}")
+    
+    return {
+        "success": len(stats["errors"]) == 0,
+        "stats": stats,
+        "message": "Synced data from JSON files to database"
+    }
