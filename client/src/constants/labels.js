@@ -162,10 +162,164 @@ export const DOCUMENTS = {
 
 // ── Admin panel ─────────────────────────────────────────────────────────────
 export const ADMIN = {
-  TITLE: "Admin Panel",
-  CREATE_USER_BTN: "Create User",
-  SEARCH_PLACEHOLDER: "Search users…",
-  DELETE_CONFIRM: (username) => `Delete user "${username}"?`,
+  TITLE: "User Management",
+  USER_COUNT: (count) => `${count} user${count !== 1 ? "s" : ""}`,
+  SEARCH_PLACEHOLDER: "Search by name or email…",
+  SYNC_DATA_BTN: "Sync Data",
+  SYNC_DATA_TOOLTIP: "Reload schemas, rules, and workflows from JSON files",
+  REFRESH_BTN: "Refresh",
+  ADD_USER_BTN: "Add User",
+  DELETE_CONFIRM_TITLE: (username) => `Delete "${username}"?`,
+  DELETE_CONFIRM_DESC: "This action cannot be undone.",
+  DELETE_BTN: "Delete",
+  DELETE_TOOLTIP: "Delete",
+  DELETE_SELF_TOOLTIP: "Cannot delete yourself",
+  EDIT_TOOLTIP: "Edit",
+  
+  // Sync messages
+  SYNC_LOADING: "Syncing schemas, rules, and workflows from JSON files...",
+  SYNC_SUCCESS: (schemas, rules, workflows) => 
+    `Synced successfully! Schemas: ${schemas}, Rules: ${rules}, Workflows: ${workflows}`,
+  SYNC_ERROR_WITH_DETAILS: (errors) => `Sync completed with errors: ${errors}`,
+  SYNC_ERROR_GENERIC: "Failed to sync data from JSON files.",
+  LOAD_ERROR: "Failed to load users.",
+  CREATE_SUCCESS: (username) => `User "${username}" created.`,
+  UPDATE_SUCCESS: (username) => `User "${username}" updated.`,
+  DELETE_SUCCESS: (username) => `User "${username}" deleted.`,
+  DELETE_ERROR: "Delete failed.",
+  SAVE_ERROR: "Failed to save user.",
+  TOGGLE_ACTIVE_SUCCESS: (username, isActive) => `${username} ${isActive ? "deactivated" : "activated"}.`,
+  TOGGLE_ACTIVE_ERROR: "Update failed.",
+  AVATAR_TOO_LARGE: "Image too large — max 600KB.",
+  
+  // Table columns
+  TABLE: {
+    USER: "User",
+    YOU_TAG: "You",
+    CONTACT: "Contact",
+    ROLES: "Roles",
+    PAGE_ACCESS: "Page Access",
+    MFA: "MFA",
+    STATUS: "Status",
+    JOINED: "Joined",
+    ACTIONS: "",
+    YOU_TAG: "You",
+    NO_CONTACT: "—",
+    FULL_ACCESS: "Full access",
+    NO_PAGES: "None",
+    MFA_ON: "On",
+    MFA_OFF: "Off",
+    PAGES_COUNT: (n) => `${n} page${n !== 1 ? "s" : ""}`,
+    TOGGLE_ACTIVE_TOOLTIP: (isSelf) => isSelf ? "Cannot deactivate yourself" : "",
+  },
+  
+  // Page route labels
+  PAGE_ROUTES: {
+    DASHBOARD: "Dashboard",
+    UPLOAD: "Upload",
+    DOCUMENTS: "Documents",
+    SCHEMAS: "Schema Builder",
+    RULES: "Rule Engine",
+    WORKFLOWS: "Workflows",
+  },
+  
+  // Role definitions
+  ROLES: {
+    ADMIN: {
+      LABEL: "Admin",
+      DESCRIPTION: "Full system access",
+    },
+    USER: {
+      LABEL: "User",
+      DESCRIPTION: "Custom page access",
+    },
+  },
+  
+  // User modal
+  MODAL: {
+    NEW_TITLE: "Create New User",
+    EDIT_TITLE: "Edit User",
+    NEW_USER_FALLBACK: "New User",
+    NO_ROLE_ASSIGNED: "No role assigned",
+    NEW_BADGE: "New",
+    EDIT_BADGE: "Edit",
+    UPLOAD_AVATAR_TOOLTIP: "Click to upload a profile photo",
+    REMOVE_PHOTO_BTN: "Remove photo",
+    
+    SECTIONS: {
+      ACCOUNT: "Account",
+      PERSONAL: "Personal Information",
+      ACCESS: "Access & Permissions",
+      STATUS: "Account Status",
+    },
+    
+    ADMIN_ALERT: {
+      TITLE: "Admin — Full System Access",
+      DESC_BOTH_ROLES: "In admin mode: unrestricted access to all pages. Configure page access below for user mode.",
+      DESC_ADMIN_ONLY: "Admins have unrestricted access to all pages and features.",
+    },
+    
+    FIELDS: {
+      USERNAME: "Username",
+      USERNAME_PLACEHOLDER: "e.g. jane.doe or jane@example.com",
+      USERNAME_REQUIRED: "Required.",
+      USERNAME_MIN: "Minimum 3 characters.",
+      USERNAME_PATTERN: "Letters, numbers, . _ - @ only.",
+      
+      PASSWORD: "Password",
+      PASSWORD_PLACEHOLDER: "Min 8 characters",
+      PASSWORD_REQUIRED: "Required.",
+      PASSWORD_MIN: "Minimum 8 characters.",
+      
+      NEW_PASSWORD: "New Password",
+      NEW_PASSWORD_PLACEHOLDER: "Leave blank to keep current",
+      NEW_PASSWORD_HINT: "Leave blank to keep the current password.",
+      
+      DISPLAY_NAME: "Display Name",
+      DISPLAY_NAME_PLACEHOLDER: "e.g. Jane Doe",
+      DISPLAY_NAME_HINT: "Shown as avatar label and in the sidebar. Defaults to First + Last name.",
+      
+      FIRST_NAME: "First Name",
+      FIRST_NAME_PLACEHOLDER: "First name",
+      
+      LAST_NAME: "Last Name",
+      LAST_NAME_PLACEHOLDER: "Last name",
+      
+      EMAIL: "Email Address",
+      EMAIL_PLACEHOLDER: "user@example.com",
+      EMAIL_INVALID: "Enter a valid email address.",
+      
+      PHONE: "Phone Number",
+      PHONE_PLACEHOLDER: "+1 555 000 0000",
+      
+      ROLE: "Role",
+      
+      PAGE_ACCESS: "Page Access",
+      PAGE_ACCESS_USER_MODE_TAG: "User mode only",
+      PAGE_ACCESS_HINT: "— select which pages this user can visit",
+      PAGE_ACCESS_SELECTED: (selected, total) => `${selected} / ${total} pages selected`,
+      
+      SELECT_ALL_BTN: "Select all",
+      DESELECT_ALL_BTN: "Deselect all",
+      
+      ACCOUNT_STATUS_SELF: "Your Account",
+      ACCOUNT_STATUS: "Account Active",
+      ACCOUNT_STATUS_SELF_HINT: "You cannot deactivate your own account.",
+      ACCOUNT_STATUS_HINT: "Inactive users cannot sign in.",
+      
+      ACTIVE: "Active",
+      INACTIVE: "Inactive",
+      
+      MFA: "Multi-Factor Authentication",
+      MFA_HINT: "When disabled this user can log in with password only.",
+      MFA_REQUIRED: "Required",
+      MFA_OFF: "Off",
+    },
+    
+    CANCEL_BTN: "Cancel",
+    CREATE_BTN: "Create User",
+    SAVE_BTN: "Save Changes",
+  },
 };
 
 // ── Shared / navigation labels ───────────────────────────────────────────────

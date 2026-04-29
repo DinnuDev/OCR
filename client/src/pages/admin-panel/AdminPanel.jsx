@@ -55,6 +55,7 @@ import {
   updateUser,
   syncFromFiles,
 } from "../../services/adminService.js";
+import { ADMIN } from "../../constants/labels.js";
 import "./AdminPanel.css";
 
 const { Title, Text } = Typography;
@@ -62,26 +63,26 @@ const { Title, Text } = Typography;
 // ── Static data ───────────────────────────────────────────────────────────────
 
 const PAGE_ROUTES = [
-  { key: "dashboard",  label: "Dashboard",     icon: <DashboardOutlined /> },
-  { key: "upload",     label: "Upload",         icon: <UploadOutlined /> },
-  { key: "documents",  label: "Documents",      icon: <FileTextOutlined /> },
-  { key: "schemas",    label: "Schema Builder", icon: <ApartmentOutlined /> },
-  { key: "rules",      label: "Rule Engine",    icon: <ThunderboltOutlined /> },
-  { key: "workflows",  label: "Workflows",      icon: <DeploymentUnitOutlined /> },
+  { key: "dashboard",  label: ADMIN.PAGE_ROUTES.DASHBOARD,     icon: <DashboardOutlined /> },
+  { key: "upload",     label: ADMIN.PAGE_ROUTES.UPLOAD,        icon: <UploadOutlined /> },
+  { key: "documents",  label: ADMIN.PAGE_ROUTES.DOCUMENTS,     icon: <FileTextOutlined /> },
+  { key: "schemas",    label: ADMIN.PAGE_ROUTES.SCHEMAS,       icon: <ApartmentOutlined /> },
+  { key: "rules",      label: ADMIN.PAGE_ROUTES.RULES,         icon: <ThunderboltOutlined /> },
+  { key: "workflows",  label: ADMIN.PAGE_ROUTES.WORKFLOWS,     icon: <DeploymentUnitOutlined /> },
 ];
 
 const ROLE_DEFS = [
   {
     value: "admin",
-    label: "Admin",
-    description: "Full system access",
+    label: ADMIN.ROLES.ADMIN.LABEL,
+    description: ADMIN.ROLES.ADMIN.DESCRIPTION,
     icon: <CrownOutlined />,
     accentHex: "#ff4d4f",
   },
   {
     value: "user",
-    label: "User",
-    description: "Custom page access",
+    label: ADMIN.ROLES.USER.LABEL,
+    description: ADMIN.ROLES.USER.DESCRIPTION,
     icon: <TeamOutlined />,
     accentHex: "#1677ff",
   },
@@ -175,7 +176,7 @@ function PageAccessGrid({ value = [], onChange, disabled }) {
     <div className={`um-pages-wrap${disabled ? " disabled" : ""}`}>
       <div className="um-pages-toolbar">
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {value.length} / {PAGE_ROUTES.length} pages selected
+          {ADMIN.MODAL.FIELDS.PAGE_ACCESS_SELECTED(value.length, PAGE_ROUTES.length)}
         </Text>
         <button
           type="button"
@@ -183,7 +184,7 @@ function PageAccessGrid({ value = [], onChange, disabled }) {
           onClick={toggleAll}
           disabled={disabled}
         >
-          {allSelected ? "Deselect all" : "Select all"}
+          {allSelected ? ADMIN.MODAL.FIELDS.DESELECT_ALL_BTN : ADMIN.MODAL.FIELDS.SELECT_ALL_BTN}
         </button>
       </div>
       <div className="um-pages-grid">
@@ -258,7 +259,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
       await onSave({ ...values, avatar_data: avatarPreview ?? "" });
       onClose();
     } catch (err) {
-      message.error(err.message || "Failed to save user.");
+      message.error(err.message || ADMIN.SAVE_ERROR);
     } finally {
       setSaving(false);
     }
@@ -267,7 +268,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
   // Convert a selected file to base64 and update preview
   function handleAvatarFile(file) {
     if (file.size > 600_000) {
-      message.error("Image too large — max 600KB.");
+      message.error(ADMIN.AVATAR_TOO_LARGE);
       return false;
     }
     const reader = new FileReader();
@@ -276,7 +277,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
     return false; // prevent Ant Design auto-upload
   }
 
-  const displayLabel = watchDisplay || [watchFirst, watchLast].filter(Boolean).join(" ") || watchUser || "New User";
+  const displayLabel = watchDisplay || [watchFirst, watchLast].filter(Boolean).join(" ") || watchUser || ADMIN.MODAL.NEW_USER_FALLBACK;
   const initials  = getInitials(watchDisplay, watchFirst, watchLast, watchUser);
   const bgColor   = avatarBg(watchUser || displayLabel);
 
@@ -288,14 +289,14 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
           <span className="um-modal-title-icon">
             {isNew ? <UserAddOutlined /> : <EditOutlined />}
           </span>
-          {isNew ? "Create New User" : "Edit User"}
+          {isNew ? ADMIN.MODAL.NEW_TITLE : ADMIN.MODAL.EDIT_TITLE}
         </div>
       }
       onOk={handleOk}
       onCancel={onClose}
       confirmLoading={saving}
-      okText={isNew ? "Create User" : "Save Changes"}
-      cancelText="Cancel"
+      okText={isNew ? ADMIN.MODAL.CREATE_BTN : ADMIN.MODAL.SAVE_BTN}
+      cancelText={ADMIN.MODAL.CANCEL_BTN}
       destroyOnHidden
       width={660}
       styles={{
@@ -306,10 +307,10 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
       {/* ── Profile hero ── */}
       <div className="um-hero">
         <Tag className="um-hero-badge" color={isNew ? "processing" : "warning"} style={{ margin: 0 }}>
-          {isNew ? "New" : "Edit"}
+          {isNew ? ADMIN.MODAL.NEW_BADGE : ADMIN.MODAL.EDIT_BADGE}
         </Tag>
         <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarFile}>
-          <Tooltip title="Click to upload a profile photo">
+          <Tooltip title={ADMIN.MODAL.UPLOAD_AVATAR_TOOLTIP}>
             <div className="um-avatar-wrap">
               {avatarPreview
                 ? <Avatar size={76} src={avatarPreview} />
@@ -321,7 +322,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         </Upload>
         {avatarPreview && (
           <button type="button" className="um-hero-remove" onClick={() => setAvatarPreview(null)}>
-            Remove photo
+            {ADMIN.MODAL.REMOVE_PHOTO_BTN}
           </button>
         )}
         <Text strong className="um-hero-name">{displayLabel}</Text>
@@ -335,7 +336,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
             ? watchRoles.map((r) => (
                 <Tag key={r} color={roleColor(r)} style={{ fontSize: 11, margin: 0 }}>{r}</Tag>
               ))
-            : <Text type="secondary" style={{ fontSize: 11 }}>No role assigned</Text>
+            : <Text type="secondary" style={{ fontSize: 11 }}>{ADMIN.MODAL.NO_ROLE_ASSIGNED}</Text>
           }
         </div>
       </div>
@@ -343,32 +344,32 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
       <Form form={form} layout="vertical" requiredMark="optional" className="user-form">
 
         {/* ── Account ── */}
-        <SectionLabel icon={<KeyOutlined />} title="Account" />
+        <SectionLabel icon={<KeyOutlined />} title={ADMIN.MODAL.SECTIONS.ACCOUNT} />
         <Row gutter={12}>
           <Col span={isNew ? 12 : 24}>
             <Form.Item
               name="username"
-              label="Username"
+              label={ADMIN.MODAL.FIELDS.USERNAME}
               rules={[
-                { required: true, message: "Required." },
-                { min: 3, message: "Minimum 3 characters." },
-                { pattern: /^[a-zA-Z0-9._%+@-]+$/, message: "Letters, numbers, . _ - @ only." },
+                { required: true, message: ADMIN.MODAL.FIELDS.USERNAME_REQUIRED },
+                { min: 3, message: ADMIN.MODAL.FIELDS.USERNAME_MIN },
+                { pattern: /^[a-zA-Z0-9._%+@-]+$/, message: ADMIN.MODAL.FIELDS.USERNAME_PATTERN },
               ]}
             >
-              <Input prefix={<UserOutlined />} disabled={!isNew} autoComplete="off" placeholder="e.g. jane.doe or jane@example.com" />
+              <Input prefix={<UserOutlined />} disabled={!isNew} autoComplete="off" placeholder={ADMIN.MODAL.FIELDS.USERNAME_PLACEHOLDER} />
             </Form.Item>
           </Col>
           {isNew && (
             <Col span={12}>
               <Form.Item
                 name="password"
-                label="Password"
+                label={ADMIN.MODAL.FIELDS.PASSWORD}
                 rules={[
-                  { required: true, message: "Required." },
-                  { min: 8, message: "Minimum 8 characters." },
+                  { required: true, message: ADMIN.MODAL.FIELDS.PASSWORD_REQUIRED },
+                  { min: 8, message: ADMIN.MODAL.FIELDS.PASSWORD_MIN },
                 ]}
               >
-                <Input.Password prefix={<KeyOutlined />} autoComplete="new-password" placeholder="Min 8 characters" />
+                <Input.Password prefix={<KeyOutlined />} autoComplete="new-password" placeholder={ADMIN.MODAL.FIELDS.PASSWORD_PLACEHOLDER} />
               </Form.Item>
             </Col>
           )}
@@ -376,32 +377,32 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         {!isNew && (
           <Form.Item
             name="password"
-            label="New Password"
-            rules={[{ min: 8, message: "Minimum 8 characters." }]}
-            extra="Leave blank to keep the current password."
+            label={ADMIN.MODAL.FIELDS.NEW_PASSWORD}
+            rules={[{ min: 8, message: ADMIN.MODAL.FIELDS.PASSWORD_MIN }]}
+            extra={ADMIN.MODAL.FIELDS.NEW_PASSWORD_HINT}
           >
-            <Input.Password prefix={<KeyOutlined />} autoComplete="new-password" placeholder="Leave blank to keep current" />
+            <Input.Password prefix={<KeyOutlined />} autoComplete="new-password" placeholder={ADMIN.MODAL.FIELDS.NEW_PASSWORD_PLACEHOLDER} />
           </Form.Item>
         )}
 
         {/* ── Personal Information ── */}
-        <SectionLabel icon={<UserOutlined />} title="Personal Information" />
+        <SectionLabel icon={<UserOutlined />} title={ADMIN.MODAL.SECTIONS.PERSONAL} />
         <Form.Item
           name="display_name"
-          label="Display Name"
-          extra="Shown as avatar label and in the sidebar. Defaults to First + Last name."
+          label={ADMIN.MODAL.FIELDS.DISPLAY_NAME}
+          extra={ADMIN.MODAL.FIELDS.DISPLAY_NAME_HINT}
         >
-          <Input prefix={<UserOutlined />} placeholder="e.g. Jane Doe" autoComplete="nickname" />
+          <Input prefix={<UserOutlined />} placeholder={ADMIN.MODAL.FIELDS.DISPLAY_NAME_PLACEHOLDER} autoComplete="nickname" />
         </Form.Item>
         <Row gutter={12}>
           <Col span={12}>
-            <Form.Item name="first_name" label="First Name">
-              <Input placeholder="First name" autoComplete="given-name" />
+            <Form.Item name="first_name" label={ADMIN.MODAL.FIELDS.FIRST_NAME}>
+              <Input placeholder={ADMIN.MODAL.FIELDS.FIRST_NAME_PLACEHOLDER} autoComplete="given-name" />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="last_name" label="Last Name">
-              <Input placeholder="Last name" autoComplete="family-name" />
+            <Form.Item name="last_name" label={ADMIN.MODAL.FIELDS.LAST_NAME}>
+              <Input placeholder={ADMIN.MODAL.FIELDS.LAST_NAME_PLACEHOLDER} autoComplete="family-name" />
             </Form.Item>
           </Col>
         </Row>
@@ -409,22 +410,22 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
           <Col span={12}>
             <Form.Item
               name="email"
-              label="Email Address"
-              rules={[{ type: "email", message: "Enter a valid email address." }]}
+              label={ADMIN.MODAL.FIELDS.EMAIL}
+              rules={[{ type: "email", message: ADMIN.MODAL.FIELDS.EMAIL_INVALID }]}
             >
-              <Input prefix={<MailOutlined />} placeholder="user@example.com" autoComplete="email" />
+              <Input prefix={<MailOutlined />} placeholder={ADMIN.MODAL.FIELDS.EMAIL_PLACEHOLDER} autoComplete="email" />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="phone" label="Phone Number">
-              <Input prefix={<PhoneOutlined />} placeholder="+1 555 000 0000" autoComplete="tel" />
+            <Form.Item name="phone" label={ADMIN.MODAL.FIELDS.PHONE}>
+              <Input prefix={<PhoneOutlined />} placeholder={ADMIN.MODAL.FIELDS.PHONE_PLACEHOLDER} autoComplete="tel" />
             </Form.Item>
           </Col>
         </Row>
 
         {/* ── Access & Permissions ── */}
-        <SectionLabel icon={<SafetyOutlined />} title="Access & Permissions" />
-        <Form.Item name="roles" label="Role">
+        <SectionLabel icon={<SafetyOutlined />} title={ADMIN.MODAL.SECTIONS.ACCESS} />
+        <Form.Item name="roles" label={ADMIN.MODAL.FIELDS.ROLE}>
           <RoleSelector disabledValues={isSelf && watchRoles.includes("admin") ? ["admin"] : []} />
         </Form.Item>
 
@@ -433,11 +434,11 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
             type="success"
             showIcon
             icon={<CrownOutlined />}
-            message="Admin — Full System Access"
+            message={ADMIN.MODAL.ADMIN_ALERT.TITLE}
             description={
               hasUserRole
-                ? "In admin mode: unrestricted access to all pages. Configure page access below for user mode."
-                : "Admins have unrestricted access to all pages and features."
+                ? ADMIN.MODAL.ADMIN_ALERT.DESC_BOTH_ROLES
+                : ADMIN.MODAL.ADMIN_ALERT.DESC_ADMIN_ONLY
             }
             style={{ marginBottom: 12, borderRadius: 8 }}
           />
@@ -448,12 +449,12 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
             name="permissions"
             label={
               <Space size={4}>
-                Page Access
+                {ADMIN.MODAL.FIELDS.PAGE_ACCESS}
                 {hasAdminRole && hasUserRole && (
-                  <Tag color="blue" style={{ fontSize: 10 }}>User mode only</Tag>
+                  <Tag color="blue" style={{ fontSize: 10 }}>{ADMIN.MODAL.FIELDS.PAGE_ACCESS_USER_MODE_TAG}</Tag>
                 )}
                 {!hasAdminRole && (
-                  <Text type="secondary" style={{ fontSize: 11 }}>— select which pages this user can visit</Text>
+                  <Text type="secondary" style={{ fontSize: 11 }}>{ADMIN.MODAL.FIELDS.PAGE_ACCESS_HINT}</Text>
                 )}
               </Space>
             }
@@ -463,28 +464,28 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
         )}
 
         {/* ── Account Status ── */}
-        <SectionLabel icon={<UnlockOutlined />} title="Account Status" />
+        <SectionLabel icon={<UnlockOutlined />} title={ADMIN.MODAL.SECTIONS.STATUS} />
         <div className="um-status-row">
           <div className="um-status-label">
-            <Text strong>{isSelf ? "Your Account" : "Account Active"}</Text>
+            <Text strong>{isSelf ? ADMIN.MODAL.FIELDS.ACCOUNT_STATUS_SELF : ADMIN.MODAL.FIELDS.ACCOUNT_STATUS}</Text>
             <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-              {isSelf ? "You cannot deactivate your own account." : "Inactive users cannot sign in."}
+              {isSelf ? ADMIN.MODAL.FIELDS.ACCOUNT_STATUS_SELF_HINT : ADMIN.MODAL.FIELDS.ACCOUNT_STATUS_HINT}
             </Text>
           </div>
           <Form.Item name="is_active" valuePropName="checked" style={{ margin: 0 }}>
-            <Switch checkedChildren="Active" unCheckedChildren="Inactive" disabled={isSelf} />
+            <Switch checkedChildren={ADMIN.MODAL.FIELDS.ACTIVE} unCheckedChildren={ADMIN.MODAL.FIELDS.INACTIVE} disabled={isSelf} />
           </Form.Item>
         </div>
 
         <div className="um-status-row" style={{ marginTop: 10 }}>
           <div className="um-status-label">
-            <Text strong>Multi-Factor Authentication</Text>
+            <Text strong>{ADMIN.MODAL.FIELDS.MFA}</Text>
             <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-              When disabled this user can log in with password only.
+              {ADMIN.MODAL.FIELDS.MFA_HINT}
             </Text>
           </div>
           <Form.Item name="mfa_enabled" valuePropName="checked" style={{ margin: 0 }}>
-            <Switch checkedChildren="Required" unCheckedChildren="Off" />
+            <Switch checkedChildren={ADMIN.MODAL.FIELDS.MFA_REQUIRED} unCheckedChildren={ADMIN.MODAL.FIELDS.MFA_OFF} />
           </Form.Item>
         </div>
 
@@ -507,32 +508,32 @@ export default function AdminPanel() {
     try {
       setUsers(await listUsers(token));
     } catch (err) {
-      message.error(err.message || "Failed to load users.");
+      message.error(err.message || ADMIN.LOAD_ERROR);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleSyncData() {
-    const hide = message.loading("Syncing schemas, rules, and workflows from JSON files...", 0);
+    const hide = message.loading(ADMIN.SYNC_LOADING, 0);
     try {
       const result = await syncFromFiles(token);
       hide();
       
       if (result.success) {
         message.success(
-          `Synced successfully! Schemas: ${result.stats.schemas_synced}, Rules: ${result.stats.rules_synced}, Workflows: ${result.stats.workflows_synced}`,
+          ADMIN.SYNC_SUCCESS(result.stats.schemas_synced, result.stats.rules_synced, result.stats.workflows_synced),
           5
         );
       } else {
         message.warning(
-          `Sync completed with errors: ${result.stats.errors.join(", ")}`,
+          ADMIN.SYNC_ERROR_WITH_DETAILS(result.stats.errors.join(", ")),
           8
         );
       }
     } catch (err) {
       hide();
-      message.error(err.message || "Failed to sync data from JSON files.");
+      message.error(err.message || ADMIN.SYNC_ERROR_GENERIC);
     }
   }
 
@@ -574,7 +575,7 @@ export default function AdminPanel() {
         mfa_enabled: values.mfa_enabled ?? true,
         ...profile,
       });
-      message.success(`User "${values.username}" created.`);
+      message.success(ADMIN.CREATE_SUCCESS(values.username));
     } else {
       const updates = { ...profile };
       if (values.password) updates.password = values.password;
@@ -583,7 +584,7 @@ export default function AdminPanel() {
       updates.is_active   = values.is_active ?? true;
       updates.mfa_enabled = values.mfa_enabled ?? true;
       await updateUser(token, editTarget.username, updates);
-      message.success(`User "${editTarget.username}" updated.`);
+      message.success(ADMIN.UPDATE_SUCCESS(editTarget.username));
     }
     await load();
   }
@@ -591,26 +592,26 @@ export default function AdminPanel() {
   async function handleDelete(username) {
     try {
       await deleteUser(token, username);
-      message.success(`User "${username}" deleted.`);
+      message.success(ADMIN.DELETE_SUCCESS(username));
       await load();
     } catch (err) {
-      message.error(err.message || "Delete failed.");
+      message.error(err.message || ADMIN.DELETE_ERROR);
     }
   }
 
   async function handleToggleActive(record) {
     try {
       await updateUser(token, record.username, { is_active: !record.is_active });
-      message.success(`${record.username} ${record.is_active ? "deactivated" : "activated"}.`);
+      message.success(ADMIN.TOGGLE_ACTIVE_SUCCESS(record.username, record.is_active));
       await load();
     } catch (err) {
-      message.error(err.message || "Update failed.");
+      message.error(err.message || ADMIN.TOGGLE_ACTIVE_ERROR);
     }
   }
 
   const columns = [
     {
-      title: "User",
+      title: ADMIN.TABLE.USER,
       key: "user",
       width: 210,
       render: (_, rec) => {
@@ -633,7 +634,7 @@ export default function AdminPanel() {
                 </Text>
               )}
               {rec.username === user?.username && (
-                <Tag color="green" style={{ fontSize: 10, marginTop: 2 }}>You</Tag>
+                <Tag color="green" style={{ fontSize: 10, marginTop: 2 }}>{ADMIN.TABLE.YOU_TAG}</Tag>
               )}
             </div>
           </Space>
@@ -641,19 +642,19 @@ export default function AdminPanel() {
       },
     },
     {
-      title: "Contact",
+      title: ADMIN.TABLE.CONTACT,
       key: "contact",
       responsive: ["lg", "xl", "xxl"],
       render: (_, rec) => (
         <div className="ap-contact-cell">
           {rec.email && <span><MailOutlined className="ap-contact-icon" />{rec.email}</span>}
           {rec.phone && <span><PhoneOutlined className="ap-contact-icon" />{rec.phone}</span>}
-          {!rec.email && !rec.phone && <Text type="secondary">—</Text>}
+          {!rec.email && !rec.phone && <Text type="secondary">{ADMIN.TABLE.NO_CONTACT}</Text>}
         </div>
       ),
     },
     {
-      title: "Roles",
+      title: ADMIN.TABLE.ROLES,
       dataIndex: "roles",
       key: "roles",
       responsive: ["sm", "md", "lg", "xl", "xxl"],
@@ -665,35 +666,35 @@ export default function AdminPanel() {
         )),
     },
     {
-      title: "Page Access",
+      title: ADMIN.TABLE.PAGE_ACCESS,
       key: "perms",
       responsive: ["md", "lg", "xl", "xxl"],
       render: (_, rec) => {
         if ((rec.roles ?? []).includes("admin"))
-          return <Tag color="volcano" icon={<CrownOutlined />}>Full access</Tag>;
+          return <Tag color="volcano" icon={<CrownOutlined />}>{ADMIN.TABLE.FULL_ACCESS}</Tag>;
         const n = rec.permissions?.length ?? 0;
-        if (!n) return <Text type="secondary" style={{ fontSize: 12 }}>None</Text>;
+        if (!n) return <Text type="secondary" style={{ fontSize: 12 }}>{ADMIN.TABLE.NO_PAGES}</Text>;
         return (
           <Tooltip title={rec.permissions.join(", ")}>
-            <Tag>{n} page{n !== 1 ? "s" : ""}</Tag>
+            <Tag>{ADMIN.TABLE.PAGES_COUNT(n)}</Tag>
           </Tooltip>
         );
       },
     },
     {
-      title: "MFA",
+      title: ADMIN.TABLE.MFA,
       dataIndex: "mfa_enabled",
       key: "mfa_enabled",
       align: "center",
       responsive: ["sm", "md", "lg", "xl", "xxl"],
-      render: (v) => <Badge status={v ? "success" : "default"} text={v ? "On" : "Off"} />,
+      render: (v) => <Badge status={v ? "success" : "default"} text={v ? ADMIN.TABLE.MFA_ON : ADMIN.TABLE.MFA_OFF} />,
     },
     {
-      title: "Status",
+      title: ADMIN.TABLE.STATUS,
       key: "is_active",
       align: "center",
       render: (_, rec) => (
-        <Tooltip title={rec.username === user?.username ? "Cannot deactivate yourself" : ""}>
+        <Tooltip title={ADMIN.TABLE.TOGGLE_ACTIVE_TOOLTIP(rec.username === user?.username)}>
           <Switch
             checked={rec.is_active}
             checkedChildren={<UnlockOutlined />}
@@ -706,27 +707,27 @@ export default function AdminPanel() {
       ),
     },
     {
-      title: "Joined",
+      title: ADMIN.TABLE.JOINED,
       dataIndex: "created_at",
       key: "created_at",
       responsive: ["lg", "xl", "xxl"],
-      render: (v) => (v ? new Date(v).toLocaleDateString() : "—"),
+      render: (v) => (v ? new Date(v).toLocaleDateString() : ADMIN.TABLE.NO_CONTACT),
     },
     {
-      title: "",
+      title: ADMIN.TABLE.ACTIONS,
       key: "actions",
       align: "right",
       width: 80,
       render: (_, rec) => (
         <Space size={4}>
-          <Tooltip title="Edit">
+          <Tooltip title={ADMIN.EDIT_TOOLTIP}>
             <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(rec)} />
           </Tooltip>
-          <Tooltip title={rec.username === user?.username ? "Cannot delete yourself" : "Delete"}>
+          <Tooltip title={rec.username === user?.username ? ADMIN.DELETE_SELF_TOOLTIP : ADMIN.DELETE_TOOLTIP}>
             <Popconfirm
-              title={`Delete "${rec.username}"?`}
-              description="This action cannot be undone."
-              okText="Delete"
+              title={ADMIN.DELETE_CONFIRM_TITLE(rec.username)}
+              description={ADMIN.DELETE_CONFIRM_DESC}
+              okText={ADMIN.DELETE_BTN}
               okType="danger"
               onConfirm={() => handleDelete(rec.username)}
               disabled={rec.username === user?.username}
@@ -749,30 +750,30 @@ export default function AdminPanel() {
       <div className="admin-panel-header">
         <Space align="center">
           <LockOutlined className="admin-panel-icon" />
-          <Title level={4} style={{ margin: 0 }}>User Management</Title>
+          <Title level={4} style={{ margin: 0 }}>{ADMIN.TITLE}</Title>
           <Tag color="blue" style={{ marginLeft: 4 }}>
-            {users.length} user{users.length !== 1 ? "s" : ""}
+            {ADMIN.USER_COUNT(users.length)}
           </Tag>
         </Space>
         <Space wrap>
           <Input
             prefix={<SearchOutlined />}
-            placeholder="Search by name or email…"
+            placeholder={ADMIN.SEARCH_PLACEHOLDER}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             allowClear
             style={{ width: 230 }}
           />
-          <Tooltip title="Reload schemas, rules, and workflows from JSON files">
+          <Tooltip title={ADMIN.SYNC_DATA_TOOLTIP}>
             <Button icon={<SyncOutlined />} onClick={handleSyncData}>
-              Sync Data
+              {ADMIN.SYNC_DATA_BTN}
             </Button>
           </Tooltip>
           <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
-            Refresh
+            {ADMIN.REFRESH_BTN}
           </Button>
           <Button type="primary" icon={<UserAddOutlined />} onClick={openCreate}>
-            Add User
+            {ADMIN.ADD_USER_BTN}
           </Button>
         </Space>
       </div>
