@@ -196,7 +196,7 @@ function UnderwritingResultDisplay({ result }) {
               <span className="wfb-uw-doc-label">{entry.node}</span>
               <Tag color={dcfg.color} className="u-ml-auto">{dcfg.label}</Tag>
             </div>
-            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated · {matchedRules.length} matched</div>
+            <div className="wfb-uw-doc-meta">{entry.rules_evaluated || 0} rules evaluated ï¿½ {matchedRules.length} matched</div>
             {matchedRules.length > 0 && (
               <div className="wfb-uw-rules-list">
                 {matchedRules.map((ruleName, ri) => (
@@ -263,7 +263,7 @@ function buildReactFlowData(definition, startNode, rules, onEdit) {
   const rfNodes = nodes.map((n, i) => {
     let subtitle = "";
     if (n.type === "rule" && n.rule_id)             subtitle = ruleMap[n.rule_id] || n.rule_id;
-    if (n.type === "rule_set" && n.rule_ids?.length) subtitle = `${n.rule_ids.length} rule${n.rule_ids.length !== 1 ? "s" : ""} · ${(n.eval_mode || "FIRST_MATCH").replace("_", " ").toLowerCase()}`;
+    if (n.type === "rule_set" && n.rule_ids?.length) subtitle = `${n.rule_ids.length} rule${n.rule_ids.length !== 1 ? "s" : ""} ï¿½ ${(n.eval_mode || "FIRST_MATCH").replace("_", " ").toLowerCase()}`;
     if (n.type === "end" && n.result)               subtitle = `Result: ${n.result}`;
     if (n.type === "action" && n.action?.type)      subtitle = n.action.type;
     if (n.type === "doc_type_eval" && n.document_type) subtitle = n.document_type;
@@ -713,7 +713,7 @@ export default function WorkflowBuilder() {
           setStartNode("");
           setRfNodes([]);
           setRfEdges([]);
-          message.success("Workflow created — add nodes on the canvas");
+          message.success("Workflow created ï¿½ add nodes on the canvas");
         }
         setWfFormOpen(false);
       } catch (err) {
@@ -863,7 +863,7 @@ export default function WorkflowBuilder() {
         setStartNode(def.start_node || "");
         message.success("Workflow imported successfully");
       } catch {
-        message.error("Failed to parse import file — ensure it is valid JSON or XML");
+        message.error("Failed to parse import file ï¿½ ensure it is valid JSON or XML");
       }
     };
     reader.readAsText(file);
@@ -1289,7 +1289,7 @@ export default function WorkflowBuilder() {
                         loading={execDocsLoading}
                         showSearch
                         allowClear
-                        placeholder="Search documents…"
+                        placeholder="Search documentsï¿½"
                         value={execDocId || undefined}
                         onChange={(id) => loadDocumentData(id || null)}
                         className="wfb-test-doc-select"
@@ -1309,7 +1309,7 @@ export default function WorkflowBuilder() {
                       />
                       {execDocLoading && (
                         <div className="wfb-test-doc-loading">
-                          <Spin size="small" /> Extracting fields from document…
+                          <Spin size="small" /> Extracting fields from document
                         </div>
                       )}
                       {execDocId && !execDocLoading && (
@@ -1323,7 +1323,7 @@ export default function WorkflowBuilder() {
                   {/* Input textarea (both modes) */}
                   <div className="wfb-test-input-section">
                     <Text strong className="wfb-test-label">
-                      {execMode === "document" ? "Input Fields (extracted — editable)" : "Input Data (JSON)"}
+                      {execMode === "document" ? "Input Fields (extracted ï¿½ editable)" : "Input Data (JSON)"}
                     </Text>
                     <Input.TextArea
                       rows={8}
@@ -1367,7 +1367,7 @@ export default function WorkflowBuilder() {
 
       {}
       <Drawer
-        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node — ${editingNode?.id || ""}`}
+        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node ï¿½ ${editingNode?.id || ""}`}
         open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
         footer={
           <Space className="u-fl-right">
@@ -1496,7 +1496,7 @@ export default function WorkflowBuilder() {
           <Form.Item
             label="Short code"
             name="code"
-            extra="2–5 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
+            extra="2ï¿½5 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
           >
             <Input
               maxLength={5}
