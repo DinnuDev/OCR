@@ -49,14 +49,15 @@ import {
   reloadSchemas,
   saveSchema,
 } from "../../services/documentService";
+import { SCHEMAS } from "../../constants/labels.js";
 import "./SchemaBuilder.css";
 
 const { Title, Text } = Typography;
 
 const FIELD_TYPES = [
-  { value: "string", label: "String" },
-  { value: "number", label: "Number" },
-  { value: "date", label: "Date" },
+  { value: "string", label: SCHEMAS.FIELD_TYPES.STRING },
+  { value: "number", label: SCHEMAS.FIELD_TYPES.NUMBER },
+  { value: "date", label: SCHEMAS.FIELD_TYPES.DATE },
 ];
 
 const EMPTY_FIELD = {
@@ -108,13 +109,14 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
       title={
         <Space>
           {initial?.name ? <EditOutlined /> : <PlusOutlined />}
-          {initial?.name ? `Edit: ${initial.name}` : "Add Field"}
+          {initial?.name ? SCHEMAS.FIELD_MODAL.EDIT_TITLE(initial.name) : SCHEMAS.FIELD_MODAL.ADD_TITLE}
         </Space>
       }
       open={open}
       onOk={handleOk}
       onCancel={onCancel}
-      okText="Save Field"
+      okText={SCHEMAS.FIELD_MODAL.SAVE_BTN}
+      cancelText={SCHEMAS.FIELD_MODAL.CANCEL_BTN}
       width={560}
       destroyOnClose
       okButtonProps={{ icon: <SaveOutlined /> }}
@@ -123,39 +125,39 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
         <Row gutter={12}>
           <Col span={14}>
             <Form.Item
-              label="Field name"
+              label={SCHEMAS.FIELD_MODAL.FIELD_NAME_LABEL}
               name="name"
               rules={[
-                { required: true, message: "Required" },
-                { pattern: /^[a-z][a-z0-9_]*$/, message: "Lowercase, digits, underscores only" },
+                { required: true, message: SCHEMAS.FIELD_MODAL.FIELD_NAME_REQUIRED },
+                { pattern: /^[a-z][a-z0-9_]*$/, message: SCHEMAS.FIELD_MODAL.FIELD_NAME_PATTERN },
               ]}
-              tooltip="Snake_case identifier, e.g. invoice_number"
+              tooltip={SCHEMAS.FIELD_MODAL.FIELD_NAME_TOOLTIP}
             >
               <Input placeholder="e.g. invoice_number" disabled={!!initial?.name} />
             </Form.Item>
           </Col>
           <Col span={10}>
-            <Form.Item label="Type" name="type" rules={[{ required: true }]}>
+            <Form.Item label={SCHEMAS.FIELD_MODAL.TYPE_LABEL} name="type" rules={[{ required: true }]}>
               <Select options={FIELD_TYPES} />
             </Form.Item>
           </Col>
         </Row>
         <Form.Item name="required" valuePropName="checked">
           <Checkbox>
-            <Text strong>Required field</Text>{" "}
+            <Text strong>{SCHEMAS.FIELD_MODAL.REQUIRED_LABEL}</Text>{" "}
             <Text type="secondary" className="u-fs-12">
-              — validation fails if missing
+              {SCHEMAS.FIELD_MODAL.REQUIRED_HINT}
             </Text>
           </Checkbox>
         </Form.Item>
         <Form.Item
-          label="Aliases"
+          label={SCHEMAS.FIELD_MODAL.ALIASES_LABEL}
           name="aliases"
-          tooltip="Labels the extractor looks for in OCR text, e.g. 'Invoice No', 'Inv #'"
+          tooltip={SCHEMAS.FIELD_MODAL.ALIASES_TOOLTIP}
         >
           <Select
             mode="tags"
-            placeholder="Type an alias and press Enter"
+            placeholder={SCHEMAS.FIELD_MODAL.ALIASES_PLACEHOLDER}
             tokenSeparators={[","]}
             className="u-w-100pct"
           />

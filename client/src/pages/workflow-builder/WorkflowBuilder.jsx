@@ -75,6 +75,7 @@ import {
   updateWorkflow,
 } from "../../services/documentService";
 import { useAuth } from "../../contexts/AuthContext.jsx";
+import { WORKFLOWS } from "../../constants/labels.js";
 import "./WorkflowBuilder.css";
 
 /** Read a CSS custom property defined in WorkflowBuilder.css at runtime. */
@@ -100,23 +101,23 @@ const GSE_META = {
 };
 
 const NODE_TYPES_META = {
-  rule:          { label: "Rule",     color: "#1677ff", icon: <ThunderboltOutlined /> },
-  rule_set:      { label: "Rule Set", color: "#0891b2", icon: <UnorderedListOutlined /> },
-  decision:      { label: "Decision", color: "#722ed1", icon: <ApartmentOutlined /> },
-  action:        { label: "Action",   color: "#52c41a", icon: <CaretRightOutlined /> },
-  human:         { label: "Human",    color: "#fa8c16", icon: <ClockCircleOutlined /> },
-  end:           { label: "End",      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
-  doc_type_eval: { label: "Doc Eval", color: "#0958d9", icon: <ExclamationCircleOutlined /> },
+  rule:          { label: WORKFLOWS.NODE_TYPES.RULE,     color: "#1677ff", icon: <ThunderboltOutlined /> },
+  rule_set:      { label: WORKFLOWS.NODE_TYPES.RULE_SET, color: "#0891b2", icon: <UnorderedListOutlined /> },
+  decision:      { label: WORKFLOWS.NODE_TYPES.DECISION, color: "#722ed1", icon: <ApartmentOutlined /> },
+  action:        { label: WORKFLOWS.NODE_TYPES.ACTION,   color: "#52c41a", icon: <CaretRightOutlined /> },
+  human:         { label: WORKFLOWS.NODE_TYPES.HUMAN,    color: "#fa8c16", icon: <ClockCircleOutlined /> },
+  end:           { label: WORKFLOWS.NODE_TYPES.END,      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
+  doc_type_eval: { label: WORKFLOWS.NODE_TYPES.DOC_EVAL, color: "#0958d9", icon: <ExclamationCircleOutlined /> },
 };
 
 const DECISION_CONFIG = {
-  approved:              { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED" },
-  approved_after_review: { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: "APPROVED (UW)" },
-  declined:              { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED" },
-  declined_after_review: { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: "DECLINED (UW)" },
-  manual_review:         { color: "#fa8c16", bg: "#fff7e6", border: "#ffd591", label: "MANUAL REVIEW" },
-  flag:                  { color: "#faad14", bg: "#fffbe6", border: "#ffe58f", label: "FLAGGED" },
-  pending:               { color: "#1677ff", bg: "#e6f4ff", border: "#91caff", label: "PENDING UW" },
+  approved:              { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: WORKFLOWS.DECISIONS.APPROVED },
+  approved_after_review: { color: "#52c41a", bg: "#f6ffed", border: "#b7eb8f", label: WORKFLOWS.DECISIONS.APPROVED_UW },
+  declined:              { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: WORKFLOWS.DECISIONS.DECLINED },
+  declined_after_review: { color: "#ff4d4f", bg: "#fff1f0", border: "#ffccc7", label: WORKFLOWS.DECISIONS.DECLINED_UW },
+  manual_review:         { color: "#fa8c16", bg: "#fff7e6", border: "#ffd591", label: WORKFLOWS.DECISIONS.MANUAL_REVIEW },
+  flag:                  { color: "#faad14", bg: "#fffbe6", border: "#ffe58f", label: WORKFLOWS.DECISIONS.FLAGGED },
+  pending:               { color: "#1677ff", bg: "#e6f4ff", border: "#91caff", label: WORKFLOWS.DECISIONS.PENDING_UW },
 };
 
 const RULE_DECISION_COLOR = {
@@ -124,15 +125,15 @@ const RULE_DECISION_COLOR = {
 };
 
 const EVAL_MODES = [
-  { label: "First match only", value: "FIRST_MATCH" },
-  { label: "Evaluate all rules", value: "ALL_MATCH" },
+  { label: WORKFLOWS.EVAL_MODES.FIRST_MATCH, value: "FIRST_MATCH" },
+  { label: WORKFLOWS.EVAL_MODES.ALL_MATCH,   value: "ALL_MATCH" },
 ];
 
 const CONFLICT_STRATEGIES = [
-  { label: "Priority-based",  value: "PRIORITY_BASED",     description: "Lowest priority number wins" },
-  { label: "Action-weighted", value: "ACTION_WEIGHTED",    description: "Highest-severity action wins" },
-  { label: "Most specific",   value: "MOST_SPECIFIC_RULE", description: "Most conditions evaluated wins" },
-  { label: "Combine all",     value: "COMBINE_ACTIONS",    description: "Collect all matched actions" },
+  { label: WORKFLOWS.CONFLICT_STRATEGIES.PRIORITY.LABEL,        value: "PRIORITY_BASED",     description: WORKFLOWS.CONFLICT_STRATEGIES.PRIORITY.DESC },
+  { label: WORKFLOWS.CONFLICT_STRATEGIES.ACTION_WEIGHTED.LABEL, value: "ACTION_WEIGHTED",    description: WORKFLOWS.CONFLICT_STRATEGIES.ACTION_WEIGHTED.DESC },
+  { label: WORKFLOWS.CONFLICT_STRATEGIES.MOST_SPECIFIC.LABEL,   value: "MOST_SPECIFIC_RULE", description: WORKFLOWS.CONFLICT_STRATEGIES.MOST_SPECIFIC.DESC },
+  { label: WORKFLOWS.CONFLICT_STRATEGIES.COMBINE.LABEL,         value: "COMBINE_ACTIONS",    description: WORKFLOWS.CONFLICT_STRATEGIES.COMBINE.DESC },
 ];
 
 const RULE_SET_OUTCOMES = ["approve", "reject", "manual_review", "flag", "no_match"];

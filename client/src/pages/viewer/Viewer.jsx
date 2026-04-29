@@ -35,6 +35,7 @@ import {
   postProcessDocument,
   reprocessOCR,
 } from "../../services/documentService";
+import { VIEWER } from "../../constants/labels.js";
 import "./Viewer.css";
 
 const { Title, Text, Paragraph } = Typography;
@@ -159,7 +160,7 @@ export default function Viewer() {
 
   const handleExtract = async () => {
     if (ocrStatus !== "completed") {
-      message.warning("OCR must complete before extracting");
+      message.warning(VIEWER.EXTRACT_ERROR);
       return;
     }
     setExtracting(true);
@@ -193,9 +194,9 @@ export default function Viewer() {
     try {
       const result = await reprocessOCR(id);
       setOcrText(result.text);
-      message.success("OCR reprocessed successfully");
+      message.success(VIEWER.REPROCESS_SUCCESS);
     } catch {
-      message.error("Failed to reprocess OCR");
+      message.error(VIEWER.REPROCESS_ERROR);
     } finally {
       setOcrLoading(false);
     }
@@ -206,10 +207,10 @@ export default function Viewer() {
       navigator.clipboard
         .writeText(ocrText)
         .then(() => {
-          message.success("Text copied to clipboard");
+          message.success(VIEWER.COPY_SUCCESS);
         })
         .catch(() => {
-          message.error("Failed to copy text");
+          message.error(VIEWER.COPY_ERROR);
         });
     }
   };
@@ -220,7 +221,7 @@ export default function Viewer() {
         className="loading-overlay u-loading-overlay"
         
       >
-        <Spin size="large" tip="Loading document..." />
+        <Spin size="large" tip={VIEWER.LOADING} />
       </div>
     );
   }
@@ -232,7 +233,7 @@ export default function Viewer() {
         description={
           <Space direction="vertical">
             <Text type="danger">
-              <WarningOutlined /> {error || "Document not found"}
+              <WarningOutlined /> {error || VIEWER.NOT_FOUND}
             </Text>
             <Text type="secondary">
               The document may have been deleted or the ID is invalid.
@@ -269,7 +270,7 @@ export default function Viewer() {
           </Title>
         </Space>
         <Space>
-          <Tooltip title={showOcrPanel ? "Hide OCR Panel" : "Show OCR Panel"}>
+          <Tooltip title={showOcrPanel ? VIEWER.HIDE_OCR_TOOLTIP : VIEWER.SHOW_OCR_TOOLTIP}>
             <Button
               type={showOcrPanel ? "primary" : "default"}
               icon={

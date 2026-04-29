@@ -322,6 +322,490 @@ export const ADMIN = {
   },
 };
 
+// ── Schema Builder ───────────────────────────────────────────────────────────
+export const SCHEMAS = {
+  TITLE: "Schema Builder",
+  SEARCH_PLACEHOLDER: "Search schemas…",
+  CREATE_BTN: "Create Schema",
+  IMPORT_BTN: "Import Guidelines",
+  REFRESH_BTN: "Refresh",
+  
+  // Field types
+  FIELD_TYPES: {
+    STRING: "String",
+    NUMBER: "Number",
+    DATE: "Date",
+  },
+  
+  // Field modal
+  FIELD_MODAL: {
+    ADD_TITLE: "Add Field",
+    EDIT_TITLE: (name) => `Edit: ${name}`,
+    SAVE_BTN: "Save Field",
+    CANCEL_BTN: "Cancel",
+    
+    FIELD_NAME_LABEL: "Field name",
+    FIELD_NAME_REQUIRED: "Required",
+    FIELD_NAME_PATTERN: "Lowercase, digits, underscores only",
+    FIELD_NAME_TOOLTIP: "Snake_case identifier, e.g. invoice_number",
+    
+    TYPE_LABEL: "Type",
+    REQUIRED_LABEL: "Required field",
+    REQUIRED_HINT: "Must be present in extracted data",
+    
+    ALIASES_LABEL: "Aliases",
+    ALIASES_TOOLTIP: "Labels the extractor looks for in OCR text, e.g. 'Invoice No', 'Inv #'",
+    ALIASES_PLACEHOLDER: "Type an alias and press Enter",
+    
+    VALIDATION_LABEL: "Validation rules (JSON)",
+    VALIDATION_PLACEHOLDER: '{"min": 0, "max": 100}',
+  },
+  
+  // Schema modal
+  SCHEMA_MODAL: {
+    NEW_TITLE: "Create Schema",
+    EDIT_TITLE: "Edit Schema",
+    SAVE_BTN: "Save Schema",
+    CANCEL_BTN: "Cancel",
+    
+    NAME_LABEL: "Schema Name",
+    NAME_PLACEHOLDER: "e.g., Form 1003, W-2, Pay Stub",
+    NAME_REQUIRED: "Required",
+    
+    DESCRIPTION_LABEL: "Description",
+    DESCRIPTION_PLACEHOLDER: "What this document type contains…",
+    
+    DOC_TYPE_LABEL: "Document Type Code",
+    DOC_TYPE_PLACEHOLDER: "e.g., 1003, W2, PAYSTUB",
+    DOC_TYPE_REQUIRED: "Required",
+    DOC_TYPE_PATTERN: "Alphanumeric, dashes, underscores only",
+    
+    FIELDS_LABEL: "Fields",
+    ADD_FIELD_BTN: "Add Field",
+    NO_FIELDS: "No fields defined yet",
+  },
+  
+  // Messages
+  LOAD_ERROR: "Failed to load schemas",
+  CREATE_SUCCESS: (name) => `Schema "${name}" created`,
+  UPDATE_SUCCESS: (name) => `Schema "${name}" updated`,
+  DELETE_SUCCESS: (name) => `Schema "${name}" deleted`,
+  DELETE_ERROR: "Failed to delete schema",
+  IMPORT_SUCCESS: "Guidelines imported successfully",
+  IMPORT_ERROR: "Failed to import guidelines",
+  
+  // Delete confirmation
+  DELETE_TITLE: "Delete Schema",
+  DELETE_DESC: (name) => `Delete "${name}"? This cannot be undone.`,
+  DELETE_BTN: "Delete",
+  
+  // Table
+  TABLE: {
+    NAME: "Name",
+    DOC_TYPE: "Type",
+    FIELDS: "Fields",
+    CREATED: "Created",
+    ACTIONS: "Actions",
+    EDIT_TOOLTIP: "Edit schema",
+    DELETE_TOOLTIP: "Delete schema",
+    FIELD_COUNT: (n) => `${n} field${n !== 1 ? "s" : ""}`,
+  },
+};
+
+// ── Rule Engine ───────────────────────────────────────────────────────────────
+export const RULES = {
+  TITLE: "Rule Engine",
+  SEARCH_PLACEHOLDER: "Search rules…",
+  CREATE_BTN: "Create Rule",
+  IMPORT_BTN: "Import Guidelines",
+  REFRESH_BTN: "Refresh",
+  TEST_BTN: "Test Rules",
+  DELETED_BTN: "Deleted Rules",
+  
+  // Operators
+  OPERATORS: {
+    EQUALS: "equals (==)",
+    NOT_EQUALS: "not equals (!=)",
+    GREATER: "greater than (>)",
+    GREATER_EQ: "greater or eq (>=)",
+    LESS: "less than (<)",
+    LESS_EQ: "less or eq (<=)",
+    IN: "in list",
+    NOT_IN: "not in list",
+    CONTAINS: "contains",
+    STARTS_WITH: "starts with",
+    ENDS_WITH: "ends with",
+  },
+  
+  // Decisions
+  DECISIONS: {
+    APPROVE: "Approve",
+    REJECT: "Reject",
+    FLAG: "Flag",
+    MANUAL_REVIEW: "Manual Review",
+    PASS: "Pass",
+  },
+  
+  // Conflict strategies
+  CONFLICT_STRATEGIES: {
+    PRIORITY: {
+      LABEL: "Priority-based",
+      DESC: "Lowest priority number wins",
+    },
+    ACTION_WEIGHTED: {
+      LABEL: "Action-weighted",
+      DESC: "Highest-severity action wins",
+    },
+    MOST_SPECIFIC: {
+      LABEL: "Most specific",
+      DESC: "Most conditions evaluated wins",
+    },
+    COMBINE: {
+      LABEL: "Combine all",
+      DESC: "Collect all matched actions",
+    },
+  },
+  
+  // Eval modes
+  EVAL_MODES: {
+    FIRST_MATCH: "First match only",
+    ALL_MATCH: "Evaluate all",
+  },
+  
+  // Rule modal
+  RULE_MODAL: {
+    NEW_TITLE: "Create Rule",
+    EDIT_TITLE: "Edit Rule",
+    SAVE_BTN: "Save Rule",
+    CANCEL_BTN: "Cancel",
+    
+    NAME_LABEL: "Rule Name",
+    NAME_PLACEHOLDER: "e.g., Income threshold check",
+    NAME_REQUIRED: "Required",
+    
+    DOC_TYPE_LABEL: "Document Type",
+    DOC_TYPE_PLACEHOLDER: "Select document type",
+    DOC_TYPE_REQUIRED: "Required",
+    
+    DESCRIPTION_LABEL: "Description",
+    DESCRIPTION_PLACEHOLDER: "What this rule does…",
+    
+    PRIORITY_LABEL: "Priority",
+    PRIORITY_HINT: "Lower numbers = higher priority",
+    
+    DECISION_LABEL: "Decision",
+    DECISION_REQUIRED: "Required",
+    
+    CONDITIONS_LABEL: "Conditions",
+    ADD_CONDITION_BTN: "Add condition",
+    ADD_GROUP_BTN: "Add group",
+    REMOVE_CONDITION: "Remove condition",
+    
+    MATCH_ALL: "ALL",
+    MATCH_ANY: "ANY",
+    MATCH_ALL_HINT: "all conditions must be true",
+    MATCH_ANY_HINT: "at least one must be true",
+    MATCH_LABEL: "Match",
+    
+    FIELD_PLACEHOLDER: "Field",
+    OPERATOR_PLACEHOLDER: "Operator",
+    VALUE_PLACEHOLDER: "Value",
+    
+    ENABLED_LABEL: "Rule enabled",
+    ENABLED_HINT: "Disabled rules are skipped during evaluation",
+  },
+  
+  // Test panel
+  TEST_PANEL: {
+    TITLE: "Test Rules",
+    DOC_TYPE_LABEL: "Document Type",
+    INPUT_DATA_LABEL: "Input Data (JSON)",
+    INPUT_DATA_PLACEHOLDER: '{"field": "value"}',
+    RUN_BTN: "Run Test",
+    CLEAR_BTN: "Clear",
+    
+    RESULTS_TITLE: "Results",
+    MATCHED_RULES: (n) => `${n} rule${n !== 1 ? "s" : ""} matched`,
+    NO_MATCHES: "No rules matched",
+    FINAL_DECISION: "Final Decision",
+    
+    EVAL_MODE_LABEL: "Evaluation Mode",
+    CONFLICT_STRATEGY_LABEL: "Conflict Strategy",
+  },
+  
+  // Messages
+  LOAD_ERROR: "Failed to load rules",
+  CREATE_SUCCESS: (name) => `Rule "${name}" created`,
+  UPDATE_SUCCESS: (name) => `Rule "${name}" updated`,
+  DELETE_SUCCESS: (name) => `Rule "${name}" deleted`,
+  RESTORE_SUCCESS: (name) => `Rule "${name}" restored`,
+  PURGE_SUCCESS: (name) => `Rule "${name}" permanently deleted`,
+  TOGGLE_SUCCESS: (name, enabled) => `Rule "${name}" ${enabled ? "enabled" : "disabled"}`,
+  IMPORT_SUCCESS: "Guidelines imported successfully",
+  TEST_ERROR: "Test failed",
+  INVALID_JSON: "Invalid JSON in input data",
+  
+  // Delete confirmation
+  DELETE_TITLE: "Delete Rule",
+  DELETE_DESC: (name) => `Move "${name}" to deleted rules?`,
+  PURGE_TITLE: "Permanently Delete",
+  PURGE_DESC: (name) => `Permanently delete "${name}"? This cannot be undone.`,
+  DELETE_BTN: "Delete",
+  RESTORE_BTN: "Restore",
+  PURGE_BTN: "Purge",
+  
+  // Table
+  TABLE: {
+    NAME: "Name",
+    DOC_TYPE: "Type",
+    PRIORITY: "Priority",
+    DECISION: "Decision",
+    CONDITIONS: "Conditions",
+    STATUS: "Status",
+    ACTIONS: "Actions",
+    EDIT_TOOLTIP: "Edit rule",
+    DELETE_TOOLTIP: "Delete rule",
+    RESTORE_TOOLTIP: "Restore rule",
+    PURGE_TOOLTIP: "Permanently delete",
+    TEST_TOOLTIP: "Test this rule",
+    ENABLED: "Enabled",
+    DISABLED: "Disabled",
+    CONDITION_COUNT: (n) => `${n} condition${n !== 1 ? "s" : ""}`,
+  },
+  
+  // View modes
+  VIEW_CARDS: "Cards",
+  VIEW_LIST: "List",
+  VIEW_TABLE: "Table",
+};
+
+// ── Workflow Builder ─────────────────────────────────────────────────────────
+export const WORKFLOWS = {
+  TITLE: "Workflow Builder",
+  SEARCH_PLACEHOLDER: "Search workflows…",
+  CREATE_BTN: "Create Workflow",
+  SEED_FREDDIE_BTN: "Seed Freddie Mac",
+  SEED_FANNIE_BTN: "Seed Fannie Mae",
+  SEED_RESUME_BTN: "Seed Resume Eval",
+  REFRESH_BTN: "Refresh",
+  SAVE_BTN: "Save",
+  CLOSE_BTN: "Close",
+  
+  // Node types
+  NODE_TYPES: {
+    RULE: "Rule",
+    RULE_SET: "Rule Set",
+    DECISION: "Decision",
+    ACTION: "Action",
+    HUMAN: "Human",
+    END: "End",
+    DOC_EVAL: "Doc Eval",
+  },
+  
+  // Decision outcomes
+  DECISIONS: {
+    APPROVED: "APPROVED",
+    APPROVED_UW: "APPROVED (UW)",
+    DECLINED: "DECLINED",
+    DECLINED_UW: "DECLINED (UW)",
+    MANUAL_REVIEW: "MANUAL REVIEW",
+    FLAGGED: "FLAGGED",
+    PENDING_UW: "PENDING UW",
+  },
+  
+  // Eval modes
+  EVAL_MODES: {
+    FIRST_MATCH: "First match only",
+    ALL_MATCH: "Evaluate all rules",
+  },
+  
+  // Conflict strategies
+  CONFLICT_STRATEGIES: {
+    PRIORITY: {
+      LABEL: "Priority-based",
+      DESC: "Lowest priority number wins",
+    },
+    ACTION_WEIGHTED: {
+      LABEL: "Action-weighted",
+      DESC: "Highest-severity action wins",
+    },
+    MOST_SPECIFIC: {
+      LABEL: "Most specific",
+      DESC: "Most conditions evaluated wins",
+    },
+    COMBINE: {
+      LABEL: "Combine all",
+      DESC: "Collect all matched actions",
+    },
+  },
+  
+  // Workflow modal
+  WORKFLOW_MODAL: {
+    NEW_TITLE: "Create Workflow",
+    EDIT_TITLE: "Edit Workflow",
+    SAVE_BTN: "Save Workflow",
+    CANCEL_BTN: "Cancel",
+    
+    NAME_LABEL: "Workflow Name",
+    NAME_PLACEHOLDER: "e.g., Loan Underwriting",
+    NAME_REQUIRED: "Required",
+    
+    DESCRIPTION_LABEL: "Description",
+    DESCRIPTION_PLACEHOLDER: "What this workflow does…",
+    
+    DOC_TYPE_LABEL: "Document Type",
+    DOC_TYPE_PLACEHOLDER: "Select document type",
+    
+    ENABLED_LABEL: "Workflow enabled",
+  },
+  
+  // Node editor
+  NODE_EDITOR: {
+    TITLE: "Node Properties",
+    NODE_ID_LABEL: "Node ID",
+    NODE_TYPE_LABEL: "Node Type",
+    NODE_LABEL: "Label",
+    NODE_LABEL_PLACEHOLDER: "Node label",
+    
+    RULE_CONFIG: "Rule Configuration",
+    RULE_SELECT: "Select Rule",
+    RULE_PLACEHOLDER: "Choose a rule",
+    
+    RULE_SET_CONFIG: "Rule Set Configuration",
+    RULES_LABEL: "Rules",
+    ADD_RULE_BTN: "Add Rule",
+    EVAL_MODE_LABEL: "Evaluation Mode",
+    CONFLICT_STRATEGY_LABEL: "Conflict Strategy",
+    
+    DECISION_CONFIG: "Decision Configuration",
+    OUTCOME_LABEL: "Outcome",
+    
+    DOC_EVAL_CONFIG: "Document Evaluation",
+    DOC_TYPE_LABEL: "Document Type",
+    
+    SAVE_BTN: "Save Changes",
+    DELETE_NODE_BTN: "Delete Node",
+  },
+  
+  // Execution panel
+  EXEC_PANEL: {
+    TITLE: "Execute Workflow",
+    SELECT_DOC_LABEL: "Select Document",
+    SELECT_DOC_PLACEHOLDER: "Choose a document",
+    INPUT_DATA_LABEL: "Input Data (JSON)",
+    INPUT_DATA_PLACEHOLDER: '{"field": "value"}',
+    RUN_BTN: "Run Workflow",
+    CLEAR_BTN: "Clear Results",
+    
+    RESULTS_TITLE: "Execution Results",
+    STATUS: "Status",
+    FINAL_RESULT: "Final Result",
+    TRACE: "Execution Trace",
+    UW_DECISION: "Underwriting Decision",
+    DOC_EVALUATION: "Document Evaluation",
+    RULES_EVALUATED: (n) => `${n} rules evaluated`,
+    RULES_MATCHED: (n) => `${n} matched`,
+    NO_RESULTS: "No execution results yet",
+  },
+  
+  // Executions history
+  EXEC_HISTORY: {
+    TITLE: "Execution History",
+    LOAD_BTN: "Load History",
+    NO_HISTORY: "No executions yet",
+    EXECUTED_AT: "Executed",
+    STATUS: "Status",
+    RESULT: "Result",
+    VIEW_BTN: "View",
+  },
+  
+  // Messages
+  LOAD_ERROR: "Failed to load workflows",
+  LOAD_DOCS_ERROR: "Failed to load documents",
+  LOAD_RULES_ERROR: "Failed to load rules",
+  LOAD_HISTORY_ERROR: "Failed to load execution history",
+  CREATE_SUCCESS: (name) => `Workflow "${name}" created`,
+  UPDATE_SUCCESS: (name) => `Workflow "${name}" saved`,
+  DELETE_SUCCESS: (name) => `Workflow "${name}" deleted`,
+  EXEC_SUCCESS: "Workflow executed successfully",
+  EXEC_ERROR: (err) => `Execution failed: ${err}`,
+  SEED_SUCCESS: (name) => `"${name}" workflow created`,
+  SEED_ERROR: "Failed to seed workflow",
+  INVALID_JSON: "Invalid JSON in input data",
+  OCR_NOT_COMPLETE: "OCR must complete before extraction",
+  
+  // Delete confirmation
+  DELETE_TITLE: "Delete Workflow",
+  DELETE_DESC: (name) => `Delete workflow "${name}"? This cannot be undone.`,
+  DELETE_BTN: "Delete",
+  
+  // Table
+  TABLE: {
+    NAME: "Name",
+    DOC_TYPE: "Type",
+    NODES: "Nodes",
+    STATUS: "Status",
+    CREATED: "Created",
+    ACTIONS: "Actions",
+    EDIT_TOOLTIP: "Edit workflow",
+    DELETE_TOOLTIP: "Delete workflow",
+    EXECUTE_TOOLTIP: "Execute workflow",
+    NODE_COUNT: (n) => `${n} node${n !== 1 ? "s" : ""}`,
+    ENABLED: "Enabled",
+    DISABLED: "Disabled",
+  },
+  
+  // GSE specific
+  GSE: {
+    FREDDIE_MAC: "Freddie Mac",
+    FREDDIE_MAC_SUB: "Home Possible · LPA",
+    FREDDIE_CODE: "FHLMC",
+    
+    FANNIE_MAE: "Fannie Mae",
+    FANNIE_MAE_SUB: "HomeReady · DU",
+    FANNIE_CODE: "FNMA",
+  },
+};
+
+// ── Viewer ────────────────────────────────────────────────────────────────────
+export const VIEWER = {
+  TITLE: "Document Viewer",
+  LOADING: "Loading document…",
+  NOT_FOUND: "Document not found",
+  ERROR: "An error occurred loading this document",
+  BACK_BTN: "Back to Documents",
+  
+  // Toolbar
+  SHOW_OCR_TOOLTIP: "Show OCR Panel",
+  HIDE_OCR_TOOLTIP: "Hide OCR Panel",
+  DOWNLOAD_PDF_TOOLTIP: "Download PDF",
+  DOWNLOAD_TEXT_TOOLTIP: "Download Text",
+  COPY_TEXT_TOOLTIP: "Copy to Clipboard",
+  REPROCESS_TOOLTIP: "Reprocess OCR",
+  EXTRACT_TOOLTIP: "Extract Data",
+  
+  // OCR Panel
+  OCR_PANEL_TITLE: "OCR Text",
+  OCR_STATUS_PENDING: "Pending",
+  OCR_STATUS_PROCESSING: "Processing…",
+  OCR_STATUS_COMPLETED: "Completed",
+  OCR_STATUS_ERROR: "Error",
+  OCR_EMPTY: "No OCR text available",
+  
+  // Preview
+  PREVIEW_NOT_AVAILABLE: "Preview Not Available",
+  PREVIEW_DESC: "This file type cannot be previewed in the browser.",
+  DOWNLOAD_HINT: "Download to view on your device",
+  
+  // Messages
+  COPY_SUCCESS: "Text copied to clipboard",
+  COPY_ERROR: "Failed to copy text",
+  REPROCESS_SUCCESS: "OCR reprocessed successfully",
+  REPROCESS_ERROR: "Failed to reprocess OCR",
+  EXTRACT_ERROR: "OCR must complete before extracting",
+  LOAD_ERROR: "Failed to load OCR text",
+};
+
 // ── Shared / navigation labels ───────────────────────────────────────────────
 export const NAV = {
   DASHBOARD: "Dashboard",

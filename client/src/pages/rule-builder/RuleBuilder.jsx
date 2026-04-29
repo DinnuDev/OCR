@@ -58,42 +58,43 @@ import {
   toggleRule,
   updateRule,
 } from "../../services/documentService";
+import { RULES } from "../../constants/labels.js";
 import "./RuleBuilder.css";
 
 const { Text, Title } = Typography;
 
 const OPERATORS = [
-  { label: "equals (==)",    value: "==" },
-  { label: "not equals (!=)", value: "!=" },
-  { label: "greater than (>)",   value: ">" },
-  { label: "greater or eq (>=)", value: ">=" },
-  { label: "less than (<)",      value: "<" },
-  { label: "less or eq (<=)",    value: "<=" },
-  { label: "in list",      value: "in" },
-  { label: "not in list",  value: "not_in" },
-  { label: "contains",     value: "contains" },
-  { label: "starts with",  value: "starts_with" },
-  { label: "ends with",    value: "ends_with" },
+  { label: RULES.OPERATORS.EQUALS,      value: "==" },
+  { label: RULES.OPERATORS.NOT_EQUALS,  value: "!=" },
+  { label: RULES.OPERATORS.GREATER,     value: ">" },
+  { label: RULES.OPERATORS.GREATER_EQ,  value: ">=" },
+  { label: RULES.OPERATORS.LESS,        value: "<" },
+  { label: RULES.OPERATORS.LESS_EQ,     value: "<=" },
+  { label: RULES.OPERATORS.IN,          value: "in" },
+  { label: RULES.OPERATORS.NOT_IN,      value: "not_in" },
+  { label: RULES.OPERATORS.CONTAINS,    value: "contains" },
+  { label: RULES.OPERATORS.STARTS_WITH, value: "starts_with" },
+  { label: RULES.OPERATORS.ENDS_WITH,   value: "ends_with" },
 ];
 
 const DECISIONS = [
-  { label: "Approve",       value: "approve",       color: "#389e0d" },
-  { label: "Reject",        value: "reject",        color: "#cf1322" },
-  { label: "Flag",          value: "flag",          color: "#ad6800" },
-  { label: "Manual Review", value: "manual_review", color: "#d46b08" },
-  { label: "Pass",          value: "pass",          color: "#389e0d" },
+  { label: RULES.DECISIONS.APPROVE,       value: "approve",       color: "#389e0d" },
+  { label: RULES.DECISIONS.REJECT,        value: "reject",        color: "#cf1322" },
+  { label: RULES.DECISIONS.FLAG,          value: "flag",          color: "#ad6800" },
+  { label: RULES.DECISIONS.MANUAL_REVIEW, value: "manual_review", color: "#d46b08" },
+  { label: RULES.DECISIONS.PASS,          value: "pass",          color: "#389e0d" },
 ];
 
 const CONFLICT_STRATEGIES = [
-  { label: "Priority-based",  value: "PRIORITY_BASED",    description: "Lowest priority number wins" },
-  { label: "Action-weighted", value: "ACTION_WEIGHTED",   description: "Highest-severity action wins" },
-  { label: "Most specific",   value: "MOST_SPECIFIC_RULE",description: "Most conditions evaluated wins" },
-  { label: "Combine all",     value: "COMBINE_ACTIONS",   description: "Collect all matched actions" },
+  { label: RULES.CONFLICT_STRATEGIES.PRIORITY.LABEL,        value: "PRIORITY_BASED",     description: RULES.CONFLICT_STRATEGIES.PRIORITY.DESC },
+  { label: RULES.CONFLICT_STRATEGIES.ACTION_WEIGHTED.LABEL, value: "ACTION_WEIGHTED",    description: RULES.CONFLICT_STRATEGIES.ACTION_WEIGHTED.DESC },
+  { label: RULES.CONFLICT_STRATEGIES.MOST_SPECIFIC.LABEL,   value: "MOST_SPECIFIC_RULE", description: RULES.CONFLICT_STRATEGIES.MOST_SPECIFIC.DESC },
+  { label: RULES.CONFLICT_STRATEGIES.COMBINE.LABEL,         value: "COMBINE_ACTIONS",    description: RULES.CONFLICT_STRATEGIES.COMBINE.DESC },
 ];
 
 const EVAL_MODES = [
-  { label: "First match only", value: "FIRST_MATCH" },
-  { label: "Evaluate all",     value: "ALL_MATCH" },
+  { label: RULES.EVAL_MODES.FIRST_MATCH, value: "FIRST_MATCH" },
+  { label: RULES.EVAL_MODES.ALL_MATCH,   value: "ALL_MATCH" },
 ];
 
 function decisionKey(decision) {
