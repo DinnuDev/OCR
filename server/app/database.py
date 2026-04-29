@@ -501,11 +501,14 @@ def db_get_user_preferences(username: str) -> dict:
 
 def db_set_user_preferences(username: str, prefs: dict) -> None:
     """Merge and persist user preferences."""
+    import sys
+    print(f"[DB] Saving preferences for {username}: {prefs}", file=sys.stderr)
     with get_db() as conn:
         conn.execute(
             "UPDATE users SET preferences=? WHERE username=?",
             [json.dumps(prefs), username],
         )
+    print(f"[DB] Preferences saved successfully", file=sys.stderr)
 
 
 # ── System Settings ───────────────────────────────────────────────────────────

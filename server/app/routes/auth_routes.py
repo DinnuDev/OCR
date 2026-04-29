@@ -56,6 +56,7 @@ class PreferencesRequest(BaseModel):
 
     theme: str | None = None
     sidebar_collapsed: bool | None = None
+    dashboard_widgets: dict | None = None
 
 def _bearer_token(request: Request, expected_type: str) -> dict:
     """Extract and validate a Bearer token of the given type from the request."""
@@ -254,7 +255,10 @@ async def set_preferences(req: PreferencesRequest, request: Request):
     username = payload["sub"]
 
     existing = db_get_user_preferences(username)
-    existing.update(req.model_dump(exclude_unset=True))
+    updates = req.model_dump(exclude_unset=True)
+    print(f"[PREFERENCES] User: {username}, Updates: {updates}")
+    existing.update(updates)
+    print(f"[PREFERENCES] Merged preferences: {existing}")
     db_set_user_preferences(username, existing)
     return existing
 

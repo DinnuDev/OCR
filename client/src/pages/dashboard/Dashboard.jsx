@@ -1,17 +1,21 @@
 import {
   ApartmentOutlined,
   ApiOutlined,
+  BarChartOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  DashboardOutlined,
   ExclamationCircleOutlined,
   EyeOutlined,
   FileSearchOutlined,
   FileTextOutlined,
   InboxOutlined,
+  LineChartOutlined,
   LoadingOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SettingOutlined,
   ThunderboltOutlined,
   UploadOutlined,
   WarningOutlined,
@@ -20,6 +24,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Col,
   Divider,
   Empty,
@@ -30,6 +35,8 @@ import {
   Row,
   Skeleton,
   Space,
+  Statistic,
+  Switch,
   Table,
   Tag,
   Tooltip,
@@ -40,12 +47,14 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 import {
   checkHealth,
   getDocumentStats,
   getRecentDocuments,
   uploadDocument,
 } from "../../services/documentService";
+import { getUserPreferences, setUserPreferences } from "../../services/authService";
 import { FILE_TYPE_CONFIG, STAT_CARDS } from "../../constants/ui";
 import EngineStatusCard from "./EngineStatusCard";
 import OnboardingEmpty from "./OnboardingEmpty";
@@ -54,6 +63,17 @@ import "./Dashboard.css";
 dayjs.extend(relativeTime);
 
 const { Title, Text } = Typography;
+
+const DEFAULT_WIDGETS = {
+  stats: { id: 'stats', name: 'Statistics Cards', enabled: true, order: 1 },
+  recentDocs: { id: 'recentDocs', name: 'Recent Documents', enabled: true, order: 2 },
+  engineStatus: { id: 'engineStatus', name: 'Engine Status', enabled: true, order: 3 },
+  processingOverview: { id: 'processingOverview', name: 'Processing Overview', enabled: true, order: 4 },
+  activityTimeline: { id: 'activityTimeline', name: 'Recent Activity', enabled: true, order: 5 },
+  documentTypes: { id: 'documentTypes', name: 'Document Types Breakdown', enabled: true, order: 6 },
+  weeklyTrend: { id: 'weeklyTrend', name: 'Weekly Trend', enabled: true, order: 7 },
+  quickActions: { id: 'quickActions', name: 'Quick Actions', enabled: true, order: 8 },
+};
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -64,6 +84,7 @@ function getGreeting() {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user, token } = useAuth();
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [stats, setStats] = useState({
     total: 0, processed: 0, pending: 0, failed: 0,
@@ -75,12 +96,40 @@ export default function Dashboard() {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState([]);
   const [lastRefreshed, setLastRefreshed] = useState(null);
+  const [customizeModalOpen, setCustomizeModalOpen] = useState(false);
+  const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
+  const [widgetsLoaded, setWidgetsLoaded] = useState(false);
+  const [tempWidgets, setTempWidgets] = useState(DEFAULT_WIDGETS);
 
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener("resize", handler);
     return () => window.removeEventListener("resize", handler);
   }, []);
+
+  // Load widget preferences from database
+  useEffect(() => {
+    const loadWidgetPreferences = async () => {
+      try {
+        if (!token) {
+          setWidgetsLoaded(true);
+          return;
+        }
+        const prefs = await getUserPreferences(token);
+        console.log('Loaded preferences:', prefs);
+        if (prefs.dashboard_widgets) {
+          console.log('Setting widgets from DB:', prefs.dashboard_widgets);
+          setWidgets(prefs.dashboard_widgets);
+          setTempWidgets(prefs.dashboard_widgets);
+        }
+      } catch (error) {
+        console.error('Failed to load widget preferences:', error);
+      } finally {
+        setWidgetsLoaded(true);
+      }
+    };
+    loadWidgetPreferences();
+  }, [token]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -106,6 +155,43 @@ export default function Dashboard() {
     const interval = setInterval(loadData, 30000);
     return () => clearInterval(interval);
   }, [loadData]);
+
+  const toggleWidget = useCallback((widgetId) => {
+    setTempWidgets((prev) => ({
+      ...prev,
+      [widgetId]: { ...prev[widgetId], enabled: !prev[widgetId].enabled },
+    }));
+  }, []);
+
+  const resetWidgets = useCallback(() => {
+    setTempWidgets(DEFAULT_WIDGETS);
+  }, []);
+
+  const saveWidgetPreferences = useCallback(async () => {
+    if (!token) {
+      message.error('Not authenticated. Please login again.');
+      return;
+    }
+    
+    setWidgets(tempWidgets);
+    
+    // Save to database
+    try {
+      console.log('Saving widget preferences:', tempWidgets);
+      const result = await setUserPreferences(token, { dashboard_widgets: tempWidgets });
+      console.log('Save result:', result);
+      message.success('Widget preferences saved');
+      setCustomizeModalOpen(false);
+    } catch (error) {
+      console.error('Failed to save widget preferences:', error);
+      message.error(`Failed to save widget preferences: ${error.message}`);
+    }
+  }, [tempWidgets, token]);
+
+  const openCustomizeModal = useCallback(() => {
+    setTempWidgets(widgets);
+    setCustomizeModalOpen(true);
+  }, [widgets]);
 
   const processFile = useCallback(
     async (file) => {
@@ -244,6 +330,7 @@ export default function Dashboard() {
             <Button type="primary" size="large" icon={<UploadOutlined />} className="dash-hero-btn-primary" onClick={() => setUploadModalOpen(true)}>Upload</Button>
             <Button size="large" icon={<FileTextOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/documents")}>Library</Button>
             <Button size="large" icon={<ApartmentOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/schemas")}>Schemas</Button>
+            <Button size="large" icon={<SettingOutlined />} className="dash-hero-btn-ghost" onClick={openCustomizeModal} title="Customize Dashboard">Customize</Button>
             <Button size="large" icon={<ReloadOutlined />} className="dash-hero-btn-ghost" onClick={loadData} loading={loading} title="Refresh" />
           </div>
         </div>
@@ -263,160 +350,316 @@ export default function Dashboard() {
         <OnboardingEmpty onUpload={() => setUploadModalOpen(true)} />
       ) : (
         <>
-
-          <Row gutter={[16, 16]} className="u-mb-20">
-            {STAT_CARDS.map((card) => {
-              const Icon = card.icon;
-              const value = stats[card.key];
-              return (
-                <Col xs={24} sm={12} lg={6} key={card.key}>
-                  <Card className={`stat-card stat-card-v2 ${card.cls}`} hoverable>
-                    {loading ? <Skeleton active paragraph={false} /> : (
-                      <div className="stat-card-v2-inner">
-                        <div className="stat-icon-wrap" style={{ background: card.bg }}>
-                          <Icon className="u-fs-22" style={{ color: card.accent }} />
-                        </div>
-                        <div className="u-flex-1">
-                          <div className="stat-num">{value}</div>
-                          <div className="stat-label">{card.label}</div>
-                        </div>
-                        {card.key === "processed" && stats.total > 0 && (
-                          <div className="stat-rate">
-                            <Text className="u-stat-rate" style={{ color: card.accent }}>{stats.successRate}%</Text>
+          {/* Statistics Cards */}
+          {widgets.stats?.enabled && (
+            <Row gutter={[16, 16]} className="u-mb-20">
+              {STAT_CARDS.map((card) => {
+                const Icon = card.icon;
+                const value = stats[card.key];
+                return (
+                  <Col xs={24} sm={12} lg={6} key={card.key}>
+                    <Card className={`stat-card stat-card-v2 ${card.cls}`} hoverable>
+                      {loading ? <Skeleton active paragraph={false} /> : (
+                        <div className="stat-card-v2-inner">
+                          <div className="stat-icon-wrap" style={{ background: card.bg }}>
+                            <Icon className="u-fs-22" style={{ color: card.accent }} />
                           </div>
-                        )}
-                      </div>
-                    )}
-                  </Card>
-                </Col>
-              );
-            })}
-          </Row>
+                          <div className="u-flex-1">
+                            <div className="stat-num">{value}</div>
+                            <div className="stat-label">{card.label}</div>
+                          </div>
+                          {card.key === "processed" && stats.total > 0 && (
+                            <div className="stat-rate">
+                              <Text className="u-stat-rate" style={{ color: card.accent }}>{stats.successRate}%</Text>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </Card>
+                  </Col>
+                );
+              })}
+            </Row>
+          )}
 
-          <Row gutter={[16, 16]}>
-            <Col xs={24} lg={16}>
-              <Card
-                className="dash-table-card"
-                title={<Space><FileSearchOutlined className="u-c-2F54EB" /><span>Recent Documents</span></Space>}
-                extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All</Button>}
-              >
-                {loading ? <Skeleton active paragraph={{ rows: 6 }} /> : recentDocs.length > 0 ? (
-                  isMobile ? (
-                    <List
-                      dataSource={recentDocs}
-                      rowKey="id"
-                      split
-                      renderItem={(record) => {
-                        const cfg = FILE_TYPE_CONFIG[record.type] || { icon: <FileTextOutlined />, color: "#666" };
-                        return (
-                          <List.Item
-                            className="dash-recent-list-item"
-                            onClick={() => navigate(`/viewer/${record.id}`)}
-                            actions={[
-                              <Button key="v" type="text" size="small" icon={<EyeOutlined />}
-                                onClick={(e) => { e.stopPropagation(); navigate(`/viewer/${record.id}`); }} />
-                            ]}
-                          >
-                            <List.Item.Meta
-                              avatar={<span className="u-fs-22" style={{ color: cfg.color }}>{cfg.icon}</span>}
-                              title={<Text strong ellipsis className="u-maxw-100pct">{record.name}</Text>}
-                              description={
-                                <Space size={4} wrap>
-                                  {cfg.label && <Tag className={`${cfg.tagClass} u-m-0`}>{cfg.label}</Tag>}
-                                  <Tag
-                                    icon={record.status === 'completed' ? <CheckCircleOutlined /> : record.status === 'failed' ? <CloseCircleOutlined /> : <ClockCircleOutlined />}
-                                    color={record.status === 'completed' ? 'success' : record.status === 'failed' ? 'error' : 'warning'}
-                                    className="u-m-0"
-                                  >
-                                    {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
-                                  </Tag>
-                                  <Text type="secondary" className="u-fs-11">{dayjs(record.uploadedAt).fromNow()}</Text>
-                                </Space>
-                              }
-                            />
-                          </List.Item>
-                        );
-                      }}
-                    />
+          {/* Responsive Widget Grid */}
+          <div className="dashboard-widgets-grid">
+            {/* Recent Documents Widget - Full width or 2/3 on large screens */}
+            {widgets.recentDocs?.enabled && (
+              <div className="dashboard-widget dashboard-widget-large">
+                <Card
+                  className="dash-table-card"
+                  title={<Space><FileSearchOutlined className="u-c-2F54EB" /><span>Recent Documents</span></Space>}
+                  extra={<Button type="link" size="small" onClick={() => navigate("/documents")}>View All</Button>}
+                >
+                  {loading ? <Skeleton active paragraph={{ rows: 6 }} /> : recentDocs.length > 0 ? (
+                    isMobile ? (
+                      <List
+                        dataSource={recentDocs}
+                        rowKey="id"
+                        split
+                        renderItem={(record) => {
+                          const cfg = FILE_TYPE_CONFIG[record.type] || { icon: <FileTextOutlined />, color: "#666" };
+                          return (
+                            <List.Item
+                              className="dash-recent-list-item"
+                              onClick={() => navigate(`/viewer/${record.id}`)}
+                              actions={[
+                                <Button key="v" type="text" size="small" icon={<EyeOutlined />}
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/viewer/${record.id}`); }} />
+                              ]}
+                            >
+                              <List.Item.Meta
+                                avatar={<span className="u-fs-22" style={{ color: cfg.color }}>{cfg.icon}</span>}
+                                title={<Text strong ellipsis className="u-maxw-100pct">{record.name}</Text>}
+                                description={
+                                  <Space size={4} wrap>
+                                    {cfg.label && <Tag className={`${cfg.tagClass} u-m-0`}>{cfg.label}</Tag>}
+                                    <Tag
+                                      icon={record.status === 'completed' ? <CheckCircleOutlined /> : record.status === 'failed' ? <CloseCircleOutlined /> : <ClockCircleOutlined />}
+                                      color={record.status === 'completed' ? 'success' : record.status === 'failed' ? 'error' : 'warning'}
+                                      className="u-m-0"
+                                    >
+                                      {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+                                    </Tag>
+                                    <Text type="secondary" className="u-fs-11">{dayjs(record.uploadedAt).fromNow()}</Text>
+                                  </Space>
+                                }
+                              />
+                            </List.Item>
+                          );
+                        }}
+                      />
+                    ) : (
+                      <Table
+                        dataSource={recentDocs} columns={columns} rowKey="id"
+                        pagination={false} size="small"
+                        onRow={(record) => ({
+                          className: "doc-table-row",
+                          onClick: () => navigate(`/viewer/${record.id}`),
+                        })}
+                      />
+                    )
                   ) : (
-                  <Table
-                    dataSource={recentDocs} columns={columns} rowKey="id"
-                    pagination={false} size="small"
-                    onRow={(record) => ({
-                      className: "doc-table-row",
-                      onClick: () => navigate(`/viewer/${record.id}`),
-                    })}
-                  />
-                )
-              ) : (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" className="u-p-32px-0" />
-              )}
-              </Card>
-            </Col>
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No documents yet" className="u-p-32px-0" />
+                  )}
+                </Card>
+              </div>
+            )}
 
-            <Col xs={24} lg={8}>
-              <EngineStatusCard healthStatus={healthStatus} loading={loading} />
-              <div style={{ height: 16 }} />
-              <Card
-                title={<Space><ThunderboltOutlined className="u-c-722ed1" /><span>Processing Overview</span></Space>}
-                size="small"
-              >
-                {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : (
-                  <>
-                    <div className="overview-circle-wrap">
-                      <Progress
-                        type="circle" percent={stats.successRate} size={88}
-                        strokeColor={{ "0%": "#2F54EB", "100%": "#52c41a" }}
-                        format={(pct) => (
-                          <div className="u-ui-47">
-                            <div className="u-ui-46">{pct}%</div>
-                            <div className="u-ui-45">Success</div>
+            {/* Activity Timeline Widget */}
+            {widgets.activityTimeline?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <Card
+                  title={<Space><ClockCircleOutlined className="u-c-52c41a" /><span>Recent Activity</span></Space>}
+                  size="small"
+                >
+                  {loading ? <Skeleton active paragraph={{ rows: 4 }} /> : (
+                    <List
+                      size="small"
+                      dataSource={recentDocs.slice(0, 5)}
+                      renderItem={(doc) => (
+                        <List.Item className="activity-timeline-item">
+                          <List.Item.Meta
+                            avatar={
+                              <div className={`activity-icon ${doc.status === 'completed' ? 'success' : doc.status === 'failed' ? 'error' : 'processing'}`}>
+                                {doc.status === 'completed' ? <CheckCircleOutlined /> : doc.status === 'failed' ? <CloseCircleOutlined /> : <LoadingOutlined spin />}
+                              </div>
+                            }
+                            title={<Text ellipsis style={{ maxWidth: '100%' }}>{doc.name}</Text>}
+                            description={
+                              <Text type="secondary" className="u-fs-11">
+                                {doc.status === 'completed' ? 'Processed' : doc.status === 'failed' ? 'Failed' : 'Processing'} · {dayjs(doc.uploadedAt).fromNow()}
+                              </Text>
+                            }
+                          />
+                        </List.Item>
+                      )}
+                    />
+                  )}
+                </Card>
+              </div>
+            )}
+
+            {/* Engine Status Widget */}
+            {widgets.engineStatus?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <EngineStatusCard healthStatus={healthStatus} loading={loading} />
+              </div>
+            )}
+
+            {/* Processing Overview Widget */}
+            {widgets.processingOverview?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <Card
+                  title={<Space><ThunderboltOutlined className="u-c-722ed1" /><span>Processing Overview</span></Space>}
+                  size="small"
+                >
+                  {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : (
+                    <>
+                      <div className="overview-circle-wrap">
+                        <Progress
+                          type="circle" percent={stats.successRate} size={88}
+                          strokeColor={{ "0%": "#2F54EB", "100%": "#52c41a" }}
+                          format={(pct) => (
+                            <div className="u-ui-47">
+                              <div className="u-ui-46">{pct}%</div>
+                              <div className="u-ui-45">Success</div>
+                            </div>
+                          )}
+                        />
+                        <div className="u-mt-8">
+                          <Text type="secondary" className="u-fs-12">
+                            {stats.processed} of {stats.total} processed
+                            {stats.failed > 0 && <span className="u-c-ff4d4f"> ({stats.failed} failed)</span>}
+                          </Text>
+                        </div>
+                      </div>
+                      <Divider className="u-m-14px-0" />
+                      <div className="u-mb-14">
+                        <div className="overview-label-row">
+                          <Text className="u-fs-13">Storage Used</Text>
+                          <Text strong className="u-fs-13">{stats.storageUsed} MB</Text>
+                        </div>
+                        <Progress
+                          percent={Math.min((stats.storageUsed / 500) * 100, 100)} showInfo={false}
+                          strokeColor={stats.storageUsed > 400 ? "#ff4d4f" : stats.storageUsed > 200 ? "#faad14" : "#52c41a"}
+                          size="small"
+                        />
+                        <Text type="secondary" className="u-fs-11">of ~500 MB local storage</Text>
+                      </div>
+                      <Divider className="u-m-14px-0" />
+                      <div>
+                        <Text style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 8 }}>File Types</Text>
+                        <div className="u-ui-43">
+                          {stats.byType.length > 0 ? (
+                            stats.byType.map((item) => {
+                              const cfg = FILE_TYPE_CONFIG[item.type] || { icon: <FileTextOutlined />, color: "#666", label: item.type.toUpperCase(), tagClass: "" };
+                              return (
+                                <Tag key={item.type} className={`${cfg.tagClass} u-ui-42`} icon={cfg.icon}>
+                                  {cfg.label} ({item.count})
+                                </Tag>
+                              );
+                            })
+                          ) : (
+                            <Text type="secondary" className="u-fs-12">No documents yet</Text>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </Card>
+              </div>
+            )}
+
+            {/* Document Types Breakdown Widget */}
+            {widgets.documentTypes?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <Card
+                  title={<Space><BarChartOutlined className="u-c-fa8c16" /><span>Document Types</span></Space>}
+                  size="small"
+                >
+                  {loading ? <Skeleton active paragraph={{ rows: 4 }} /> : stats.byType.length > 0 ? (
+                    <div className="doc-types-breakdown">
+                      {stats.byType.map((item) => {
+                        const cfg = FILE_TYPE_CONFIG[item.type] || { icon: <FileTextOutlined />, color: "#666", label: item.type.toUpperCase() };
+                        const percentage = ((item.count / stats.total) * 100).toFixed(1);
+                        return (
+                          <div key={item.type} className="doc-type-item">
+                            <div className="doc-type-header">
+                              <Space>
+                                <span style={{ color: cfg.color, fontSize: 18 }}>{cfg.icon}</span>
+                                <Text strong>{cfg.label}</Text>
+                              </Space>
+                              <Text type="secondary">{item.count}</Text>
+                            </div>
+                            <Progress percent={parseFloat(percentage)} size="small" showInfo={false} strokeColor={cfg.color} />
+                            <Text type="secondary" className="u-fs-11">{percentage}% of total</Text>
                           </div>
-                        )}
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No data yet" />
+                  )}
+                </Card>
+              </div>
+            )}
+
+            {/* Weekly Trend Widget */}
+            {widgets.weeklyTrend?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <Card
+                  title={<Space><LineChartOutlined className="u-c-1890ff" /><span>This Week</span></Space>}
+                  size="small"
+                >
+                  {loading ? <Skeleton active paragraph={{ rows: 3 }} /> : (
+                    <div className="weekly-stats">
+                      <Statistic
+                        title="Documents This Week"
+                        value={stats.thisWeek}
+                        prefix={<UploadOutlined />}
+                        valueStyle={{ color: '#3f8600' }}
                       />
-                      <div className="u-mt-8">
-                        <Text type="secondary" className="u-fs-12">
-                          {stats.processed} of {stats.total} processed
-                          {stats.failed > 0 && <span className="u-c-ff4d4f"> ({stats.failed} failed)</span>}
-                        </Text>
+                      <Divider />
+                      <div className="weekly-info">
+                        <div className="weekly-info-item">
+                          <Text type="secondary">Average per day</Text>
+                          <Text strong>{(stats.thisWeek / 7).toFixed(1)}</Text>
+                        </div>
+                        <div className="weekly-info-item">
+                          <Text type="secondary">Total all time</Text>
+                          <Text strong>{stats.total}</Text>
+                        </div>
                       </div>
                     </div>
-                    <Divider className="u-m-14px-0" />
-                    <div className="u-mb-14">
-                      <div className="overview-label-row">
-                        <Text className="u-fs-13">Storage Used</Text>
-                        <Text strong className="u-fs-13">{stats.storageUsed} MB</Text>
-                      </div>
-                      <Progress
-                        percent={Math.min((stats.storageUsed / 500) * 100, 100)} showInfo={false}
-                        strokeColor={stats.storageUsed > 400 ? "#ff4d4f" : stats.storageUsed > 200 ? "#faad14" : "#52c41a"}
-                        size="small"
-                      />
-                      <Text type="secondary" className="u-fs-11">of ~500 MB local storage</Text>
-                    </div>
-                    <Divider className="u-m-14px-0" />
-                    <div>
-                      <Text style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 8 }}>File Types</Text>
-                      <div className="u-ui-43">
-                        {stats.byType.length > 0 ? (
-                          stats.byType.map((item) => {
-                            const cfg = FILE_TYPE_CONFIG[item.type] || { icon: <FileTextOutlined />, color: "#666", label: item.type.toUpperCase(), tagClass: "" };
-                            return (
-                              <Tag key={item.type} className={`${cfg.tagClass} u-ui-42`} icon={cfg.icon}>
-                                {cfg.label} ({item.count})
-                              </Tag>
-                            );
-                          })
-                        ) : (
-                          <Text type="secondary" className="u-fs-12">No documents yet</Text>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </Card>
-            </Col>
-          </Row>
+                  )}
+                </Card>
+              </div>
+            )}
+
+            {/* Quick Actions Widget */}
+            {widgets.quickActions?.enabled && (
+              <div className="dashboard-widget dashboard-widget-medium">
+                <Card
+                  title={<Space><ThunderboltOutlined className="u-c-13c2c2" /><span>Quick Actions</span></Space>}
+                  size="small"
+                >
+                  <div className="quick-actions-grid">
+                    <Button
+                      type="primary"
+                      icon={<UploadOutlined />}
+                      onClick={() => setUploadModalOpen(true)}
+                      block
+                    >
+                      Upload Document
+                    </Button>
+                    <Button
+                      icon={<FileTextOutlined />}
+                      onClick={() => navigate("/documents")}
+                      block
+                    >
+                      View Library
+                    </Button>
+                    <Button
+                      icon={<ApartmentOutlined />}
+                      onClick={() => navigate("/schemas")}
+                      block
+                    >
+                      Manage Schemas
+                    </Button>
+                    <Button
+                      icon={<FileSearchOutlined />}
+                      onClick={() => navigate("/rules")}
+                      block
+                    >
+                      View Rules
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+            )}
+          </div>
         </>
       )}
 
@@ -470,6 +713,73 @@ export default function Dashboard() {
             </List.Item>
           )} />
         )}
+      </Modal>
+
+      {/* Widget Customization Modal */}
+      <Modal
+        title={<Space><DashboardOutlined />Customize Dashboard</Space>}
+        open={customizeModalOpen}
+        onCancel={() => setCustomizeModalOpen(false)}
+        footer={[
+          <Button key="reset" onClick={resetWidgets}>Reset to Default</Button>,
+          <Button key="cancel" onClick={() => setCustomizeModalOpen(false)}>Cancel</Button>,
+          <Button key="save" type="primary" onClick={saveWidgetPreferences}>Done</Button>,
+        ]}
+        width={600}
+      >
+        <Alert
+          message="Select which widgets to display on your dashboard. Click Done to save changes."
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+        <div className="dash-widget-selection">
+          <div className="dash-widget-toolbar">
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {Object.values(tempWidgets).filter(w => w.enabled).length} / {Object.values(tempWidgets).length} widgets selected
+            </Text>
+            <button
+              type="button"
+              className="dash-widget-selectall"
+              onClick={() => {
+                const allEnabled = Object.values(tempWidgets).every(w => w.enabled);
+                setTempWidgets(prev => {
+                  const updated = {};
+                  Object.keys(prev).forEach(key => {
+                    updated[key] = { ...prev[key], enabled: !allEnabled };
+                  });
+                  return updated;
+                });
+              }}
+            >
+              {Object.values(tempWidgets).every(w => w.enabled) ? 'Deselect all' : 'Select all'}
+            </button>
+          </div>
+          <div className="dash-widget-grid">
+            {Object.values(tempWidgets).sort((a, b) => a.order - b.order).map((widget) => (
+              <button
+                key={widget.id}
+                type="button"
+                className={`dash-widget-card${widget.enabled ? ' checked' : ''}`}
+                onClick={() => toggleWidget(widget.id)}
+                aria-pressed={widget.enabled}
+              >
+                <span className="dash-widget-card-icon">
+                  {widget.id === 'stats' && <DashboardOutlined />}
+                  {widget.id === 'recentDocs' && <FileTextOutlined />}
+                  {widget.id === 'engineStatus' && <ApiOutlined />}
+                  {widget.id === 'processingOverview' && <ThunderboltOutlined />}
+                  {widget.id === 'activityTimeline' && <ClockCircleOutlined />}
+                  {widget.id === 'documentTypes' && <BarChartOutlined />}
+                  {widget.id === 'weeklyTrend' && <LineChartOutlined />}
+                  {widget.id === 'quickActions' && <ThunderboltOutlined />}
+                </span>
+                <span className="dash-widget-card-label">{widget.name}</span>
+                {widget.enabled && <CheckCircleOutlined className="dash-widget-card-check" />}
+              </button>
+            ))}
+          </div>
+        </div>
       </Modal>
     </div>
   );
