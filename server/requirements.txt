@@ -5,7 +5,7 @@ python-multipart==0.0.9
 
 # OCR Processing
 pytesseract==0.3.10
-Pillow==10.2.0
+Pillow>=10.2.0
 pdf2image==1.17.0
 
 # Post-processing pipeline
@@ -50,3 +50,9 @@ bcrypt>=4.0.0
 
 # Encrypted SQLite database (SQLCipher AES-256-CBC file-level encryption)
 sqlcipher3-wheels>=0.5.7
+
+# Testing dependencies
+pytest>=7.4.0
+pytest-cov>=4.1.0
+pytest-asyncio>=0.21.0
+httpx>=0.26.0
