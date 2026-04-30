@@ -2,7 +2,6 @@ import {
   CheckCircleOutlined,
   EditOutlined,
   InfoCircleOutlined,
-  SaveOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import {
@@ -16,7 +15,7 @@ import {
   Tooltip,
   Typography,
 } from "antd";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   formatConfidence,
   getConfidenceColor,
@@ -64,44 +63,19 @@ export function FieldWithConfidence({
   documentId,
   documentType,
   onCorrectionSubmitted,
+  isEditing,
+  onEditChange,
 }) {
-  const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value || "");
-  const [submitting, setSubmitting] = useState(false);
 
-  const handleSaveCorrection = useCallback(async () => {
-    if (editValue === value) {
-      setIsEditing(false);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await submitFeedback({
-        document_id: documentId,
-        document_type: documentType,
-        corrections: [
-          {
-            field_name: fieldName,
-            extracted_value: value,
-            corrected_value: editValue,
-          },
-        ],
-      });
-
-      message.success("Correction submitted successfully! The ML model will learn from this.");
-      setIsEditing(false);
-      onCorrectionSubmitted?.(fieldName, editValue);
-    } catch (error) {
-      message.error(`Failed to submit correction: ${error.message}`);
-    } finally {
-      setSubmitting(false);
-    }
-  }, [editValue, value, documentId, documentType, fieldName, onCorrectionSubmitted]);
+  const handleValueChange = (newValue) => {
+    setEditValue(newValue);
+    onCorrectionSubmitted?.(fieldName, newValue);
+  };
 
   const handleCancel = () => {
     setEditValue(value || "");
-    setIsEditing(false);
+    onEditChange?.(fieldName, false);
   };
 
   return (
@@ -111,18 +85,9 @@ export function FieldWithConfidence({
           <Space.Compact style={{ width: "100%" }}>
             <Input
               value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onPressEnter={handleSaveCorrection}
+              onChange={(e) => handleValueChange(e.target.value)}
               autoFocus
             />
-            <Button
-              type="primary"
-              icon={<SaveOutlined />}
-              onClick={handleSaveCorrection}
-              loading={submitting}
-            >
-              Save
-            </Button>
             <Button onClick={handleCancel}>Cancel</Button>
           </Space.Compact>
         ) : (
@@ -134,7 +99,7 @@ export function FieldWithConfidence({
                 type="text"
                 size="small"
                 icon={<EditOutlined />}
-                onClick={() => setIsEditing(true)}
+                onClick={() => onEditChange?.(fieldName, true)}
                 title="Correct this value"
               />
             </Space>
@@ -154,8 +119,8 @@ export function FieldWithConfidence({
                   key={i}
                   style={{ fontSize: 11, cursor: "pointer" }}
                   onClick={() => {
-                    setEditValue(c);
-                    setIsEditing(true);
+                    handleValueChange(c);
+                    onEditChange?.(fieldName, true);
                   }}
                 >
                   {c}

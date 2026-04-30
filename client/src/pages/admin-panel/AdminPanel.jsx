@@ -356,7 +356,7 @@ function UserModal({ open, onClose, onSave, initialValues, currentUser, isNew })
                 { pattern: /^[a-zA-Z0-9._%+@-]+$/, message: ADMIN.MODAL.FIELDS.USERNAME_PATTERN },
               ]}
             >
-              <Input prefix={<UserOutlined />} disabled={!isNew} autoComplete="off" placeholder={ADMIN.MODAL.FIELDS.USERNAME_PLACEHOLDER} />
+              <Input prefix={<UserOutlined />} autoComplete="off" placeholder={ADMIN.MODAL.FIELDS.USERNAME_PLACEHOLDER} />
             </Form.Item>
           </Col>
           {isNew && (
@@ -599,16 +599,6 @@ export default function AdminPanel() {
     }
   }
 
-  async function handleToggleActive(record) {
-    try {
-      await updateUser(token, record.username, { is_active: !record.is_active });
-      message.success(ADMIN.TOGGLE_ACTIVE_SUCCESS(record.username, record.is_active));
-      await load();
-    } catch (err) {
-      message.error(err.message || ADMIN.TOGGLE_ACTIVE_ERROR);
-    }
-  }
-
   const columns = [
     {
       title: ADMIN.TABLE.USER,
@@ -694,16 +684,10 @@ export default function AdminPanel() {
       key: "is_active",
       align: "center",
       render: (_, rec) => (
-        <Tooltip title={ADMIN.TABLE.TOGGLE_ACTIVE_TOOLTIP(rec.username === user?.username)}>
-          <Switch
-            checked={rec.is_active}
-            checkedChildren={<UnlockOutlined />}
-            unCheckedChildren={<LockOutlined />}
-            disabled={rec.username === user?.username}
-            onChange={() => handleToggleActive(rec)}
-            size="small"
-          />
-        </Tooltip>
+        <Badge 
+          status={rec.is_active ? "success" : "default"} 
+          text={rec.is_active ? ADMIN.TABLE.MFA_ON : ADMIN.TABLE.MFA_OFF} 
+        />
       ),
     },
     {

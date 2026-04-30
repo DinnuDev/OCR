@@ -9,6 +9,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   ReloadOutlined,
+  SaveOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import {
@@ -41,6 +42,7 @@ import {
   postProcessDocument,
   reprocessOCR,
 } from "../../services/documentService";
+import { submitFeedback } from "../../services/accuracyService";
 import { VIEWER } from "../../constants/labels.js";
 import "./Viewer.css";
 
@@ -71,6 +73,9 @@ export default function Viewer() {
   const [highlightVersion, setHighlightVersion] = useState(0);
 
   const [fieldSelections, setFieldSelections] = useState({});
+  const [editingFields, setEditingFields] = useState({});
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [savingCorrections, setSavingCorrections] = useState(false);
 
   useEffect(() => {
     let revoked = false;
@@ -172,6 +177,9 @@ export default function Viewer() {
     setExtracting(true);
     setExtractResult(null);
     setExtractError(null);
+    setFieldSelections({});
+    setEditingFields({});
+    setHasUnsavedChanges(false);
     try {
       const result = await postProcessDocument(id, selectedSchema || undefined);
       setExtractResult(result);
@@ -180,6 +188,51 @@ export default function Viewer() {
       setExtractError(e.message);
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const handleSaveAllCorrections = async () => {
+    const correctionsList = Object.entries(fieldSelections)
+      .filter(([fieldName, correctedValue]) => {
+        const originalValue = extractResult?.data?.[fieldName];
+        return correctedValue !== originalValue && correctedValue != null;
+      })
+      .map(([fieldName, correctedValue]) => ({
+        field_name: fieldName,
+        extracted_value: extractResult?.data?.[fieldName],
+        corrected_value: correctedValue,
+      }));
+
+    if (correctionsList.length === 0) {
+      message.info("No changes to submit");
+      return;
+    }
+
+    setSavingCorrections(true);
+    try {
+      await submitFeedback({
+        document_id: id,
+        document_type: extractResult.document_type,
+        corrections: correctionsList,
+      });
+
+      message.success(
+        `${correctionsList.length} correction(s) submitted! The ML model will learn from this.`,
+        5
+      );
+      
+      // Update the extract result with corrected values
+      setExtractResult((prev) => ({
+        ...prev,
+        data: { ...prev.data, ...fieldSelections },
+      }));
+      
+      setHasUnsavedChanges(false);
+      setEditingFields({});
+    } catch (error) {
+      message.error(`Failed to submit corrections: ${error.message}`);
+    } finally {
+      setSavingCorrections(false);
     }
   };
 
@@ -474,6 +527,26 @@ export default function Viewer() {
                               />
                             )}
 
+                            {hasUnsavedChanges && (
+                              <Alert
+                                type="warning"
+                                message="You have unsaved changes"
+                                action={
+                                  <Button
+                                    size="small"
+                                    type="primary"
+                                    icon={<SaveOutlined />}
+                                    onClick={handleSaveAllCorrections}
+                                    loading={savingCorrections}
+                                  >
+                                    Save All Corrections
+                                  </Button>
+                                }
+                                showIcon
+                                className="u-mb-12"
+                              />
+                            )}
+
                             <Descriptions
                               bordered
                               size="small"
@@ -526,15 +599,26 @@ export default function Viewer() {
                                       candidates={cands}
                                       documentId={id}
                                       documentType={extractResult.document_type}
+                                      isEditing={editingFields[k] || false}
+                                      onEditChange={(field, editing) => {
+                                        setEditingFields((prev) => ({
+                                          ...prev,
+                                          [field]: editing,
+                                        }));
+                                      }}
                                       onCorrectionSubmitted={(field, correctedValue) => {
-                                        setExtractResult((prev) => ({
-                                          ...prev,
-                                          data: { ...prev.data, [field]: correctedValue },
-                                        }));
-                                        setFieldSelections((prev) => ({
-                                          ...prev,
-                                          [field]: correctedValue,
-                                        }));
+                                        setFieldSelections((prev) => {
+                                          const newSelections = {
+                                            ...prev,
+                                            [field]: correctedValue,
+                                          };
+                                          // Check if there are any changes
+                                          const hasChanges = Object.entries(newSelections).some(
+                                            ([f, v]) => v !== extractResult?.data?.[f]
+                                          );
+                                          setHasUnsavedChanges(hasChanges);
+                                          return newSelections;
+                                        });
                                       }}
                                     />
                                   ),
