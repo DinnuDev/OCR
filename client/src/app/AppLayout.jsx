@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  BarChartOutlined,
   BellOutlined,
   BulbFilled,
   BulbOutlined,
@@ -248,6 +249,7 @@ const _staticMenuItems = [
   { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
   { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
   { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
+  { key: "/accuracy", icon: <BarChartOutlined />, label: "ML Accuracy" },
 ];
 
 const breadcrumbConfig = {
@@ -258,6 +260,7 @@ const breadcrumbConfig = {
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
   "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
   "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
+  "/accuracy":  { title: "ML Accuracy",        icon: <BarChartOutlined /> },
   "/admin":     { title: "Admin Panel",        icon: <SettingOutlined /> },
   "/no-access": { title: "Access Denied",      icon: <SettingOutlined /> },
 };
@@ -443,25 +446,11 @@ function FloatingActions() {
 
       <Drawer
         title={
-          <div className="act-drawer-header">
-            <Space>
-              {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
-              <span>Activity</span>
-              {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
-            </Space>
-            <Space size={6}>
-              {finishedQueue.length > 0 && (
-                <Button size="small" icon={<DeleteOutlined />} onClick={() => dispatch(clearFinished())}>
-                  Clear uploads
-                </Button>
-              )}
-              {notifications.length > 0 && (
-                <Button size="small" danger icon={<DeleteOutlined />} loading={dismissing} onClick={handleDismissAll}>
-                  Dismiss all
-                </Button>
-              )}
-            </Space>
-          </div>
+          <Space>
+            {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
+            <span>Activity</span>
+            {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
+          </Space>
         }
         placement="right"
         width={isMobile ? "100%" : 400}
@@ -473,8 +462,21 @@ function FloatingActions() {
         {(activeQueue.length > 0 || finishedQueue.length > 0) && (
           <>
             <div className="act-section-title">
-              <UploadOutlined /> Uploads
-              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
+              <span>
+                <UploadOutlined /> Uploads
+                {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
+              </span>
+              {finishedQueue.length > 0 && (
+                <Tooltip title="Clear uploads" placement="left">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => dispatch(clearFinished())}
+                    style={{ marginLeft: 'auto' }}
+                  />
+                </Tooltip>
+              )}
             </div>
             <div className="act-list">
               {[...activeQueue, ...finishedQueue].map((f) => {
@@ -554,8 +556,21 @@ function FloatingActions() {
           <>
             {(activeQueue.length > 0 || finishedQueue.length > 0 || orphanServerDocs.length > 0) && <Divider style={{ margin: "12px 0" }} />}
             <div className="act-section-title">
-              <BellOutlined /> Notifications
-              {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+              <span>
+                <BellOutlined /> Notifications
+                {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+              </span>
+              <Tooltip title="Dismiss all" placement="left">
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={dismissing}
+                  onClick={handleDismissAll}
+                  style={{ marginLeft: 'auto' }}
+                />
+              </Tooltip>
             </div>
             <div className="act-list">
               {notifications.map((n) => {

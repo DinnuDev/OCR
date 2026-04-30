@@ -141,6 +141,43 @@ export default function Documents() {
     }
   };
 
+  const handleExtractAll = async () => {
+    const completedDocs = filteredDocuments.filter(doc => doc.status === "completed");
+    if (completedDocs.length === 0) {
+      message.warning("No completed documents to extract");
+      return;
+    }
+
+    Modal.confirm({
+      title: "Extract All Documents",
+      content: `Extract data from ${completedDocs.length} completed document(s)?`,
+      okText: "Extract All",
+      onOk: async () => {
+        const hide = message.loading(`Extracting 0/${completedDocs.length} documents...`, 0);
+        let successCount = 0;
+        let errorCount = 0;
+
+        for (let i = 0; i < completedDocs.length; i++) {
+          try {
+            await postProcessDocument(completedDocs[i].id, selectedSchema || undefined);
+            successCount++;
+            hide();
+            message.loading(`Extracting ${i + 1}/${completedDocs.length} documents...`, 0);
+          } catch (e) {
+            errorCount++;
+          }
+        }
+
+        hide();
+        if (errorCount === 0) {
+          message.success(`Successfully extracted data from ${successCount} document(s)`);
+        } else {
+          message.warning(`Extracted ${successCount} document(s), ${errorCount} failed`);
+        }
+      },
+    });
+  };
+
   const handleOpenRunWorkflow = async (doc, e) => {
     if (e) e.stopPropagation();
     if (doc.status !== "completed") {
@@ -409,6 +446,15 @@ export default function Documents() {
           >
             Refresh
           </Button>
+          {filteredDocuments.filter(doc => doc.status === "completed").length > 0 && (
+            <Button
+              icon={<ExperimentOutlined />}
+              onClick={handleExtractAll}
+              type="default"
+            >
+              Extract All
+            </Button>
+          )}
           {selectedRows.length > 0 && (
             <Button danger onClick={handleBulkDelete}>
               Delete Selected ({selectedRows.length})

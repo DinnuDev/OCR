@@ -236,12 +236,12 @@ def seed_freddie_mac_workflow():
 
         if is_last:
             edges.append({"from": node_id, "condition": "approve",  "to": "auto_approve"})
-            edges.append({"from": node_id, "condition": "no_match", "to": "auto_approve"})
+            edges.append({"from": node_id, "condition": "no_match", "to": "underwriter_review"})
             edges.append({"from": node_id, "condition": "flag",          "to": "underwriter_review"})
             edges.append({"from": node_id, "condition": "manual_review", "to": "underwriter_review"})
         else:
             edges.append({"from": node_id, "condition": "approve",       "to": next_id})
-            edges.append({"from": node_id, "condition": "no_match",      "to": next_id})
+            edges.append({"from": node_id, "condition": "no_match",      "to": "underwriter_review"})
             edges.append({"from": node_id, "condition": "flag",          "to": next_id})
             edges.append({"from": node_id, "condition": "manual_review", "to": next_id})
 
@@ -353,12 +353,12 @@ def seed_fannie_mae_workflow():
 
         if is_last:
             edges.append({"from": node_id, "condition": "approve",       "to": "fnma_auto_approve"})
-            edges.append({"from": node_id, "condition": "no_match",      "to": "fnma_auto_approve"})
+            edges.append({"from": node_id, "condition": "no_match",      "to": "fnma_uw_review"})
             edges.append({"from": node_id, "condition": "flag",          "to": "fnma_uw_review"})
             edges.append({"from": node_id, "condition": "manual_review", "to": "fnma_uw_review"})
         else:
             edges.append({"from": node_id, "condition": "approve",       "to": next_id})
-            edges.append({"from": node_id, "condition": "no_match",      "to": next_id})
+            edges.append({"from": node_id, "condition": "no_match",      "to": "fnma_uw_review"})
             edges.append({"from": node_id, "condition": "flag",          "to": next_id})
             edges.append({"from": node_id, "condition": "manual_review", "to": next_id})
 

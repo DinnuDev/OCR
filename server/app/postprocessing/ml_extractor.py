@@ -250,3 +250,81 @@ def _find_entity_near_alias(
                 best_distance = distance
 
     return best_text.strip() if best_text else None
+
+
+def ml_extract_field_with_confidence(text: str, spec: dict) -> Tuple[Optional[str], float]:
+    """
+    Extract a field using ML NER with confidence scoring.
+    
+    Confidence is calculated based on:
+    - Entity type match with expected labels (0.3 weight)
+    - Proximity to field aliases (0.4 weight)
+    - Number of aliases that match (0.3 weight)
+    
+    Args:
+        text: Normalized OCR text
+        spec: Field specification dict
+    
+    Returns:
+        Tuple of (extracted_value, confidence_score)
+        confidence_score is between 0.0 and 1.0
+    """
+    _ensure_model_loaded()
+    if _nlp is None:
+        return None, 0.0
+
+    doc = _nlp(text)
+    entities: List[Tuple[str, str, int, int]] = [
+        (ent.text, ent.label_, ent.start_char, ent.end_char)
+        for ent in doc.ents
+    ]
+    if not entities:
+        return None, 0.0
+
+    expected_labels = _infer_expected_labels(spec)
+    aliases: List[str] = spec.get("aliases", [])
+
+    best_value: Optional[str] = None
+    best_confidence = 0.0
+    alias_matches = 0
+
+    # Try to find entity near each alias
+    for alias in aliases:
+        value = _find_entity_near_alias(text, alias, entities, expected_labels)
+        if value is not None:
+            alias_matches += 1
+            if best_value is None:
+                best_value = value
+
+    # If we found a value, calculate confidence
+    if best_value:
+        # Component 1: Type match score (30%)
+        type_score = 0.0
+        if expected_labels:
+            for ent_text, ent_label, *_ in entities:
+                if ent_text.strip() == best_value.strip():
+                    type_score = 1.0 if ent_label in expected_labels else 0.5
+                    break
+        else:
+            type_score = 0.7  # No expected type means we accept any entity
+        
+        # Component 2: Proximity score (40%)
+        proximity_score = 0.8  # High since we found it near an alias
+        
+        # Component 3: Alias coverage score (30%)
+        alias_score = min(alias_matches / max(len(aliases), 1), 1.0)
+        
+        # Weighted combination
+        confidence = (type_score * 0.3) + (proximity_score * 0.4) + (alias_score * 0.3)
+        best_confidence = min(confidence, 1.0)
+        
+        return best_value, best_confidence
+
+    # Fallback: find any entity of the right type
+    if expected_labels:
+        for ent_text, ent_label, *_ in entities:
+            if ent_label in expected_labels:
+                # Lower confidence since no alias match
+                return ent_text.strip(), 0.45
+
+    return None, 0.0

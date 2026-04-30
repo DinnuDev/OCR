@@ -51,6 +51,7 @@ class ProcessResult(BaseModel):
     valid: bool
     errors: list
     rule_result: Optional[dict] = None
+    confidence: dict = {}  # ML confidence scores and metadata
 
 @router.post("/postprocess", response_model=ProcessResult)
 async def postprocess_text(req: ProcessTextRequest):
@@ -85,7 +86,8 @@ async def postprocess_document(
         raw_text = decrypt_text(result_file.read_bytes())
 
     processor = _get_processor()
-    result = processor.process(raw_text, document_type=document_type)
+    # Pass document_id for accuracy tracking
+    result = processor.process(raw_text, document_type=document_type, document_id=document_id)
     return result.to_dict()
 
 @router.get("/schemas")

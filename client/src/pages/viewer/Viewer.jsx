@@ -3,6 +3,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   CopyOutlined,
+  EditOutlined,
   ExperimentOutlined,
   FileTextOutlined,
   MenuFoldOutlined,
@@ -27,6 +28,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { UnifiedViewer } from "../../components/viewer";
+import {
+  ConfidenceBadge,
+  ConfidenceSummary,
+  FieldWithConfidence,
+} from "../../components/accuracy/ConfidenceDisplay";
 import {
   fetchDocumentFile,
   getDocument,
@@ -456,6 +462,10 @@ export default function Viewer() {
                               <Tag color="blue">{extractResult.document_type}</Tag>
                             </div>
 
+                            {extractResult.confidence && (
+                              <ConfidenceSummary confidenceData={extractResult.confidence} />
+                            )}
+
                             {extractResult.errors?.length > 0 && (
                               <Alert
                                 type="warning"
@@ -473,6 +483,7 @@ export default function Viewer() {
                                 extractResult.data || {}
                               ).map(([k, v]) => {
                                 const cands = extractResult.candidates?.[k] ?? [];
+                                const conf = extractResult.confidence?.[k];
                                 const selected =
                                   fieldSelections[k] ??
                                   (v != null ? String(v) : null);
@@ -506,40 +517,27 @@ export default function Viewer() {
                                       </span>
                                     </Tooltip>
                                   ),
-                                  children:
-                                    v !== null && v !== undefined ? (
-                                      cands.length > 1 ? (
-                                        <Select
-                                          size="small"
-                                          value={selected}
-                                          options={cands.map((c) => ({
-                                            value: c,
-                                            label: c,
-                                          }))}
-                                          onChange={(newVal) => {
-                                            setFieldSelections((prev) => ({
-                                              ...prev,
-                                              [k]: newVal,
-                                            }));
-                                            setActiveField({
-                                              key: k,
-                                              value: newVal,
-                                            });
-                                            setHighlightVersion((v) => v + 1);
-                                          }}
-                                          className="u-w-100pct candidate-select"
-                                          popupMatchSelectWidth={false}
-                                        />
-                                      ) : (
-                                        <span className="extract-field-value">
-                                          {selected ?? String(v)}
-                                        </span>
-                                      )
-                                    ) : (
-                                      <span className="extract-field-empty">
-                                        —
-                                      </span>
-                                    ),
+                                  children: (
+                                    <FieldWithConfidence
+                                      fieldName={k}
+                                      value={selected}
+                                      confidence={conf?.confidence}
+                                      method={conf?.method}
+                                      candidates={cands}
+                                      documentId={id}
+                                      documentType={extractResult.document_type}
+                                      onCorrectionSubmitted={(field, correctedValue) => {
+                                        setExtractResult((prev) => ({
+                                          ...prev,
+                                          data: { ...prev.data, [field]: correctedValue },
+                                        }));
+                                        setFieldSelections((prev) => ({
+                                          ...prev,
+                                          [field]: correctedValue,
+                                        }));
+                                      }}
+                                    />
+                                  ),
                                 };
                               })}
                             />
@@ -555,36 +553,6 @@ export default function Viewer() {
                         )}
                       </div>
                     ),
-                  },
-                  {
-                    key: "extracted",
-                    label: "Page Text",
-                    children:
-                      Object.keys(extractedText).length > 0 ? (
-                        <div>
-                          {Object.entries(extractedText).map(([page, text]) => (
-                            <div key={page} className="u-mb-16">
-                              <Typography.Text
-                                type="secondary"
-                                className="u-fs-12"
-                              >
-                                Page {page}
-                              </Typography.Text>
-                              <Typography.Paragraph
-                                ellipsis={{ rows: 5, expandable: true }}
-                                className="u-fs-13"
-                              >
-                                {text}
-                              </Typography.Paragraph>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <Empty
-                          image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description="Text will appear here as you navigate pages"
-                        />
-                      ),
                   },
                 ]}
               />

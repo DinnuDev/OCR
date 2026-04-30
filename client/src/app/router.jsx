@@ -14,6 +14,7 @@ import UploadPage from "../pages/upload/Upload.jsx";
 import Viewer from "../pages/viewer/Viewer.jsx";
 import RuleBuilder from "../pages/rule-builder/RuleBuilder.jsx";
 import WorkflowBuilder from "../pages/workflow-builder/WorkflowBuilder.jsx";
+import AccuracyDashboard from "../pages/accuracy-dashboard/AccuracyDashboard.jsx";
 import AdminPanel from "../pages/admin-panel/AdminPanel.jsx";
 import NoAccess from "../pages/no-access/NoAccess.jsx";
 import AppLayout from "./AppLayout.jsx";
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
           { path: "schemas",   element: <PermissionGate routeKey="schemas"><SchemaBuilder /></PermissionGate> },
           { path: "rules",     element: <PermissionGate routeKey="rules"><RuleBuilder /></PermissionGate> },
           { path: "workflows", element: <PermissionGate routeKey="workflows"><WorkflowBuilder /></PermissionGate> },
+          { path: "accuracy",  element: <AccuracyDashboard /> },
           { path: "admin",     element: <PermissionGate routeKey="admin"><AdminPanel /></PermissionGate> },
           { path: "no-access", element: <NoAccess /> },
         ],

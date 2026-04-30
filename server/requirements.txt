@@ -17,6 +17,17 @@ jsonschema>=4.0.0
 #   python -m spacy download en_core_web_trf
 spacy>=3.7.0
 
+# ML Training and accuracy tracking (optional but recommended for production)
+# scikit-learn for additional ML algorithms and metrics
+scikit-learn>=1.4.0
+
+# Optional: Transformer-based models for higher accuracy (requires GPU for best performance)
+# spacy[transformers]>=3.7.0
+# torch>=2.0.0
+
+# Optional: Fuzzy string matching for improved extraction
+# rapidfuzz>=3.6.0
+
 # File handling
 aiofiles==23.2.1
 

@@ -944,14 +944,6 @@ html[data-theme="dark"] .act-item:hover {
   margin-bottom: 8px;
 }
 
-/* ── Drawer header with dismiss button ── */
-.act-drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
 /* ── Clickable notification item ── */
 .act-item-link {
   cursor: pointer;
