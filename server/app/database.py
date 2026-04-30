@@ -405,7 +405,7 @@ def _migrate_legacy_data() -> None:
                     count = 0
                     for doc_type, schema in schemas_data.items():
                         conn.execute(
-                            """INSERT OR IGNORE INTO schemas (doc_type, schema_json, created_at)
+                            """INSERT OR IGNORE INTO schemas (doc_type, schema_data, updated_at)
                                VALUES (?, ?, ?)""",
                             [doc_type, _json.dumps(schema, ensure_ascii=False), _now()]
                         )
@@ -429,8 +429,8 @@ def _migrate_legacy_data() -> None:
                             conn.execute(
                                 """INSERT OR IGNORE INTO rules 
                                    (id, name, document_type, priority, conditions, actions, 
-                                    is_active, created_by, created_at)
-                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                    is_active, version, created_at, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                                 [
                                     rule_id,
                                     rule.get("name", "Imported Rule"),
@@ -439,7 +439,8 @@ def _migrate_legacy_data() -> None:
                                     _json.dumps(rule.get("conditions", {}), ensure_ascii=False),
                                     _json.dumps(rule.get("actions", {}), ensure_ascii=False),
                                     1,  # is_active
-                                    "system",  # created_by
+                                    0,  # version
+                                    _now(),
                                     _now()
                                 ]
                             )

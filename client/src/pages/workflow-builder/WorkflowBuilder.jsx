@@ -146,6 +146,19 @@ const wfInitials = (name = "") => {
   return words.map((w) => w[0]).join("").slice(0, 4).toUpperCase();
 };
 
+/** Find the start node automatically - it's the node with no incoming edges. */
+const findStartNode = (definition) => {
+  const { nodes = [], edges = [] } = definition;
+  if (nodes.length === 0) return "";
+  
+  // Build set of all nodes that have incoming edges
+  const nodesWithIncoming = new Set(edges.map((e) => e.to));
+  
+  // Find the first node with no incoming edges
+  const startNode = nodes.find((n) => !nodesWithIncoming.has(n.id));
+  return startNode?.id || "";
+};
+
 const WF_BADGE_PALETTE = [
   "#597ef7", "#36cfc9", "#73d13d", "#ff7a45", "#ffa940",
   "#9254de", "#f759ab", "#40a9ff", "#bae637", "#ff4d4f",
@@ -257,9 +270,12 @@ function NodeCard({ data }) {
 
 const CUSTOM_NODE_TYPES = { workflowNode: NodeCard };
 
-function buildReactFlowData(definition, startNode, rules, onEdit) {
+function buildReactFlowData(definition, rules, onEdit) {
   const { nodes = [], edges = [] } = definition;
   const ruleMap = Object.fromEntries((rules || []).map((r) => [r.id, r.name]));
+  
+  // Auto-detect start node
+  const startNode = findStartNode(definition);
 
   const rfNodes = nodes.map((n, i) => {
     let subtitle = "";
@@ -293,7 +309,7 @@ function buildReactFlowData(definition, startNode, rules, onEdit) {
   return { rfNodes, rfEdges };
 }
 
-function definitionFromFlow(rfNodes, rfEdges, startNode, originalDef) {
+function definitionFromFlow(rfNodes, rfEdges, originalDef) {
   const origNodeMap = Object.fromEntries((originalDef?.nodes || []).map((n) => [n.id, n]));
   const nodes = rfNodes.map((n) => ({
     ...(origNodeMap[n.id] || {}),
@@ -307,6 +323,11 @@ function definitionFromFlow(rfNodes, rfEdges, startNode, originalDef) {
     to: e.target,
     condition: e.label !== "" && e.label !== undefined ? e.label : undefined,
   }));
+  
+  // Auto-detect start node from the edges
+  const definition = { nodes, edges };
+  const startNode = findStartNode(definition);
+  
   return { start_node: startNode, nodes, edges };
 }
 
@@ -383,7 +404,6 @@ export default function WorkflowBuilder() {
 
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState([]);
-  const [startNode, setStartNode]            = useState("");
 
   const [drawerOpen, setDrawerOpen]   = useState(false);
   const [editingNode, setEditingNode] = useState(null);
@@ -477,10 +497,8 @@ export default function WorkflowBuilder() {
     try {
       const wf = await getWorkflow(wfId);
       setActiveWf(wf);
-      setStartNode(wf.definition?.start_node || "");
       const { rfNodes: n, rfEdges: e } = buildReactFlowData(
         wf.definition || {},
-        wf.definition?.start_node || "",
         rules,
         openNodeEditor,
       );
@@ -528,13 +546,12 @@ export default function WorkflowBuilder() {
     if (!activeWf) return;
     const { rfNodes: n, rfEdges: e } = buildReactFlowData(
       activeWf.definition || {},
-      startNode,
       rules,
       openNodeEditor,
     );
     setRfNodes(n);
     setRfEdges(e);
-  }, [activeWf, startNode, rules, openNodeEditor]);
+  }, [activeWf, rules, openNodeEditor]);
 
   const saveNodeEdit = () => {
     nodeForm.validateFields().then((vals) => {
@@ -591,7 +608,6 @@ export default function WorkflowBuilder() {
         edges: (prev.definition?.edges || []).filter((e) => e.from !== nodeId && e.to !== nodeId),
       },
     }));
-    if (startNode === nodeId) setStartNode("");
   };
 
   const onConnect = useCallback((params) => {
@@ -618,8 +634,7 @@ export default function WorkflowBuilder() {
 
   const saveWorkflow = async () => {
     if (!activeWf || isGse(activeWf) || wfViewMode) return;
-    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
-    def.start_node = startNode;
+    const def = definitionFromFlow(rfNodes, rfEdges, activeWf.definition);
     try {
       if (activeWf.id && !activeWf._new) {
         const updated = await updateWorkflow(activeWf.id, {
@@ -711,7 +726,6 @@ export default function WorkflowBuilder() {
           });
           setWorkflows((prev) => [...prev, created]);
           setActiveWf(created);
-          setStartNode("");
           setRfNodes([]);
           setRfEdges([]);
           message.success("Workflow created  add nodes on the canvas");
@@ -827,7 +841,7 @@ export default function WorkflowBuilder() {
 
   const exportAsJSON = () => {
     if (!activeWf) return;
-    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
+    const def = definitionFromFlow(rfNodes, rfEdges, activeWf.definition);
     const payload = { name: activeWf.name, document_type: activeWf.document_type, definition: def };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url  = URL.createObjectURL(blob);
@@ -838,7 +852,7 @@ export default function WorkflowBuilder() {
 
   const exportAsXML = () => {
     if (!activeWf) return;
-    const def = definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition);
+    const def = definitionFromFlow(rfNodes, rfEdges, activeWf.definition);
     const xml  = definitionToXml(def, activeWf.name);
     const blob = new Blob([xml], { type: "application/xml" });
     const url  = URL.createObjectURL(blob);
@@ -861,7 +875,6 @@ export default function WorkflowBuilder() {
           def = parsed.definition || parsed;
         }
         setActiveWf((prev) => ({ ...prev, definition: def }));
-        setStartNode(def.start_node || "");
         message.success("Workflow imported successfully");
       } catch {
         message.error("Failed to parse import file  ensure it is valid JSON or XML");
@@ -1094,21 +1107,6 @@ export default function WorkflowBuilder() {
                 </Tag>
               </div>
               <div className="wfb-toolbar-right">
-                <Text type="secondary" className="u-fs-12">Start:</Text>
-                <Select
-                  size="small" className="u-w-180"
-                  value={startNode || undefined}
-                  placeholder="Set start node"
-                  onChange={(v) => {
-                    setStartNode(v);
-                    setActiveWf((prev) => ({ ...prev, definition: { ...prev.definition, start_node: v } }));
-                  }}
-                  allowClear
-                >
-                  {(activeWf.definition?.nodes || []).map((n) => (
-                    <Option key={n.id} value={n.id}>{n.label || n.id}</Option>
-                  ))}
-                </Select>
                 {isReadonly ? (
                   <Tag icon={<LockOutlined />} color="default" className="u-ml-4">Read-only</Tag>
                 ) : (
@@ -1257,7 +1255,7 @@ export default function WorkflowBuilder() {
 
               <TabPane tab="JSON" key="json">
                 <pre className="wfb-json-preview">
-                  {JSON.stringify(definitionFromFlow(rfNodes, rfEdges, startNode, activeWf.definition), null, 2)}
+                  {JSON.stringify(definitionFromFlow(rfNodes, rfEdges, activeWf.definition), null, 2)}
                 </pre>
               </TabPane>
 
