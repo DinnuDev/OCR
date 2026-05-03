@@ -233,7 +233,16 @@ export function CorrectionModal({
 
   return (
     <Modal
-      title="Review & Correct Extracted Data"
+      title={
+        <div className="modal-title-wrapper">
+          <span className="modal-title-icon warning">
+            <EditOutlined />
+          </span>
+          <span className="modal-title-text">
+            Review & Correct Extracted Data
+          </span>
+        </div>
+      }
       open={visible}
       onCancel={onClose}
       onOk={handleSubmit}

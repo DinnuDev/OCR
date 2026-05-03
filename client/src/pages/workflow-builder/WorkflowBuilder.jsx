@@ -1484,9 +1484,22 @@ export default function WorkflowBuilder() {
 
       {}
       <Modal
-        title={editingWf ? "Edit Workflow" : "New Workflow"}
-        open={wfFormOpen} onOk={submitWfForm} onCancel={() => setWfFormOpen(false)}
+        title={
+          <div className="modal-title-wrapper">
+            <span className={`modal-title-icon ${editingWf ? 'warning' : 'success'}`}>
+              {editingWf ? <EditOutlined /> : <PlusOutlined />}
+            </span>
+            <span className="modal-title-text">
+              {editingWf ? "Edit Workflow" : "New Workflow"}
+            </span>
+          </div>
+        }
+        open={wfFormOpen}
+        onOk={submitWfForm}
+        onCancel={() => setWfFormOpen(false)}
         okText={editingWf ? "Update" : "Create"}
+        okButtonProps={{ icon: <SaveOutlined /> }}
+        width={520}
       >
         <Form form={wfForm} layout="vertical" className="u-mt-16">
           <Form.Item label="Name" name="name" rules={[{ required: true, message: "Enter a name" }]}>

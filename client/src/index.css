@@ -249,6 +249,162 @@ html[data-theme="dark"] .loading-overlay {
   background: rgba(0, 0, 0, 0.6);
 }
 
+/* ── Modal header improvements ────────────────────────────────────── */
+
+/* Enhanced Ant Design modal header */
+.ant-modal-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(5, 5, 5, 0.06) !important;
+  padding: 20px 24px !important;
+  margin-bottom: 0 !important;
+}
+
+.ant-modal-title {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+  line-height: 1.4 !important;
+}
+
+/* Custom modal title wrapper with icon */
+.modal-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Modal title icon container */
+.modal-title-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1677ff;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* Variant colors for modal icon */
+.modal-title-icon.success {
+  color: #52c41a;
+}
+
+.modal-title-icon.warning {
+  color: #faad14;
+}
+
+.modal-title-icon.error {
+  color: #ff4d4f;
+}
+
+.modal-title-icon.purple {
+  color: #722ed1;
+}
+
+.modal-title-icon.cyan {
+  color: #13c2c2;
+}
+
+/* Modal title text */
+.modal-title-text {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
+  line-height: 1.4;
+}
+
+/* Modal subtitle / badge */
+.modal-title-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(22, 119, 255, 0.1);
+  color: #1677ff;
+  border: 1px solid rgba(22, 119, 255, 0.2);
+}
+
+.modal-title-badge.new {
+  background: rgba(82, 196, 26, 0.1);
+  color: #52c41a;
+  border-color: rgba(82, 196, 26, 0.2);
+}
+
+.modal-title-badge.edit {
+  background: rgba(250, 173, 20, 0.1);
+  color: #faad14;
+  border-color: rgba(250, 173, 20, 0.2);
+}
+
+/* Modal footer improvements */
+.ant-modal-footer {
+  background: transparent !important;
+  border-top: 1px solid rgba(5, 5, 5, 0.06) !important;
+  padding: 16px 24px !important;
+  margin-top: 0 !important;
+}
+
+/* Modal close button enhancement */
+.ant-modal-close {
+  top: 20px !important;
+  right: 20px !important;
+}
+
+.ant-modal-close-x {
+  width: 32px !important;
+  height: 32px !important;
+  line-height: 32px !important;
+  border-radius: 6px !important;
+  transition: all 0.2s ease !important;
+}
+
+.ant-modal-close-x:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Dark mode modal styles */
+html[data-theme="dark"] .ant-modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .ant-modal-title {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html[data-theme="dark"] .modal-title-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="dark"] .modal-title-badge {
+  background: rgba(22, 119, 255, 0.15);
+  border-color: rgba(22, 119, 255, 0.3);
+}
+
+html[data-theme="dark"] .modal-title-badge.new {
+  background: rgba(82, 196, 26, 0.15);
+  border-color: rgba(82, 196, 26, 0.3);
+}
+
+html[data-theme="dark"] .modal-title-badge.edit {
+  background: rgba(250, 173, 20, 0.15);
+  border-color: rgba(250, 173, 20, 0.3);
+}
+
+html[data-theme="dark"] .ant-modal-footer {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .ant-modal-close-x:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
 
 /* ===== Generated utility classes ===== */
 .u-m-16px-0 {

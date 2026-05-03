@@ -107,10 +107,14 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
   return (
     <Modal
       title={
-        <Space>
-          {initial?.name ? <EditOutlined /> : <PlusOutlined />}
-          {initial?.name ? SCHEMAS.FIELD_MODAL.EDIT_TITLE(initial.name) : SCHEMAS.FIELD_MODAL.ADD_TITLE}
-        </Space>
+        <div className="modal-title-wrapper">
+          <span className={`modal-title-icon ${initial?.name ? 'warning' : 'success'}`}>
+            {initial?.name ? <EditOutlined /> : <PlusOutlined />}
+          </span>
+          <span className="modal-title-text">
+            {initial?.name ? SCHEMAS.FIELD_MODAL.EDIT_TITLE(initial.name) : SCHEMAS.FIELD_MODAL.ADD_TITLE}
+          </span>
+        </div>
       }
       open={open}
       onOk={handleOk}

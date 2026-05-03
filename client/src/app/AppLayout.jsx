@@ -12,6 +12,7 @@ import {
   DashboardOutlined,
   DeleteOutlined,
   DeploymentUnitOutlined,
+  EditOutlined,
   ExclamationCircleOutlined,
   FileExcelOutlined,
   FileImageOutlined,
@@ -118,7 +119,16 @@ function ProfileModal({ open, onClose, user, token, refreshUser }) {
   return (
     <Modal
       open={open}
-      title="Edit Profile"
+      title={
+        <div className="modal-title-wrapper">
+          <span className="modal-title-icon">
+            <EditOutlined />
+          </span>
+          <span className="modal-title-text">
+            Edit Profile
+          </span>
+        </div>
+      }
       onOk={handleOk}
       onCancel={onClose}
       confirmLoading={saving}

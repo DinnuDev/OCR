@@ -810,15 +810,19 @@ export default function Documents() {
 
       <Modal
         title={
-          <Space>
-            <ExperimentOutlined className="u-c-1677ff" />
-            <span>Extract Data</span>
-            {extractModal.doc && (
-              <Text type="secondary" className="u-ui-59">
-                — {extractModal.doc.name}
-              </Text>
-            )}
-          </Space>
+          <div className="modal-title-wrapper">
+            <span className="modal-title-icon cyan">
+              <ExperimentOutlined />
+            </span>
+            <span className="modal-title-text">
+              Extract Data
+              {extractModal.doc && (
+                <Text type="secondary" style={{ fontSize: 13, fontWeight: 400, marginLeft: 8 }}>
+                  — {extractModal.doc.name}
+                </Text>
+              )}
+            </span>
+          </div>
         }
         open={extractModal.open}
         onCancel={() => setExtractModal({ open: false, doc: null })}
@@ -962,15 +966,19 @@ export default function Documents() {
       {/* ── Run Workflow on Document ─────────────────────────────── */}
       <Modal
         title={
-          <Space>
-            <ApartmentOutlined className="u-c-722ed1" />
-            <span>Run Workflow</span>
-            {wfRunModal.doc && (
-              <Typography.Text type="secondary" className="u-fs-13">
-                — {wfRunModal.doc.name}
-              </Typography.Text>
-            )}
-          </Space>
+          <div className="modal-title-wrapper">
+            <span className="modal-title-icon purple">
+              <ApartmentOutlined />
+            </span>
+            <span className="modal-title-text">
+              Run Workflow
+              {wfRunModal.doc && (
+                <Typography.Text type="secondary" style={{ fontSize: 13, fontWeight: 400, marginLeft: 8 }}>
+                  — {wfRunModal.doc.name}
+                </Typography.Text>
+              )}
+            </span>
+          </div>
         }
         open={wfRunModal.open}
         onCancel={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}

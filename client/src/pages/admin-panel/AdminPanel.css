@@ -49,24 +49,23 @@
   color: #faad14;
 }
 
-/* ── Modal title bar ─────────────────────────────────────────────── */
+/* ── Modal title bar (using global modal styles) ──────────────────── */
+/* Backward compatibility aliases */
 .um-modal-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
+  gap: 12px;
+  font-size: 16px;
   font-weight: 600;
 }
 .um-modal-title-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #1677ff;
-  font-size: 14px;
+  font-size: 18px;
   flex-shrink: 0;
 }
 
@@ -355,9 +354,7 @@
   border-color: #303030;
 }
 
-[data-theme="dark"] .um-modal-title-icon {
-  background: linear-gradient(135deg, #1a2d4a, #1a3a6a);
-}
+
 
 [data-theme="dark"] .um-hero {
   background: linear-gradient(170deg, #0f1c30 0%, #141414 65%);
