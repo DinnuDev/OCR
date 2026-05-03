@@ -30,6 +30,7 @@ This single command will:
 - [Project Structure](#project-structure)
 - [Installation Guide](#installation-guide)
 - [Running the Application](#running-the-application)
+- [Database Portability](#database-portability)
 - [Usage Guide](#usage-guide)
 - [API Documentation](#api-documentation)
 - [Development Guide](#development-guide)
@@ -49,6 +50,7 @@ This single command will:
 - **Dashboard**: Overview of document statistics and recent uploads
 - **Annotations**: Draw and save annotations on documents
 - **Multi-language OCR**: Support for multiple OCR languages
+- **Portable Database**: Database file can be copied between machines - perfect for team sharing and cloning repos
 
 ---
 
@@ -300,6 +302,60 @@ The frontend will show simulated OCR results for uploaded documents.
    - Upload a document
    - OCR should process within 5-30 seconds depending on file size
    - Check OCR results in the viewer panel
+
+---
+
+## Database Portability
+
+The database uses **standard SQLite** (not encrypted at file level), making it **portable across machines**. This is perfect for:
+- ✅ Cloning the repository to different computers
+- ✅ Sharing database structure with team members
+- ✅ Easy backup and restore
+- ✅ Version control (if desired)
+
+### How It Works
+
+- **Database File**: `server/data/ocr_engine.db` is standard SQLite (not encrypted)
+- **Column Encryption**: Sensitive data (file contents, OCR text, passwords) is encrypted within database columns
+- **Storage Key**: `server/data/.storage_key` is auto-generated per machine
+
+### Copy Database to Another Machine
+
+**Option 1: Share Structure Only (Recommended for Teams)**
+```bash
+# Copy just the database file
+cp server/data/ocr_engine.db /path/to/new/machine/
+```
+
+**What's included:**
+- ✅ All schemas and extraction rules
+- ✅ User accounts (passwords will need reset)
+- ✅ Workflow configurations
+- ✅ Document metadata
+
+**What's NOT included:**
+- ❌ Uploaded file contents (encrypted per-machine)
+- ❌ OCR results (encrypted per-machine)
+
+**Option 2: Full Migration (Including Data)**
+```bash
+# Copy both files
+cp server/data/ocr_engine.db /path/to/new/machine/
+cp server/data/.storage_key /path/to/new/machine/  # ⚠️ Keep secure!
+```
+
+**What's included:**
+- ✅ Everything from Option 1
+- ✅ All uploaded files
+- ✅ All OCR results
+- ✅ Complete data clone
+
+### More Information
+
+See [server/DATABASE_PORTABILITY.md](server/DATABASE_PORTABILITY.md) for detailed documentation including:
+- Security implications
+- Migration from encrypted databases
+- FAQ and troubleshooting
 
 ---
 

@@ -1,25 +1,28 @@
 """
-Local encrypted SQLite database — single .db file for all OCR Engine data.
+Local SQLite database — single .db file for all OCR Engine data.
 
-Encryption (defense-in-depth)
-──────────────────────────────
-  Layer 1 – File level:   sqlcipher3-wheels encrypts the entire .db file with
-                          AES-256-CBC.  The key is derived from the master
-                          storage key so no extra credentials are needed.
-  Layer 2 – Column level: sensitive BLOBs (file_data, ocr_text, totp_secret)
-                          are also AES-256-GCM encrypted using the existing
-                          encrypt_bytes / encrypt_text helpers.
+Encryption (column-level only)
+───────────────────────────────
+  The database file itself is NOT encrypted, making it portable across machines.
+  Sensitive columns (file_data, ocr_text, totp_secret, password_hash) are 
+  encrypted using AES-256-GCM with the storage key for data-in-transit security.
 
 Account binding
 ───────────────
   All data is protected by server/data/.storage_key which is written with
-  restricted OS permissions on creation.  The web interface additionally
+  restricted OS permissions on creation. The web interface additionally
   requires username + password + TOTP.
+
+Portability
+───────────
+  The database file can be copied to other machines. The storage key is
+  regenerated on first run if missing, allowing the database to be read.
+  Only encrypted column data requires the original key to decrypt.
 
 Background processing
 ─────────────────────
-  Uploads insert a row into ocr_jobs (status='queued').  The FastAPI process
-  claims and processes the job immediately via a BackgroundTask.  The
+  Uploads insert a row into ocr_jobs (status='queued'). The FastAPI process
+  claims and processes the job immediately via a BackgroundTask. The
   standalone worker (server/worker.py) also polls this table, processing any
   jobs that were missed while the web server was not running.
 """
@@ -45,23 +48,11 @@ from .crypto import (
     get_storage_key,
 )
 
-try:
-    from sqlcipher3 import dbapi2 as _sqlite_impl  
-    _SQLCIPHER = True
-except ImportError:
-    _sqlite_impl = _std_sqlite
-    _SQLCIPHER = False
+# Always use standard SQLite (no file-level encryption for portability)
+_sqlite_impl = _std_sqlite
+_SQLCIPHER = False
 
 DB_PATH: Path = DATA_DIR / "ocr_engine.db"
-
-def _db_key() -> str:
-    """Derive a SQLCipher hex key from the master storage key.
-
-    Uses SHA-256(storage_key || b"sqlcipher-db-v1") so the DB key is distinct
-    from any key used for column-level blob encryption.
-    """
-    raw = hashlib.sha256(get_storage_key() + b"sqlcipher-db-v1").digest()
-    return raw.hex()
 
 @contextmanager
 def get_db():
@@ -69,25 +60,18 @@ def get_db():
 
     WAL mode + 30-second timeout allows safe concurrent access from the web
     server process and the background worker process simultaneously.
+    
+    Note: Database file is NOT encrypted - only sensitive column data is encrypted.
     """
     conn = _sqlite_impl.connect(str(DB_PATH), check_same_thread=False, timeout=30)
     try:
-        if _SQLCIPHER:
-            conn.execute(f"PRAGMA key=\"x'{_db_key()}'\"")
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.row_factory = _sqlite_impl.Row  # type: ignore
         yield conn
         conn.commit()
-    except (_sqlite_impl.DatabaseError, Exception) as e:
+    except Exception as e:
         conn.rollback()
-        # Handle "file is not a database" error (wrong encryption key)
-        if "file is not a database" in str(e) or "hmac check failed" in str(e):
-            conn.close()
-            print(f"\n[ERROR] Database decryption failed - the encryption key has changed.")
-            print(f"[INFO] This usually happens when the storage key is regenerated.")
-            print(f"[INFO] To fix: Delete {DB_PATH} and restart to create a fresh database.")
-            print(f"[INFO] Or: Set STORAGE_ENCRYPTION_KEY environment variable with your original key.\n")
         raise
     finally:
         try:
@@ -204,30 +188,16 @@ def init_db() -> None:
 
     Safe to call multiple times: DDL uses IF NOT EXISTS and inserts use
     INSERT OR IGNORE so existing rows are never overwritten.
+    
+    The database file is portable - you can copy it between machines.
+    Only encrypted column data requires the storage key to decrypt.
     """
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"[DB] Using {'SQLCipher (full-file AES-256)' if _SQLCIPHER else 'SQLite (column-level AES-256)'} at {DB_PATH}")
+    print(f"[DB] Using standard SQLite (portable, column-level encryption) at {DB_PATH}")
     
-    # Check if database exists and can be opened
-    try:
-        with get_db() as conn:
-            conn.executescript(_DDL)
-    except (_sqlite_impl.DatabaseError, Exception) as e:
-        if "file is not a database" in str(e) or "hmac check failed" in str(e):
-            print(f"\n{'='*70}")
-            print(f"[CRITICAL] Database decryption failed!")
-            print(f"{'='*70}")
-            print(f"The database exists but cannot be decrypted with the current key.")
-            print(f"\nPossible solutions:")
-            print(f"  1. Delete the database file: {DB_PATH}")
-            print(f"     Then restart to create a fresh database.")
-            print(f"  2. Set the correct STORAGE_ENCRYPTION_KEY environment variable")
-            print(f"     from your original setup.")
-            print(f"\nFor development: rm {DB_PATH} is safe (you'll lose data).")
-            print(f"For production: Recover the original encryption key first!")
-            print(f"{'='*70}\n")
-            raise RuntimeError(f"Database init failed: {e}")
-        raise
+    # Create tables
+    with get_db() as conn:
+        conn.executescript(_DDL)
     
     with get_db() as conn:
         try:
