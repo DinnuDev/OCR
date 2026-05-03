@@ -203,7 +203,6 @@ export const ADMIN = {
     STATUS: "Status",
     JOINED: "Joined",
     ACTIONS: "",
-    YOU_TAG: "You",
     NO_CONTACT: "—",
     FULL_ACCESS: "Full access",
     NO_PAGES: "None",

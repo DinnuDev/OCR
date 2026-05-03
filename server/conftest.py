@@ -22,7 +22,8 @@ def client(mock_db):
     from app.main import app
     from app.database import init_db
     init_db()
-    return TestClient(app)
+    with TestClient(app) as test_client:
+        yield test_client
 
 @pytest.fixture
 def auth_headers():

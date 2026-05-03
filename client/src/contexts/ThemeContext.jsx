@@ -14,7 +14,9 @@ export function ThemeProvider({ children }) {
 
   const setTheme = useCallback((dark) => {
     setIsDarkRaw(dark);
-    try { localStorage.setItem("ocr-theme", dark ? "dark" : "light"); } catch {}
+    try { localStorage.setItem("ocr-theme", dark ? "dark" : "light"); } catch {
+      // Ignore localStorage errors
+    }
   }, []);
 
   useEffect(() => {

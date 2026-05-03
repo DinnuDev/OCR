@@ -307,7 +307,7 @@ const NOTIF_ICON = {
 
 function FloatingActions() {
   const { isDark, toggleTheme } = useTheme();
-  const { token, user } = useAuth();
+  const { token, user: _user } = useAuth();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -321,14 +321,16 @@ function FloatingActions() {
   const [serverDocs, setServerDocs] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [dismissing, setDismissing] = useState(false);
-  const [dismissingNotifId, setDismissingNotifId] = useState(null);
+  const [_dismissingNotifId, setDismissingNotifId] = useState(null);
   const prevDocStatuses = useRef({});
   const queue = useSelector((state) => state.upload?.queue ?? []);
 
   const handleToggleTheme = async () => {
     toggleTheme();
     if (token) {
-      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {}
+      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {
+        // Ignore preference save errors
+      }
     }
   };
 
@@ -353,7 +355,9 @@ function FloatingActions() {
                   link_type: "document",
                   link_id: doc.id,
                 });
-              } catch {}
+              } catch {
+                // Ignore error creating notification
+              }
             }
             prevDocStatuses.current[doc.id] = doc.status;
           }
@@ -361,7 +365,9 @@ function FloatingActions() {
           const notifs = await getNotifications(token);
           setNotifications(notifs);
         }
-      } catch {}
+      } catch {
+        // Ignore polling errors
+      }
     };
     poll();
     const interval = setInterval(poll, 5000);
@@ -380,7 +386,9 @@ function FloatingActions() {
     try {
       await dismissAllNotifications(token);
       setNotifications([]);
-    } catch {} finally {
+    } catch {
+      // Ignore notification dismissal errors
+    } finally {
       setDismissing(false);
     }
   };

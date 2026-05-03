@@ -26,7 +26,7 @@ import {
 } from "antd";
 import { useEffect, useState } from "react";
 import {
-  formatConfidence,
+  formatConfidence as _formatConfidence,
   getAccuracyDashboard,
   getAccuracyReport,
   getConfidenceColor,

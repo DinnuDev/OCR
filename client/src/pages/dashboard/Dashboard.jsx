@@ -84,7 +84,7 @@ function getGreeting() {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, token } = useAuth();
+  const { user: _user, token } = useAuth();
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [stats, setStats] = useState({
     total: 0, processed: 0, pending: 0, failed: 0,
@@ -98,7 +98,7 @@ export default function Dashboard() {
   const [lastRefreshed, setLastRefreshed] = useState(null);
   const [customizeModalOpen, setCustomizeModalOpen] = useState(false);
   const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
-  const [widgetsLoaded, setWidgetsLoaded] = useState(false);
+  const [_widgetsLoaded, setWidgetsLoaded] = useState(false);
   const [tempWidgets, setTempWidgets] = useState(DEFAULT_WIDGETS);
 
   useEffect(() => {

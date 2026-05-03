@@ -6,7 +6,7 @@ const { Text } = Typography;
 
 const FallbackRenderer = forwardRef(function FallbackRenderer(
   { file, onLoad },
-  ref, 
+  _ref,
 ) {
 
   let fileName = "Unknown file";

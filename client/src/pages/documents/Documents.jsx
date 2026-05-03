@@ -163,7 +163,7 @@ export default function Documents() {
             successCount++;
             hide();
             message.loading(`Extracting ${i + 1}/${completedDocs.length} documents...`, 0);
-          } catch (e) {
+          } catch {
             errorCount++;
           }
         }

@@ -101,7 +101,9 @@ function FieldEditorModal({ open, initial, onOk, onCancel }) {
     try {
       const values = await form.validateFields();
       onOk(values);
-    } catch (_) {}
+    } catch {
+      // Ignore parse errors
+    }
   };
 
   return (
@@ -236,10 +238,13 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   }, []);
 
   useEffect(() => {
-    setDocType(schema?.document_type || "");
-    setHints(schema?.classifier_hints || []);
-    setRows(fieldsToRows(schema?.fields));
-    isDirty.current = false;
+    const syncSchema = () => {
+      setDocType(schema?.document_type || "");
+      setHints(schema?.classifier_hints || []);
+      setRows(fieldsToRows(schema?.fields));
+      isDirty.current = false;
+    };
+    syncSchema();
   }, [schema]);
 
   const markDirty = () => { isDirty.current = true; };
@@ -718,7 +723,9 @@ export default function SchemaBuilderPage() {
 
   const handleRefresh = async () => {
     setLoading(true);
-    try { await reloadSchemas(); } catch (_) {}
+    try { await reloadSchemas(); } catch {
+      // Ignore reload errors
+    }
     await fetchSchemas();
   };
 

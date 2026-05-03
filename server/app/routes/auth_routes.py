@@ -136,7 +136,7 @@ async def mfa_setup_info(request: Request):
 
     secret = user["totp_secret"]
     return {
-        "qr_uri": get_totp_uri(secret, username),
+        "qr_uri": get_totp_uri(username, secret),
         "secret": secret,
         "issuer": "OCR Engine",
     }

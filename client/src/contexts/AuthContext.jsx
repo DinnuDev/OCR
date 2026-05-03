@@ -10,21 +10,24 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem("auth_token");
-    if (!stored) {
-      setLoading(false);
-      return;
-    }
-    getCurrentUser(stored)
-      .then((me) => {
+    const checkAuth = async () => {
+      const stored = sessionStorage.getItem("auth_token");
+      if (!stored) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const me = await getCurrentUser(stored);
         setUser(me);
         setToken(stored);
-      })
-      .catch(() => {
+      } catch {
         sessionStorage.removeItem("auth_token");
         setToken(null);
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    };
+    checkAuth();
   }, []); 
 
   const signIn = useCallback(async (accessToken) => {
@@ -34,7 +37,7 @@ export function AuthProvider({ children }) {
       const me = await getCurrentUser(accessToken);
       setUser(me);
     } catch {
-
+      // Ignore user fetch errors during sign-in
     }
   }, []);
 
@@ -52,7 +55,9 @@ export function AuthProvider({ children }) {
     try {
       const me = await getCurrentUser(stored);
       setUser(me);
-    } catch {}
+    } catch {
+      // Ignore user refresh errors
+    }
   }, []);
 
   return (
