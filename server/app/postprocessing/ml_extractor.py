@@ -21,6 +21,8 @@ is_available() -> bool
 
 from __future__ import annotations
 
+import os
+import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -36,6 +38,21 @@ except ImportError:
 _DEFAULT_MODEL = "en_core_web_sm"
 _nlp: Optional[Any] = None          
 _model_load_error: Optional[str] = None
+_loaded_model_name: Optional[str] = None
+logger = logging.getLogger(__name__)
+
+
+def _model_candidates() -> List[str]:
+    """Return preferred spaCy model names in order.
+
+    Override order with SPACY_MODEL_CANDIDATES, e.g.
+    "en_core_web_trf,en_core_web_lg,en_core_web_md,en_core_web_sm".
+    """
+    configured = os.environ.get(
+        "SPACY_MODEL_CANDIDATES",
+        "en_core_web_trf,en_core_web_lg,en_core_web_md,en_core_web_sm",
+    )
+    return [m.strip() for m in configured.split(",") if m.strip()]
 
 _ENTITY_HINTS: Dict[str, List[str]] = {
     "DATE":     ["date", "dob", "born", "issued", "expiry", "expiration",
@@ -71,30 +88,44 @@ def is_available() -> bool:
     _ensure_model_loaded()
     return _nlp is not None
 
-def load_model(model_name: str = _DEFAULT_MODEL) -> bool:
+def load_model(model_name: Optional[str] = None) -> bool:
     """
-    Explicitly (pre-)load the given spaCy model.
+    Explicitly (pre-)load a spaCy model.
 
     Args:
-        model_name: spaCy model name, e.g. ``"en_core_web_sm"``.
+        model_name: Optional explicit spaCy model name.
+                    If omitted, tries candidates in priority order.
 
     Returns:
         ``True`` if the model loaded successfully.
     """
-    global _nlp, _model_load_error
+    global _nlp, _model_load_error, _loaded_model_name
     if not _SPACY_AVAILABLE:
         _model_load_error = "spaCy is not installed."
         return False
-    try:
-        _nlp = spacy.load(model_name)
-        _model_load_error = None
-        return True
-    except OSError as exc:
-        _model_load_error = (
-            f"Could not load spaCy model '{model_name}': {exc}. "
-            f"Run: python -m spacy download {model_name}"
-        )
-        return False
+
+    candidates = [model_name] if model_name else _model_candidates()
+
+    last_exc: Optional[Exception] = None
+    for candidate in candidates:
+        try:
+            _nlp = spacy.load(candidate)
+            _loaded_model_name = candidate
+            _model_load_error = None
+            logger.info("Loaded spaCy model: %s", candidate)
+            return True
+        except OSError as exc:
+            last_exc = exc
+            continue
+
+    _loaded_model_name = None
+    attempted = ", ".join(candidates)
+    _model_load_error = (
+        f"Could not load any spaCy model from: {attempted}. "
+        f"Last error: {last_exc}. "
+        "Install one model, e.g.: python -m spacy download en_core_web_trf"
+    )
+    return False
 
 def ml_extract_field(text: str, spec: dict) -> Optional[str]:
     """
@@ -157,7 +188,7 @@ def _ensure_model_loaded() -> None:
     global _nlp, _model_load_error
     if _nlp is not None or _model_load_error or not _SPACY_AVAILABLE:
         return
-    load_model(_DEFAULT_MODEL)
+    load_model()
 
 def _infer_expected_labels(spec: dict) -> List[str]:
     """

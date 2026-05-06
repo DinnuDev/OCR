@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import os
 import random
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -52,7 +53,7 @@ class ModelTrainer:
     
     def __init__(
         self,
-        base_model: str = "en_core_web_sm",
+        base_model: Optional[str] = None,
         custom_model_dir: Optional[str] = None,
     ):
         """
@@ -60,6 +61,8 @@ class ModelTrainer:
         
         Args:
             base_model: Name of base spaCy model to start from
+                        (defaults to first installed candidate from
+                        SPACY_MODEL_CANDIDATES or transformer-first list)
             custom_model_dir: Directory to save custom models (default: server/models/)
         """
         if not SPACY_AVAILABLE:
@@ -78,6 +81,14 @@ class ModelTrainer:
             self.model_dir = Path(UPLOAD_DIR).parent / "models"
         
         self.model_dir.mkdir(exist_ok=True)
+
+    @staticmethod
+    def _preferred_models() -> List[str]:
+        configured = os.environ.get(
+            "SPACY_MODEL_CANDIDATES",
+            "en_core_web_trf,en_core_web_lg,en_core_web_md,en_core_web_sm",
+        )
+        return [m.strip() for m in configured.split(",") if m.strip()]
     
     def prepare_training_data(
         self,
@@ -158,11 +169,19 @@ class ModelTrainer:
         logger.info(f"Starting training: {epochs} epochs, dropout={dropout}")
         
         # Load base model or create blank model
-        try:
-            self.nlp = spacy.load(self.base_model)
-            logger.info(f"Loaded base model: {self.base_model}")
-        except OSError:
-            logger.warning(f"Base model {self.base_model} not found, creating blank model")
+        candidates = [self.base_model] if self.base_model else self._preferred_models()
+        for candidate in candidates:
+            try:
+                self.nlp = spacy.load(candidate)
+                self.base_model = candidate
+                logger.info(f"Loaded base model: {candidate}")
+                break
+            except OSError:
+                continue
+
+        if self.nlp is None:
+            attempted = ", ".join(candidates)
+            logger.warning(f"No preferred spaCy model found ({attempted}), creating blank model")
             self.nlp = spacy.blank("en")
         
         # Get or create NER component

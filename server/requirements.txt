@@ -11,19 +11,21 @@ pdf2image==1.17.0
 # Post-processing pipeline
 jsonschema>=4.0.0
 
-# ML field extraction — spaCy NER (optional but recommended)
-# After installing, download the model: python -m spacy download en_core_web_sm
-# For higher accuracy use en_core_web_trf (requires torch):
+# ML field extraction — spaCy NER (transformer-enabled)
+# Recommended model download:
 #   python -m spacy download en_core_web_trf
-spacy>=3.7.0
+# Fallback models if needed:
+#   python -m spacy download en_core_web_lg
+#   python -m spacy download en_core_web_md
+#   python -m spacy download en_core_web_sm
+spacy[transformers]>=3.7.0
+torch>=2.2.0
 
 # ML Training and accuracy tracking (optional but recommended for production)
 # scikit-learn for additional ML algorithms and metrics
 scikit-learn>=1.4.0
 
-# Optional: Transformer-based models for higher accuracy (requires GPU for best performance)
-# spacy[transformers]>=3.7.0
-# torch>=2.0.0
+# Note: CPU inference works; GPU significantly improves transformer throughput.
 
 # Optional: Fuzzy string matching for improved extraction
 # rapidfuzz>=3.6.0
