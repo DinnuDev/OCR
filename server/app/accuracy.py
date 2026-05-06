@@ -37,12 +37,15 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
+_ACCURACY_DB_READY = False
+_ACCURACY_DB_LOCK = threading.Lock()
 
 
 def get_db():
@@ -75,49 +78,68 @@ def init_accuracy_db() -> None:
             )
         """)
     
-    # Create indexes for faster queries
-    cursor.execute("""
-        CREATE INDEX IF NOT EXISTS idx_extraction_doctype 
-        ON extraction_history(document_type, field_name)
-    """)
-    
-    cursor.execute("""
-        CREATE INDEX IF NOT EXISTS idx_extraction_timestamp 
-        ON extraction_history(timestamp)
-    """)
-    
-    # Accuracy metrics table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS accuracy_metrics (
-            metric_id TEXT PRIMARY KEY,
-            document_type TEXT NOT NULL,
-            field_name TEXT NOT NULL,
-            total_extractions INTEGER DEFAULT 0,
-            correct_extractions INTEGER DEFAULT 0,
-            accuracy REAL DEFAULT 0.0,
-            avg_confidence REAL DEFAULT 0.0,
-            last_updated TEXT NOT NULL,
-            UNIQUE(document_type, field_name)
-        )
-    """)
-    
-    # Training data table for custom model training
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS training_data (
-            training_id TEXT PRIMARY KEY,
-            document_type TEXT NOT NULL,
-            text_snippet TEXT NOT NULL,
-            field_name TEXT NOT NULL,
-            entity_start INTEGER NOT NULL,
-            entity_end INTEGER NOT NULL,
-            entity_label TEXT NOT NULL,
-            entity_value TEXT NOT NULL,
-            verified INTEGER DEFAULT 1,
-            created_at TEXT NOT NULL
-        )
-    """)
+        # Create indexes for faster queries
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_extraction_doctype 
+            ON extraction_history(document_type, field_name)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_extraction_timestamp 
+            ON extraction_history(timestamp)
+        """)
+
+        # Accuracy metrics table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS accuracy_metrics (
+                metric_id TEXT PRIMARY KEY,
+                document_type TEXT NOT NULL,
+                field_name TEXT NOT NULL,
+                total_extractions INTEGER DEFAULT 0,
+                correct_extractions INTEGER DEFAULT 0,
+                accuracy REAL DEFAULT 0.0,
+                avg_confidence REAL DEFAULT 0.0,
+                last_updated TEXT NOT NULL,
+                UNIQUE(document_type, field_name)
+            )
+        """)
+
+        # Training data table for custom model training
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS training_data (
+                training_id TEXT PRIMARY KEY,
+                document_type TEXT NOT NULL,
+                text_snippet TEXT NOT NULL,
+                field_name TEXT NOT NULL,
+                entity_start INTEGER NOT NULL,
+                entity_end INTEGER NOT NULL,
+                entity_label TEXT NOT NULL,
+                entity_value TEXT NOT NULL,
+                verified INTEGER DEFAULT 1,
+                created_at TEXT NOT NULL
+            )
+        """)
     
     logger.info("Accuracy tracking database initialized")
+
+
+def _ensure_accuracy_db_ready() -> None:
+    """Initialize accuracy tables once per process before serving API requests."""
+    global _ACCURACY_DB_READY
+    if _ACCURACY_DB_READY:
+        return
+    with _ACCURACY_DB_LOCK:
+        if _ACCURACY_DB_READY:
+            return
+        init_accuracy_db()
+        _ACCURACY_DB_READY = True
+
+
+def _fetchall_as_dicts(cursor) -> List[Dict[str, Any]]:
+    """Convert sqlite cursor results into dictionaries keyed by column name."""
+    rows = cursor.fetchall()
+    cols = [desc[0] for desc in cursor.description or []]
+    return [dict(zip(cols, row)) for row in rows]
 
 
 # Tracking Functions
@@ -147,6 +169,7 @@ def track_extraction(
     Returns:
         extraction_id: UUID of the created record
     """
+    _ensure_accuracy_db_ready()
     extraction_id = str(uuid.uuid4())
     timestamp = datetime.utcnow().isoformat()
     
@@ -195,6 +218,7 @@ def record_user_correction(
         corrected_value: User's correction (ground truth)
         extraction_method: Method that was used
     """
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
         cursor = conn.cursor()
         
@@ -243,6 +267,7 @@ def update_accuracy_metrics(document_type: str, field_name: str) -> None:
         document_type: Type of document
         field_name: Field name
     """
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
         cursor = conn.cursor()
         
@@ -293,8 +318,8 @@ def get_accuracy_report(document_type: Optional[str] = None) -> List[Dict[str, A
     Returns:
         List of accuracy metrics dictionaries
     """
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
-        conn.row_factory = dict
         cursor = conn.cursor()
         
         if document_type:
@@ -309,7 +334,7 @@ def get_accuracy_report(document_type: Optional[str] = None) -> List[Dict[str, A
                 ORDER BY document_type, accuracy DESC
             """)
         
-        results = cursor.fetchall()
+        results = _fetchall_as_dicts(cursor)
     
     return results
 
@@ -324,8 +349,8 @@ def get_low_accuracy_fields(threshold: float = 70.0) -> List[Dict[str, Any]]:
     Returns:
         List of field metrics below threshold
     """
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
-        conn.row_factory = dict
         cursor = conn.cursor()
         
         cursor.execute("""
@@ -334,7 +359,7 @@ def get_low_accuracy_fields(threshold: float = 70.0) -> List[Dict[str, Any]]:
             ORDER BY accuracy ASC
         """, (threshold,))
         
-        results = cursor.fetchall()
+        results = _fetchall_as_dicts(cursor)
     
     return results
 
@@ -366,11 +391,11 @@ def generate_training_data(document_type: Optional[str] = None, min_confidence: 
         query += " AND document_type = ?"
         params.append(document_type)
     
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
-        conn.row_factory = dict
         cursor = conn.cursor()
         cursor.execute(query, params)
-        results = cursor.fetchall()
+        results = _fetchall_as_dicts(cursor)
     
     training_examples = []
     for row in results:
@@ -418,6 +443,7 @@ def calculate_confidence_weighted_accuracy(document_type: str, field_name: str) 
     Returns:
         Dictionary with accuracy metrics
     """
+    _ensure_accuracy_db_ready()
     with get_db() as conn:
         cursor = conn.cursor()
         

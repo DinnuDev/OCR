@@ -248,6 +248,7 @@ const ROUTE_ICONS = {
   ApartmentOutlined:    <ApartmentOutlined />,
   ThunderboltOutlined:  <ThunderboltOutlined />,
   DeploymentUnitOutlined: <DeploymentUnitOutlined />,
+  BarChartOutlined:     <BarChartOutlined />,
   SettingOutlined:      <SettingOutlined />,
 };
 

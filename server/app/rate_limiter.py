@@ -12,10 +12,33 @@ import os
 from typing import Callable
 
 from fastapi import Request
-from slowapi import Limiter
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 from starlette.responses import JSONResponse
+
+try:
+    from slowapi import Limiter
+    from slowapi.errors import RateLimitExceeded
+    from slowapi.util import get_remote_address
+    _SLOWAPI_AVAILABLE = True
+except ImportError:
+    _SLOWAPI_AVAILABLE = False
+
+    class RateLimitExceeded(Exception):
+        """Fallback exception type when slowapi is unavailable."""
+
+    def get_remote_address(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
+    class Limiter:  # type: ignore[override]
+        """No-op limiter fallback used when slowapi isn't installed."""
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def limit(self, *_args, **_kwargs):
+            def _decorator(func):
+                return func
+
+            return _decorator
 
 
 def get_user_from_request(request: Request) -> str:
@@ -38,12 +61,16 @@ def get_user_from_request(request: Request) -> str:
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 
 try:
-    limiter = Limiter(
-        key_func=get_user_from_request,
-        storage_uri=REDIS_URL,
-        default_limits=["200/minute"],  # Global default
-        swallow_errors=False,  # Don't silently fail if Redis unavailable
-    )
+    if _SLOWAPI_AVAILABLE:
+        limiter = Limiter(
+            key_func=get_user_from_request,
+            storage_uri=REDIS_URL,
+            default_limits=["200/minute"],  # Global default
+            swallow_errors=False,  # Don't silently fail if Redis unavailable
+        )
+    else:
+        print("[WARN] slowapi not installed; API rate limiting is disabled.")
+        limiter = Limiter(key_func=get_user_from_request)
 except Exception as exc:
     print(f"[WARN] Redis-backed rate limiter unavailable: {exc}")
     print("[INFO] Falling back to in-memory rate limiter (not suitable for distributed deployments)")

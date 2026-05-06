@@ -458,8 +458,19 @@ def _encrypt_totp(secret: str) -> str:
     return base64.b64encode(encrypt_text(secret)).decode()
 
 def _decrypt_totp(stored: str) -> str:
-    """Decrypt a base64-encoded TOTP secret from the DB."""
-    return decrypt_text(base64.b64decode(stored))
+    """Decode TOTP secret from DB.
+
+    Supports:
+      - base64-encoded bytes (legacy path)
+      - plaintext fallback when data is not base64/decryptable
+    """
+    if not stored:
+        return ""
+    try:
+        return decrypt_text(base64.b64decode(stored))
+    except Exception:
+        # Keep auth operational even with mixed/legacy formats.
+        return stored
 
 def db_get_all_users() -> dict:
     """Return {username: user_dict} — compatible with legacy load_users()."""

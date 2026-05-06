@@ -12,7 +12,13 @@ import os
 import tempfile
 from typing import Optional
 
-from .celery_app import app as celery_app
+try:
+    from .celery_app import app as celery_app
+    _CELERY_AVAILABLE = True
+except Exception as exc:
+    celery_app = None  # type: ignore[assignment]
+    _CELERY_AVAILABLE = False
+    print(f"[WARN] Celery unavailable, falling back to synchronous OCR tasks: {exc}")
 from .crypto import decrypt_bytes, encrypt_text
 from .database import (
     db_complete_job,
@@ -26,8 +32,8 @@ from .database import (
 from .ocr import run_ocr
 
 
-@celery_app.task(bind=True, max_retries=3, queue="ocr")
-def run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
+def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
+    is_celery_task = _CELERY_AVAILABLE and self is not None
     """
     Celery task to run OCR on a file stored in the database and update the document's status.
 
@@ -118,13 +124,32 @@ def run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang: str = "
         # Log the error
         print(f"[OCR] Failed for {file_id}: {exc}")
 
-        # Retry the task with exponential backoff
-        # (self.retry() will automatically increase the delay)
+        # Retry only in Celery mode.
+        if is_celery_task:
+            try:
+                raise self.retry(exc=exc, countdown=60)
+            except self.MaxRetriesExceededError:
+                print(f"[OCR] Task {self.request.id} failed after {self.max_retries} retries")
+                raise
+        raise
+
+
+if _CELERY_AVAILABLE:
+    run_ocr_task = celery_app.task(bind=True, max_retries=3, queue="ocr")(_celery_run_ocr_task)
+else:
+    def run_ocr_task(file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
+        return _celery_run_ocr_task(None, file_id, job_id, lang)
+
+    def _run_ocr_task_delay(file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
+        # Synchronous fallback used when Celery is not installed.
+        # Do not crash callers (startup/upload) if one OCR task fails.
         try:
-            raise self.retry(exc=exc, countdown=60)
-        except self.MaxRetriesExceededError:
-            print(f"[OCR] Task {self.request.id} failed after {self.max_retries} retries")
-            raise
+            return run_ocr_task(file_id, job_id, lang)
+        except Exception as exc:
+            print(f"[WARN] OCR task failed in sync fallback for {file_id}: {exc}")
+            return {"status": "error", "file_id": file_id, "error": str(exc)}
+
+    run_ocr_task.delay = _run_ocr_task_delay  # type: ignore[attr-defined]
 
 
 # Backward compatibility: keep the synchronous function for direct calls (if needed)

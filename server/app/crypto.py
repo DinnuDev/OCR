@@ -55,6 +55,12 @@ _SESSION_TTL: int = 3600
 _HKDF_INFO: bytes = b"ocr-session-v1"
 _HKDF_SALT: bytes = bytes(32) 
 _MAGIC: bytes = b"OCRENC1"    
+_STORAGE_ENCRYPTION_ENABLED: bool = os.environ.get("STORAGE_ENCRYPTION_ENABLED", "0").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
 _storage_key: Optional[bytes] = None
 _key_lock = threading.Lock()
@@ -124,14 +130,21 @@ def _decrypt_raw(key: bytes, data: bytes) -> bytes:
     return AESGCM(key).decrypt(nonce, ct, None)
 
 def encrypt_bytes(plaintext: bytes) -> bytes:
-    """Encrypt raw bytes for persistent storage.  Prefixes with magic header."""
+    """Store raw bytes for persistent storage.
+
+    Encryption is disabled by default to reduce corruption risk from key drift.
+    Set STORAGE_ENCRYPTION_ENABLED=1 to re-enable encrypted writes.
+    """
+    if not _STORAGE_ENCRYPTION_ENABLED:
+        return plaintext
     return _MAGIC + _encrypt_raw(get_storage_key(), plaintext)
 
 def decrypt_bytes(data: bytes) -> bytes:
-    """Decrypt bytes produced by encrypt_bytes.
+    """Decode bytes produced by encrypt_bytes.
 
-    Returns *data* unchanged when the magic header is absent so that legacy
-    plaintext blobs written before encryption was added can still be read.
+    Returns *data* unchanged when the magic header is absent (plaintext mode).
+    If magic is present, attempts AES-GCM decryption for backward compatibility
+    with previously encrypted records.
     """
     if data[: len(_MAGIC)] == _MAGIC:
         try:

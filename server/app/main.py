@@ -23,7 +23,7 @@ from .crypto import encrypt_for_session
 from .database import init_db
 from .ocr import check_tesseract_installed, get_supported_languages
 from .tasks import run_ocr_task
-from .rate_limiter import limiter, rate_limit_error_handler
+from .rate_limiter import limiter, rate_limit_error_handler, RateLimitExceeded
 from .logging_config import setup_logging, get_logger
 from .observability_middleware import ObservabilityMiddleware
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
@@ -106,8 +106,8 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Add rate limiter exception handler
-app.add_exception_handler(Exception, rate_limit_error_handler)
+# Handle only rate-limit exceptions with the slowapi handler.
+app.add_exception_handler(RateLimitExceeded, rate_limit_error_handler)
 
 # Add observability middleware (must be after rate limiter)
 app.add_middleware(ObservabilityMiddleware)
@@ -222,17 +222,31 @@ async def startup_event():
 
     # Recover stuck documents by re-enqueueing them with Celery
     # (instead of running them in a thread)
-    from .database import db_list_documents, db_enqueue_job
+    from .database import db_list_documents, db_enqueue_job, db_set_document_failed, db_fail_job
 
     stuck = [d for d in db_list_documents() if d.get("status") == "processing"]
     if stuck:
         print(f"[INFO] Recovering {len(stuck)} stuck document(s)...")
         for doc in stuck:
             doc_id = doc["id"]
-            job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
-            # Enqueue with Celery instead of running in a thread
-            run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))
-            print(f"  -> Re-queued {doc['name']} ({doc_id}) to Celery")
+            job_id = None
+            try:
+                job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
+                # Enqueue with Celery instead of running in a thread
+                result = run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))
+                if isinstance(result, dict) and result.get("status") == "error":
+                    err = result.get("error", "OCR recovery failed")
+                    db_set_document_failed(doc_id, err)
+                    db_fail_job(job_id, err)
+                    print(f"[WARN] Marked document as failed during recovery: {doc_id} ({err})")
+                else:
+                    print(f"  -> Re-queued {doc['name']} ({doc_id}) to Celery")
+            except Exception as exc:
+                # Never fail app startup because one recovered OCR task is corrupt.
+                if job_id:
+                    db_fail_job(job_id, str(exc))
+                db_set_document_failed(doc_id, str(exc))
+                print(f"[WARN] Could not recover stuck document {doc_id}: {exc}")
 
 @app.get("/")
 async def root():
