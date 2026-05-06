@@ -1,0 +1,117 @@
+"""
+API rate limiting middleware using slowapi (Redis-backed).
+
+Provides distributed rate limiting that works across multiple API instances:
+  - Per-user limits (JWT sub claim)
+  - Per-IP limits (for unauthenticated endpoints)
+  - Per-endpoint customization
+  - Redis backend for horizontal scaling
+"""
+
+import os
+from typing import Callable
+
+from fastapi import Request
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+from starlette.responses import JSONResponse
+
+
+def get_user_from_request(request: Request) -> str:
+    """Extract user ID from JWT token for per-user rate limiting."""
+    try:
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer "):
+            return get_remote_address(request)
+        
+        # For authenticated endpoints, use JWT sub claim as key
+        # In production, you'd decode the JWT properly
+        # For now, use a hash of the full token to identify the user
+        token = auth[len("Bearer "):].strip()
+        return f"user:{hash(token) % 2147483647}"  # Use hash to keep key reasonable size
+    except Exception:
+        return get_remote_address(request)
+
+
+# Initialize rate limiter with Redis backend
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+
+try:
+    limiter = Limiter(
+        key_func=get_user_from_request,
+        storage_uri=REDIS_URL,
+        default_limits=["200/minute"],  # Global default
+        swallow_errors=False,  # Don't silently fail if Redis unavailable
+    )
+except Exception as exc:
+    print(f"[WARN] Redis-backed rate limiter unavailable: {exc}")
+    print("[INFO] Falling back to in-memory rate limiter (not suitable for distributed deployments)")
+    # Fallback: in-memory limiter (single instance only)
+    limiter = Limiter(
+        key_func=get_user_from_request,
+        default_limits=["200/minute"],
+        swallow_errors=True,
+    )
+
+
+def rate_limit_error_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """Custom error response for rate limit exceeded."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "status": "error",
+            "code": "RATE_LIMIT_EXCEEDED",
+            "message": exc.detail,
+            "retry_after": exc.headers.get("retry-after", "60"),
+        },
+    )
+
+
+# Rate limit definitions by endpoint category
+LIMITS = {
+    "auth": {
+        "login": "5/minute",           # Brute-force protection
+        "register": "3/minute",         # Prevent spam registrations
+        "crypto_session_start": "10/minute",  # Session negotiation
+        "verify_otp": "10/minute",      # OTP verification attempts
+    },
+    "documents": {
+        "upload": "30/minute",          # Expensive OCR operations
+        "list": "60/minute",            # Read-only
+        "get": "100/minute",            # Read-only
+        "delete": "20/minute",          # Destructive
+    },
+    "ocr": {
+        "process": "20/minute",         # Expensive processing
+        "status": "60/minute",          # Read-only polling
+    },
+    "rules": {
+        "create": "10/minute",          # Destructive
+        "update": "10/minute",          # Destructive
+        "list": "60/minute",            # Read-only
+    },
+    "workflows": {
+        "execute": "20/minute",         # Expensive
+        "list": "60/minute",            # Read-only
+        "status": "100/minute",         # Polling
+    },
+    "read_default": "100/minute",       # Default for read endpoints
+    "write_default": "20/minute",       # Default for write endpoints
+}
+
+
+def get_rate_limit(endpoint: str, method: str = "GET") -> str:
+    """Get rate limit for an endpoint, with fallback to category defaults."""
+    # Extract category and action from endpoint (e.g., "documents_upload" -> ("documents", "upload"))
+    parts = endpoint.split("_")
+    if len(parts) >= 2:
+        category, action = parts[0], "_".join(parts[1:])
+        if category in LIMITS and action in LIMITS[category]:
+            return LIMITS[category][action]
+    
+    # Fallback to method-based defaults
+    if method.upper() == "GET":
+        return LIMITS.get("read_default", "100/minute")
+    else:
+        return LIMITS.get("write_default", "20/minute")

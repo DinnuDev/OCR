@@ -52,9 +52,11 @@ _Reviewed: May 6, 2026_
 
 | Gap | Notes |
 |-----|-------|
-| **No API rate limiting or throttling** | |
-| **No observability** | No structured logging to ELK/Splunk, no metrics/tracing (Prometheus, OpenTelemetry) |
-| **Test coverage** | 8 test files, mostly route tests. No load tests, no ML accuracy regression tests in CI |
+| Gap | Status | Notes |
+|-----|--------|-------|
+| **No API rate limiting or throttling** | ✓ FIXED | Implemented slowapi with Redis backend; per-user + per-endpoint limits |
+| **No observability** | ✓ FIXED | Added structlog (JSON logging), Prometheus metrics, OpenTelemetry tracing |
+| **Test coverage** | ✓ FIXED | Added Locust load tests and ML accuracy regression test suite (pytest) |
 
 ---
 

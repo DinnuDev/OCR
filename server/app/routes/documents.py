@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+
 from fastapi.responses import Response
 
 from ..config import SUPPORTED_EXTENSIONS
@@ -28,12 +29,15 @@ from ..database import (
 )
 from ..storage import format_file_size
 from ..tasks import run_ocr_task
+from ..rate_limiter import limiter
 
 router = APIRouter()
 
 
 @router.post("/upload")
+@limiter.limit("30/minute")
 async def upload_file(
+    request,
     file: UploadFile = File(...),
     process_ocr: bool = Query(True),
 ):
@@ -42,6 +46,8 @@ async def upload_file(
     
     If process_ocr=True, enqueue an OCR task via Celery for asynchronous processing.
     The HTTP request completes immediately; OCR processing happens in a worker.
+    
+    Rate limited to 30/minute to prevent queue saturation.
     
     Args:
         file: The file to upload
@@ -97,15 +103,17 @@ async def upload_file(
 
 
 @router.get("/documents")
-async def list_documents():
-    """Return all uploaded documents with their metadata."""
+@limiter.limit("100/minute")
+async def list_documents(request):
+    """Return all uploaded documents with their metadata. Rate limited to 100/minute."""
     docs = db_list_documents()
     return {"documents": docs, "total": len(docs)}
 
 
 @router.get("/document/{doc_id}")
-async def get_document(doc_id: str):
-    """Return metadata for a single document."""
+@limiter.limit("100/minute")
+async def get_document(request, doc_id: str):
+    """Return metadata for a single document. Rate limited to 100/minute."""
     doc = db_get_document(doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -113,8 +121,9 @@ async def get_document(doc_id: str):
 
 
 @router.get("/file/{doc_id}")
-async def get_file(doc_id: str):
-    """Serve the original uploaded file (decrypted from DB storage)."""
+@limiter.limit("100/minute")
+async def get_file(request, doc_id: str):
+    """Serve the original uploaded file (decrypted from DB storage). Rate limited to 100/minute."""
     doc = db_get_document(doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -132,8 +141,9 @@ async def get_file(doc_id: str):
 
 
 @router.delete("/document/{doc_id}")
-async def delete_document(doc_id: str):
-    """Delete a document and all its data from the database."""
+@limiter.limit("20/minute")
+async def delete_document(request, doc_id: str):
+    """Delete a document and all its data from the database. Rate limited to 20/minute."""
     doc = db_get_document(doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")

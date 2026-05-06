@@ -57,8 +57,25 @@ celery[redis]>=5.3.0
 redis>=5.0.0
 flower>=2.0.0
 
+# API Rate Limiting & Throttling
+slowapi>=0.1.9
+
+# Observability — Structured Logging
+structlog>=24.0.0
+python-json-logger>=2.0.7
+
+# Observability — Metrics & Monitoring
+prometheus-fastapi-instrumentator>=6.1.0
+prometheus-client>=0.20.0
+
+# Observability — Distributed Tracing (OpenTelemetry)
+opentelemetry-sdk>=1.24.0
+opentelemetry-instrumentation-fastapi>=0.45b0
+opentelemetry-exporter-jaeger>=1.24.0
+
 # Testing dependencies
 pytest>=7.4.0
 pytest-cov>=4.1.0
 pytest-asyncio>=0.21.0
 httpx>=0.26.0
+locust>=2.19.0        # Load testing framework

@@ -23,9 +23,16 @@ from .crypto import encrypt_for_session
 from .database import init_db
 from .ocr import check_tesseract_installed, get_supported_languages
 from .tasks import run_ocr_task
+from .rate_limiter import limiter, rate_limit_error_handler
+from .logging_config import setup_logging, get_logger
+from .observability_middleware import ObservabilityMiddleware
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes
+
+# Initialize structured logging
+setup_logging()
+logger = get_logger(__name__)
 
 async def _require_auth(request: Request):
     """FastAPI dependency — 401 unless a valid access token is present."""
@@ -41,6 +48,7 @@ async def _require_auth(request: Request):
     if payload.get("type") != "access":
         from fastapi import HTTPException
         raise HTTPException(status_code=401, detail="Invalid token type.")
+
 
 class _EncryptResponseMiddleware(BaseHTTPMiddleware):
     """Encrypt JSON API responses for clients that have established a session.
@@ -98,6 +106,13 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# Add rate limiter exception handler
+app.add_exception_handler(Exception, rate_limit_error_handler)
+
+# Add observability middleware (must be after rate limiter)
+app.add_middleware(ObservabilityMiddleware)
+
+# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -106,7 +121,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Add response encryption middleware
 app.add_middleware(_EncryptResponseMiddleware)
+
+# Attach rate limiter to app state
+app.state.limiter = limiter
+
+# Initialize Prometheus metrics
+try:
+    from prometheus_fastapi_instrumentator import Instrumentator
+    
+    Instrumentator(
+        group_paths=True,  # Group by path pattern
+        skip_paths=["/health", "/metrics"],
+    ).instrument(app).expose(app)
+    logger.info("prometheus_metrics_enabled", version="1.0.0")
+except ImportError:
+    logger.warning("prometheus_metrics_unavailable", detail="prometheus-fastapi-instrumentator not installed")
 
 app.include_router(auth_routes.router)                                            
 app.include_router(crypto_routes.router)                                          
