@@ -54,6 +54,12 @@ bcrypt>=4.0.0
 # Encrypted SQLite database (SQLCipher AES-256-CBC file-level encryption)
 sqlcipher3-wheels>=0.5.7
 
+# PostgreSQL client + connection pooling (activated via DATABASE_URL env var)
+psycopg2-binary>=2.9.9
+
+# Schema migrations (PostgreSQL)
+alembic>=1.13.0
+
 # Task Queue & Distributed Cache
 celery[redis]>=5.3.0
 redis>=5.0.0

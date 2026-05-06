@@ -31,6 +31,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
+import re
 import sqlite3 as _std_sqlite
 import threading
 import uuid
@@ -54,30 +56,167 @@ _SQLCIPHER = False
 
 DB_PATH: Path = DATA_DIR / "ocr_engine.db"
 
+# ── PostgreSQL connection pool (activated via DATABASE_URL env var) ───────────
+
+DATABASE_URL: str = os.environ.get("DATABASE_URL", "").strip()
+_USE_POSTGRES: bool = DATABASE_URL.startswith(("postgresql://", "postgres://"))
+
+if _USE_POSTGRES:
+    try:
+        import psycopg2
+        import psycopg2.pool
+        import psycopg2.extras
+    except ImportError as _pg_err:
+        raise ImportError(
+            "DATABASE_URL points to PostgreSQL but psycopg2 is not installed. "
+            "Add psycopg2-binary to requirements.txt."
+        ) from _pg_err
+
+    _pg_pool: Optional[object] = None
+    _pg_pool_lock = threading.Lock()
+
+    def _get_pg_pool():
+        global _pg_pool
+        if _pg_pool is None:
+            with _pg_pool_lock:
+                if _pg_pool is None:
+                    _pg_pool = psycopg2.pool.ThreadedConnectionPool(
+                        minconn=2,
+                        maxconn=20,
+                        dsn=DATABASE_URL,
+                    )
+                    print("[DB] PostgreSQL connection pool created (min=2, max=20)")
+        return _pg_pool
+
+
+def _normalize_sql_pg(sql: str) -> str:
+    """Convert SQLite-style SQL to PostgreSQL-compatible SQL.
+
+    Handles:
+      - ``?`` positional placeholders  →  ``%s``
+      - ``datetime('now')``            →  ``NOW()``
+      - ``INSERT OR IGNORE INTO``      →  ``INSERT INTO … ON CONFLICT DO NOTHING``
+    """
+    sql = sql.replace("?", "%s")
+    sql = re.sub(r"datetime\('now'\)", "NOW()", sql, flags=re.IGNORECASE)
+    if re.search(r"\bINSERT\s+OR\s+IGNORE\b", sql, re.IGNORECASE):
+        sql = re.sub(
+            r"\bINSERT\s+OR\s+IGNORE\s+INTO\b",
+            "INSERT INTO",
+            sql,
+            flags=re.IGNORECASE,
+        )
+        sql = sql.rstrip().rstrip(";").rstrip() + " ON CONFLICT DO NOTHING"
+    return sql
+
+
+class _PgCursorWrapper:
+    """Wraps a psycopg2 DictCursor to present a sqlite3-cursor-compatible interface."""
+
+    def __init__(self, raw_conn):
+        self._cur = raw_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+    def execute(self, sql: str, params=None) -> "_PgCursorWrapper":
+        self._cur.execute(
+            _normalize_sql_pg(sql),
+            list(params) if params is not None else None,
+        )
+        return self
+
+    def executescript(self, sql: str) -> "_PgCursorWrapper":
+        for stmt in (s.strip() for s in sql.split(";") if s.strip()):
+            self._cur.execute(_normalize_sql_pg(stmt))
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
+    @property
+    def description(self):
+        return self._cur.description
+
+
+class _PgWrapper:
+    """Wraps a psycopg2 connection to present a sqlite3-connection-compatible interface."""
+
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+        self._cur = _PgCursorWrapper(raw_conn)
+
+    def cursor(self) -> _PgCursorWrapper:
+        return _PgCursorWrapper(self._conn)
+
+    def execute(self, sql: str, params=None) -> "_PgWrapper":
+        self._cur.execute(sql, params)
+        return self
+
+    def executescript(self, sql: str) -> "_PgWrapper":
+        self._cur.executescript(sql)
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+
 @contextmanager
 def get_db():
-    """Open a SQLite connection, yield it, then commit/rollback/close.
+    """Yield a database connection; commit on success, rollback + close on error.
 
-    WAL mode + 30-second timeout allows safe concurrent access from the web
-    server process and the background worker process simultaneously.
-    
-    Note: Database file is NOT encrypted - only sensitive column data is encrypted.
+    Backends:
+      • PostgreSQL — when ``DATABASE_URL`` env var is set to a ``postgresql://`` URL.
+        Uses a ThreadedConnectionPool (min=2, max=20) so connections are reused
+        across requests; safe under concurrent Uvicorn/Gunicorn workers.
+      • SQLite   — default, for local development.  WAL mode allows one writer
+        and many readers concurrently.
     """
-    conn = _sqlite_impl.connect(str(DB_PATH), check_same_thread=False, timeout=30)
-    try:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.row_factory = _sqlite_impl.Row  # type: ignore
-        yield conn
-        conn.commit()
-    except Exception as e:
-        conn.rollback()
-        raise
-    finally:
+    if _USE_POSTGRES:
+        pool = _get_pg_pool()
+        raw = pool.getconn()
         try:
-            conn.close()
-        except:
-            pass
+            wrapper = _PgWrapper(raw)
+            yield wrapper
+            raw.commit()
+        except Exception:
+            raw.rollback()
+            raise
+        finally:
+            pool.putconn(raw)
+    else:
+        conn = _sqlite_impl.connect(str(DB_PATH), check_same_thread=False, timeout=30)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.row_factory = _sqlite_impl.Row  # type: ignore
+            yield conn
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            raise
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -183,33 +322,63 @@ CREATE INDEX IF NOT EXISTS idx_notif_user    ON notifications(username);
 CREATE INDEX IF NOT EXISTS idx_notif_unread  ON notifications(username, is_read);
 """
 
+# PostgreSQL DDL: identical to _DDL but uses BYTEA for binary columns.
+_DDL_PG: str = _DDL.replace(
+    "    file_data    BLOB,",
+    "    file_data    BYTEA,",
+).replace(
+    "    ocr_text     BLOB,",
+    "    ocr_text     BYTEA,",
+)
+
+
+def _safe_add_column(sql: str) -> None:
+    """Execute an ALTER TABLE ADD COLUMN, skipping duplicate-column errors.
+
+    PostgreSQL uses ``ADD COLUMN IF NOT EXISTS`` (no transaction abort on
+    duplicate).  SQLite uses a try/except because it does not support IF NOT
+    EXISTS on ADD COLUMN.
+    """
+    if _USE_POSTGRES:
+        pg_sql = re.sub(
+            r"\bADD COLUMN\b",
+            "ADD COLUMN IF NOT EXISTS",
+            sql,
+            flags=re.IGNORECASE,
+        )
+        with get_db() as conn:
+            conn.execute(pg_sql)
+    else:
+        with get_db() as conn:
+            try:
+                conn.execute(sql)
+            except Exception:
+                pass  # column already exists
+
+
 def init_db() -> None:
     """Create tables and migrate legacy file-based data.
 
     Safe to call multiple times: DDL uses IF NOT EXISTS and inserts use
-    INSERT OR IGNORE so existing rows are never overwritten.
-    
-    The database file is portable - you can copy it between machines.
-    Only encrypted column data requires the storage key to decrypt.
+    INSERT OR IGNORE / ON CONFLICT DO NOTHING so existing rows are untouched.
+
+    Supports both SQLite (local dev) and PostgreSQL (production) transparently.
     """
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"[DB] Using standard SQLite (portable, column-level encryption) at {DB_PATH}")
-    
-    # Create tables
+    if _USE_POSTGRES:
+        print(f"[DB] Using PostgreSQL with connection pool — {DATABASE_URL.split('@')[-1]}")
+        ddl = _DDL_PG
+    else:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        print(f"[DB] Using SQLite at {DB_PATH}")
+        ddl = _DDL
+
+    # Create core tables
     with get_db() as conn:
-        conn.executescript(_DDL)
-    
-    with get_db() as conn:
-        try:
-            conn.execute("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
-        except Exception:
-            pass  
-    
-    with get_db() as conn:
-        try:
-            conn.execute("ALTER TABLE rules ADD COLUMN deleted_at TEXT")
-        except Exception:
-            pass
+        conn.executescript(ddl)
+
+    # Schema migrations — add columns introduced after initial release
+    _safe_add_column("ALTER TABLE users ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}'")
+    _safe_add_column("ALTER TABLE rules ADD COLUMN deleted_at TEXT")
 
     # Ensure notifications table exists (safe on existing DBs via DDL IF NOT EXISTS)
     with get_db() as conn:
@@ -229,24 +398,21 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_notif_unread ON notifications(username, is_read);
         """)
 
-    # RBAC column migrations (safe — ignored if columns already exist)
-    with get_db() as conn:
-        for col_sql in [
-            "ALTER TABLE users ADD COLUMN roles TEXT NOT NULL DEFAULT '[\"user\"]'",
-            "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
-            "ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'",
-            "ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN avatar_data TEXT NOT NULL DEFAULT ''",
-            "ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 1",
-        ]:
-            try:
-                conn.execute(col_sql)
-            except Exception:
-                pass  # column already exists
+    # RBAC column migrations — each in its own connection to avoid
+    # aborting a PostgreSQL transaction on a duplicate-column error.
+    for col_sql in [
+        "ALTER TABLE users ADD COLUMN roles TEXT NOT NULL DEFAULT '[\"user\"]'",
+        "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN avatar_data TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN mfa_enabled INTEGER NOT NULL DEFAULT 1",
+    ]:
+        _safe_add_column(col_sql)
 
     # If no admin exists yet (pre-RBAC DB), promote the oldest user to admin.
     with get_db() as conn:

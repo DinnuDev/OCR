@@ -58,11 +58,11 @@ def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang:
     try:
         # Update job status to 'processing' if job_id is provided
         if job_id:
-            from .database import get_db
+            from .database import get_db, _now as _db_now
             with get_db() as conn:
                 conn.execute(
-                    "UPDATE ocr_jobs SET status='processing', started_at=datetime('now') WHERE id=?",
-                    [job_id],
+                    "UPDATE ocr_jobs SET status='processing', started_at=? WHERE id=?",
+                    [_db_now(), job_id],
                 )
 
         # Retrieve encrypted file data from database

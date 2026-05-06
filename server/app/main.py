@@ -26,6 +26,7 @@ from .tasks import run_ocr_task
 from .rate_limiter import limiter, rate_limit_error_handler, RateLimitExceeded
 from .logging_config import setup_logging, get_logger
 from .observability_middleware import ObservabilityMiddleware
+from .audit_log import AuditLogMiddleware, init_audit_log
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes
@@ -112,6 +113,9 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_error_handler)
 # Add observability middleware (must be after rate limiter)
 app.add_middleware(ObservabilityMiddleware)
 
+# Append-only audit trail for SOC 2 / HIPAA / GLBA compliance
+app.add_middleware(AuditLogMiddleware)
+
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -161,9 +165,15 @@ async def startup_event():
     
     try:
         init_db()
-        print("[OK] Database initialised (ocr_engine.db)")
+        print("[OK] Database initialised")
     except Exception as exc:
         print(f"[WARN] Database init failed: {exc}")
+
+    # Initialize immutable audit log table
+    try:
+        init_audit_log()
+    except Exception as exc:
+        print(f"[WARN] Audit log init failed: {exc}")
 
     # Initialize ML accuracy tracking database
     try:

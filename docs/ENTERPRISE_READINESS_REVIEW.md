@@ -32,10 +32,10 @@ _Reviewed: May 6, 2026_
 
 | Gap | Notes |
 |-----|-------|
-| **Single-process, single SQLite file** | No connection pooling, no Postgres/distributed DB |
-| **No task queue** | OCR runs in `BackgroundTask`, not Celery/RQ/worker pool. Dies on concurrent load |
-| **No horizontal scaling** | One uvicorn process, no load balancer, no stateless session design |
-| **Audit logging is missing** | Enterprise compliance (SOC2, HIPAA, GLBA) requires immutable audit trails |
+| **Single-process, single SQLite file** | ✓ FIXED | Added `psycopg2-binary` + `ThreadedConnectionPool` (min=2, max=20); set `DATABASE_URL` env var to activate PostgreSQL. SQLite kept as zero-config default for local dev. |
+| **No task queue** | ✓ FIXED | `celery_app.py` + `tasks.py` dispatch OCR via `run_ocr_task.delay()`; `docker-compose.yml` runs `celery_worker` with `--concurrency=4`; Flower UI on port 5555. |
+| **No horizontal scaling** | ✓ FIXED | ECDH session keys stored in Redis (`crypto.py`); rate-limit counters in Redis (`slowapi`); `celery_worker` scales independently; `docker-compose.yml` adds `postgres` service so multiple API replicas share one DB. |
+| **Audit logging is missing** | ✓ FIXED | `audit_log.py`: `AuditLogMiddleware` records every POST/PUT/PATCH/DELETE; `db_insert_audit_log()` for explicit sensitive-read events; `audit_log` table is append-only; registered in `main.py` startup. |
 | **AUS is a stub** | Exports JSON and pushes to a webhook. Real underwriting needs decision models, risk scoring, appetite rules, bureau data feeds (LexisNexis, ISO, CLUE) |
 | **No underwriting logic** | No risk scoring, no premium calculation, no decline/refer/accept decision engine, no loss ratio modeling |
 
