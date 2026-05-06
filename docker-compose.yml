@@ -1,6 +1,21 @@
 version: "3.9"
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: ocr-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+
   backend:
     build:
       context: ./server
@@ -11,6 +26,9 @@ services:
       - PYTHONUNBUFFERED=1
       - TESSERACT_CMD=/usr/bin/tesseract
       - POPPLER_PATH=/usr/bin
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
     volumes:
       # Persist uploaded files, OCR results, and metadata across restarts
       - ocr_uploads:/app/uploads
@@ -18,12 +36,64 @@ services:
       - ocr_data:/app/data
     expose:
       - "8000"
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  # Celery worker for OCR tasks
+  # Scale with: docker compose up -d --scale celery_worker=4
+  celery_worker:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TESSERACT_CMD=/usr/bin/tesseract
+      - POPPLER_PATH=/usr/bin
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    volumes:
+      - ocr_uploads:/app/uploads
+      - ocr_results:/app/results
+      - ocr_data:/app/data
+    depends_on:
+      - redis
+    command: celery -A app.celery_app worker --loglevel=info --concurrency=4 -Q ocr
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.celery_app", "inspect", "active"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Flower monitoring UI (optional, for task visibility)
+  flower:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    command: celery -A app.celery_app flower --port=5555 --broker=redis://redis:6379/0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5555/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   frontend:
     build:
@@ -41,3 +111,5 @@ volumes:
   ocr_uploads:
   ocr_results:
   ocr_data:
+  redis_data:
+

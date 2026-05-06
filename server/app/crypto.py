@@ -180,14 +180,87 @@ def decrypted_temp_file(encrypted_path: Path):
 _sessions: dict[str, tuple[bytes, float]] = {}
 _sessions_lock = threading.Lock()
 
+# Redis-based session store (for horizontal scaling)
+_redis_client: Optional[object] = None
+_redis_enabled: bool = False
+
+
+def _init_redis_sessions() -> bool:
+    """
+    Initialize Redis session storage if available.
+    
+    Returns:
+        True if Redis is available and enabled, False otherwise.
+    """
+    global _redis_client, _redis_enabled
+    if _redis_enabled or _redis_client is not None:
+        return _redis_enabled
+    
+    try:
+        import redis
+        redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+        _redis_client = redis.from_url(redis_url, decode_responses=False)
+        _redis_client.ping()  # Test connection
+        _redis_enabled = True
+        print(f"[OK] Redis session store initialized: {redis_url}")
+        return True
+    except ImportError:
+        print("[INFO] Redis not available; using in-memory session store")
+        return False
+    except Exception as exc:
+        print(f"[WARN] Redis connection failed: {exc}; using in-memory session store")
+        return False
+
+
 def _purge_expired() -> None:
     """Remove expired sessions.  Must be called with _sessions_lock held."""
     now = time.time()
     for sid in [s for s, (_, exp) in _sessions.items() if now > exp]:
         del _sessions[sid]
 
+
+def _get_redis_session(session_id: str) -> Optional[bytes]:
+    """Retrieve session key from Redis."""
+    if not _redis_enabled or _redis_client is None:
+        return None
+    try:
+        key_bytes = _redis_client.get(f"session:{session_id}")
+        return key_bytes  # Already bytes from decode_responses=False
+    except Exception as exc:
+        print(f"[WARN] Redis get failed: {exc}")
+        return None
+
+
+def _set_redis_session(session_id: str, session_key: bytes, ttl: int) -> bool:
+    """Store session key in Redis with TTL."""
+    if not _redis_enabled or _redis_client is None:
+        return False
+    try:
+        _redis_client.setex(f"session:{session_id}", ttl, session_key)
+        return True
+    except Exception as exc:
+        print(f"[WARN] Redis set failed: {exc}")
+        return False
+
+
+def _del_redis_session(session_id: str) -> bool:
+    """Delete session from Redis."""
+    if not _redis_enabled or _redis_client is None:
+        return False
+    try:
+        _redis_client.delete(f"session:{session_id}")
+        return True
+    except Exception as exc:
+        print(f"[WARN] Redis delete failed: {exc}")
+        return False
+
+
 def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
-    """Perform an ECDH P-256 key exchange with the client.
+    """
+    Perform an ECDH P-256 key exchange with the client.
+
+    Stores the session key in Redis (if available) or in-memory dict (fallback).
+    This enables session sharing across horizontally-scaled API instances.
 
     Parameters
     ----------
@@ -216,9 +289,14 @@ def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
     ).derive(shared_secret)
 
     session_id = secrets.token_urlsafe(32)
-    with _sessions_lock:
-        _purge_expired()
-        _sessions[session_id] = (session_key, time.time() + _SESSION_TTL)
+    expiry_time = time.time() + _SESSION_TTL
+
+    # Try Redis first; fall back to in-memory storage
+    if not _init_redis_sessions() or not _set_redis_session(session_id, session_key, _SESSION_TTL):
+        # Fallback: in-memory storage
+        with _sessions_lock:
+            _purge_expired()
+            _sessions[session_id] = (session_key, expiry_time)
 
     server_pub_raw: bytes = server_priv.public_key().public_bytes(
         serialization.Encoding.X962,
@@ -226,8 +304,20 @@ def create_session(client_pub_raw: bytes) -> tuple[str, bytes]:
     )
     return session_id, server_pub_raw
 
+
 def get_session_key(session_id: str) -> Optional[bytes]:
-    """Return the AES-256 key for *session_id*, or ``None`` if not found / expired."""
+    """
+    Return the AES-256 key for *session_id*, or ``None`` if not found / expired.
+    
+    Checks Redis first (for horizontal scaling), then falls back to in-memory storage.
+    """
+    # Try Redis first
+    if _init_redis_sessions():
+        key = _get_redis_session(session_id)
+        if key is not None:
+            return key
+    
+    # Fall back to in-memory storage
     with _sessions_lock:
         entry = _sessions.get(session_id)
     if entry is None:
@@ -236,8 +326,10 @@ def get_session_key(session_id: str) -> Optional[bytes]:
     if time.time() > expiry:
         with _sessions_lock:
             _sessions.pop(session_id, None)
+        _del_redis_session(session_id)  # Also remove from Redis if present
         return None
     return key
+
 
 def encrypt_for_session(session_id: str, plaintext: bytes) -> Optional[dict]:
     """Encrypt *plaintext* with the session key.

@@ -6,7 +6,6 @@ kept thin: create the app, attach middleware, register routers, and handle
 the startup lifecycle event.
 """
 import json as _json
-import threading
 from pathlib import Path
 from typing import cast
 
@@ -23,7 +22,7 @@ from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
 from .crypto import encrypt_for_session
 from .database import init_db
 from .ocr import check_tesseract_installed, get_supported_languages
-from .tasks import run_ocr_background
+from .tasks import run_ocr_task
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes
@@ -122,7 +121,12 @@ app.include_router(workflows_routes.router,  dependencies=[Depends(_require_auth
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialise the DB, log Tesseract status, and recover stuck documents."""
+    """
+    Initialise the DB, log Tesseract status, and recover stuck documents via Celery.
+    
+    This runs once when the FastAPI server starts. It does NOT run on each worker
+    (only the main uvicorn process executes this).
+    """
     
     try:
         init_db()
@@ -185,9 +189,9 @@ async def startup_event():
     else:
         print("[WARN] Tesseract not installed. See: https://github.com/UB-Mannheim/tesseract/wiki")
 
-    
-    from .database import db_list_documents, db_enqueue_job, db_update_document
-    import threading as _threading
+    # Recover stuck documents by re-enqueueing them with Celery
+    # (instead of running them in a thread)
+    from .database import db_list_documents, db_enqueue_job
 
     stuck = [d for d in db_list_documents() if d.get("status") == "processing"]
     if stuck:
@@ -195,12 +199,9 @@ async def startup_event():
         for doc in stuck:
             doc_id = doc["id"]
             job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
-            _threading.Thread(
-                target=run_ocr_background,
-                args=(doc_id, job_id, doc.get("lang", "eng")),
-                daemon=True,
-            ).start()
-            print(f"  -> Re-queued {doc['name']} ({doc_id})")
+            # Enqueue with Celery instead of running in a thread
+            run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))
+            print(f"  -> Re-queued {doc['name']} ({doc_id}) to Celery")
 
 @app.get("/")
 async def root():
