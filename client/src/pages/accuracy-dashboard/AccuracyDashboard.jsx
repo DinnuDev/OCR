@@ -1,6 +1,7 @@
 import {
   BarChartOutlined,
   CheckCircleOutlined,
+  ClockCircleOutlined,
   ExclamationCircleOutlined,
   LineChartOutlined,
   ReloadOutlined,
@@ -17,14 +18,15 @@ import {
   Progress,
   Row,
   Select,
+  Skeleton,
   Space,
-  Spin,
   Statistic,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   formatConfidence as _formatConfidence,
   getAccuracyDashboard,
@@ -37,58 +39,91 @@ import "./AccuracyDashboard.css";
 const { Title, Text } = Typography;
 
 export default function AccuracyDashboard() {
-  const [loading, setLoading] = useState(true);
+  // Split loading states so each section is independently async
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
+  const [loadingReport, setLoadingReport] = useState(true);
+  const [loadingLow, setLoadingLow] = useState(true);
   const [dashboard, setDashboard] = useState(null);
   const [report, setReport] = useState([]);
   const [lowPerforming, setLowPerforming] = useState([]);
   const [selectedDocType, setSelectedDocType] = useState(null);
   const [threshold, setThreshold] = useState(70);
-  const [error, setError] = useState(null);
+  const [errorDashboard, setErrorDashboard] = useState(null);
+  const [errorReport, setErrorReport] = useState(null);
+  const [errorLow, setErrorLow] = useState(null);
+  const [lastRefreshed, setLastRefreshed] = useState(null);
+  const refreshingRef = useRef(false);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
+  // Dashboard summary — only fetched once (on mount) or on manual refresh
+  const fetchDashboard = async () => {
+    setLoadingDashboard(true);
+    setErrorDashboard(null);
     try {
-      const [dashboardData, reportData, lowPerformingData] = await Promise.all([
-        getAccuracyDashboard(),
-        getAccuracyReport(selectedDocType),
-        getLowPerformingFields(threshold),
-      ]);
-
-      setDashboard(dashboardData);
-      setReport(reportData);
-      setLowPerforming(lowPerformingData);
+      const data = await getAccuracyDashboard();
+      setDashboard(data);
+      setLastRefreshed(new Date());
     } catch (err) {
-      setError(err.message);
+      setErrorDashboard(err.message);
     } finally {
-      setLoading(false);
+      setLoadingDashboard(false);
     }
   };
 
+  // Accuracy report — refetched when doc type filter changes
+  const fetchReport = async (docType) => {
+    setLoadingReport(true);
+    setErrorReport(null);
+    try {
+      const data = await getAccuracyReport(docType);
+      setReport(data);
+    } catch (err) {
+      setErrorReport(err.message);
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  // Low-performing fields — refetched when threshold changes
+  const fetchLow = async (thresh) => {
+    setLoadingLow(true);
+    setErrorLow(null);
+    try {
+      const data = await getLowPerformingFields(thresh);
+      setLowPerforming(data);
+    } catch (err) {
+      setErrorLow(err.message);
+    } finally {
+      setLoadingLow(false);
+    }
+  };
+
+  // Initial load — all three in parallel
   useEffect(() => {
-    loadData();
-  }, [selectedDocType, threshold]);
+    fetchDashboard();
+    fetchReport(null);
+    fetchLow(70);
+  }, []);
 
-  if (loading) {
-    return (
-      <div style={{ textAlign: "center", marginTop: 100 }}>
-        <Spin size="large" tip="Loading accuracy metrics..." />
-      </div>
-    );
-  }
+  // Only the report reacts to doc type changes
+  useEffect(() => {
+    if (loadingDashboard && loadingReport && loadingLow) return; // skip initial render
+    fetchReport(selectedDocType);
+  }, [selectedDocType]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (error) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Alert
-          type="error"
-          message="Failed to load accuracy dashboard"
-          description={error}
-          showIcon
-        />
-      </div>
-    );
-  }
+  // Only low-performing reacts to threshold changes
+  useEffect(() => {
+    if (loadingDashboard && loadingReport && loadingLow) return; // skip initial render
+    fetchLow(threshold);
+  }, [threshold]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleRefreshAll = async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    await Promise.all([fetchDashboard(), fetchReport(selectedDocType), fetchLow(threshold)]);
+    refreshingRef.current = false;
+  };
+
+  const isRefreshing = loadingDashboard && loadingReport && loadingLow;
 
   const overallColumns = [
     {
@@ -177,77 +212,120 @@ export default function AccuracyDashboard() {
       align: "right",
       render: (count) => (count > 0 ? <Tag color="green">{count}</Tag> : <Text>0</Text>),
     },
-    {
-      title: "Correct",
-      dataIndex: "correct_extractions",
-      key: "correct_extractions",
-      align: "right",
-      render: (count) => (count > 0 ? <Tag color="green">{count}</Tag> : <Text>0</Text>),
-    },
   ];
 
   return (
     <div className="accuracy-dashboard">
       <div className="dashboard-header">
-        <Space align="center" style={{ width: "100%", justifyContent: "space-between" }}>
-          <Title level={2}>
+        <Space align="center" style={{ width: "100%", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <Title level={2} style={{ margin: 0 }}>
             <BarChartOutlined /> ML Accuracy Dashboard
           </Title>
-          <Button icon={<ReloadOutlined />} onClick={loadData}>
-            Refresh
-          </Button>
+          <Space size="small">
+            {lastRefreshed && (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                <ClockCircleOutlined style={{ marginRight: 4 }} />
+                {lastRefreshed.toLocaleTimeString()}
+              </Text>
+            )}
+            <Button
+              icon={<ReloadOutlined spin={isRefreshing} />}
+              onClick={handleRefreshAll}
+              loading={isRefreshing}
+            >
+              Refresh
+            </Button>
+          </Space>
         </Space>
       </div>
 
+      {/* Dashboard error banner */}
+      {errorDashboard && (
+        <Alert
+          type="error"
+          message="Failed to load accuracy summary"
+          description={errorDashboard}
+          showIcon
+          closable
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       {/* Overall Statistics */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="Overall Accuracy"
-              value={dashboard?.overall?.accuracy || 0}
-              precision={1}
-              suffix="%"
-              valueStyle={{
-                color:
+        {[
+          {
+            title: "Overall Accuracy",
+            tooltip: "Percentage of correctly extracted fields across all document types",
+            value: dashboard?.overall?.accuracy || 0,
+            precision: 1,
+            suffix: "%",
+            prefix: <CheckCircleOutlined />,
+            valueStyle: {
+              color:
+                (dashboard?.overall?.accuracy || 0) >= 80
+                  ? "#3f8600"
+                  : (dashboard?.overall?.accuracy || 0) >= 60
+                  ? "#1890ff"
+                  : "#cf1322",
+            },
+            extra: (
+              <Progress
+                percent={Math.round(dashboard?.overall?.accuracy || 0)}
+                showInfo={false}
+                size="small"
+                strokeColor={
                   (dashboard?.overall?.accuracy || 0) >= 80
-                    ? "#3f8600"
+                    ? "#52c41a"
                     : (dashboard?.overall?.accuracy || 0) >= 60
-                    ? "#1890ff"
-                    : "#cf1322",
-              }}
-              prefix={<CheckCircleOutlined />}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="Total Extractions"
-              value={dashboard?.overall?.total_extractions || 0}
-              prefix={<ThunderboltOutlined />}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="Total Corrections"
-              value={dashboard?.overall?.total_corrections || 0}
-              prefix={<ExclamationCircleOutlined />}
-              valueStyle={{ color: "#faad14" }}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="Document Types"
-              value={report.length}
-              prefix={<LineChartOutlined />}
-            />
-          </Card>
-        </Col>
+                    ? "#1677ff"
+                    : "#ff4d4f"
+                }
+              />
+            ),
+          },
+          {
+            title: "Total Extractions",
+            tooltip: "Total number of field extraction attempts recorded",
+            value: dashboard?.overall?.total_extractions || 0,
+            prefix: <ThunderboltOutlined />,
+          },
+          {
+            title: "Total Corrections",
+            tooltip: "Times users have manually corrected an extraction — used to improve the model",
+            value: dashboard?.overall?.total_corrections || 0,
+            prefix: <ExclamationCircleOutlined />,
+            valueStyle: { color: "#faad14" },
+          },
+          {
+            title: "Document Types",
+            tooltip: "Number of distinct document types tracked",
+            value: report.length,
+            prefix: <LineChartOutlined />,
+          },
+        ].map(({ title, tooltip, value, precision, suffix, prefix, valueStyle, extra }) => (
+          <Col key={title} xs={24} sm={12} md={6}>
+            <Tooltip title={tooltip} placement="top">
+              <Card hoverable>
+                {loadingDashboard ? (
+                  <Skeleton active paragraph={{ rows: 1 }} />
+                ) : (
+                  <>
+                    <Statistic
+                      title={title}
+                      value={value}
+                      precision={precision}
+                      suffix={suffix}
+                      prefix={prefix}
+                      valueStyle={valueStyle}
+                    />
+                    {extra && <div style={{ marginTop: 8 }}>{extra}</div>}
+                  </>
+                )}
+              </Card>
+            </Tooltip>
+          </Col>
+        ))}
       </Row>
 
       {/* Top & Low Performers */}
@@ -256,13 +334,15 @@ export default function AccuracyDashboard() {
           <Card
             title={
               <Space>
-                <TrophyOutlined />
+                <TrophyOutlined style={{ color: "#faad14" }} />
                 <span>Top Performing Fields</span>
               </Space>
             }
             size="small"
           >
-            {dashboard?.top_performers && dashboard.top_performers.length > 0 ? (
+            {loadingDashboard ? (
+              <Skeleton active paragraph={{ rows: 5 }} />
+            ) : dashboard?.top_performers && dashboard.top_performers.length > 0 ? (
               <div className="performers-list">
                 {dashboard.top_performers.slice(0, 5).map((field, idx) => (
                   <div key={idx} className="performer-item">
@@ -288,13 +368,15 @@ export default function AccuracyDashboard() {
           <Card
             title={
               <Space>
-                <WarningOutlined />
+                <WarningOutlined style={{ color: "#ff4d4f" }} />
                 <span>Fields Needing Improvement</span>
               </Space>
             }
             size="small"
           >
-            {dashboard?.low_performers && dashboard.low_performers.length > 0 ? (
+            {loadingDashboard ? (
+              <Skeleton active paragraph={{ rows: 5 }} />
+            ) : dashboard?.low_performers && dashboard.low_performers.length > 0 ? (
               <div className="performers-list">
                 {dashboard.low_performers.slice(0, 5).map((field, idx) => (
                   <div key={idx} className="performer-item">
@@ -326,15 +408,16 @@ export default function AccuracyDashboard() {
           <Space>
             <BarChartOutlined />
             <span>Accuracy by Document Type</span>
+            {loadingReport && <Tag icon={<ReloadOutlined spin />} color="processing">Loading…</Tag>}
           </Space>
         }
         extra={
           <Select
-            placeholder="Filter by document type"
+            placeholder="All document types"
             allowClear
             value={selectedDocType}
             onChange={setSelectedDocType}
-            style={{ width: "100%", maxWidth: 200 }}
+            style={{ width: "100%", maxWidth: 220 }}
             options={report.map((r) => ({
               value: r.document_type,
               label: r.document_type,
@@ -343,16 +426,22 @@ export default function AccuracyDashboard() {
         }
         style={{ marginBottom: 24 }}
       >
-        {report.length > 0 ? (
+        {errorReport && (
+          <Alert type="error" message={errorReport} showIcon style={{ marginBottom: 12 }} />
+        )}
+        {loadingReport ? (
+          <Skeleton active paragraph={{ rows: 4 }} />
+        ) : report.length > 0 ? (
           <Table
             dataSource={report}
             columns={overallColumns}
-            pagination={{ pageSize: 10 }}
+            pagination={{ pageSize: 10, showSizeChanger: true, showQuickJumper: true }}
             rowKey={(record) => record.document_type}
             size="small"
             scroll={{ x: "max-content" }}
+          />
         ) : (
-          <Empty description="No accuracy data available yet" />
+          <Empty description="No accuracy data available yet. Process some documents to see metrics here." />
         )}
       </Card>
 
@@ -362,15 +451,19 @@ export default function AccuracyDashboard() {
           <Space>
             <WarningOutlined />
             <span>Low Performing Fields</span>
+            {loadingLow && <Tag icon={<ReloadOutlined spin />} color="processing">Loading…</Tag>}
+            {!loadingLow && lowPerforming.length > 0 && (
+              <Tag color="red">{lowPerforming.length} field{lowPerforming.length !== 1 ? "s" : ""}</Tag>
+            )}
           </Space>
         }
         extra={
           <Space>
-            <Text>Threshold:</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>Threshold:</Text>
             <Select
               value={threshold}
               onChange={setThreshold}
-              style={{ width: 100 }}
+              style={{ width: 90 }}
               options={[
                 { value: 50, label: "50%" },
                 { value: 60, label: "60%" },
@@ -381,25 +474,38 @@ export default function AccuracyDashboard() {
           </Space>
         }
       >
-        {lowPerforming.length > 0 ? (
+        {errorLow && (
+          <Alert type="error" message={errorLow} showIcon style={{ marginBottom: 12 }} />
+        )}
+        {loadingLow ? (
+          <Skeleton active paragraph={{ rows: 4 }} />
+        ) : lowPerforming.length > 0 ? (
           <>
             <Alert
               type="warning"
-              message={`Found ${lowPerforming.length} field(s) with accuracy below ${threshold}%`}
-              description="Consider adding more aliases, collecting more corrections, or training a custom model for these fields."
+              message={`${lowPerforming.length} field${lowPerforming.length !== 1 ? "s" : ""} below ${threshold}% accuracy`}
+              description="Consider collecting more corrections or running a Training Studio session for these fields."
               showIcon
               style={{ marginBottom: 16 }}
             />
             <Table
               dataSource={lowPerforming}
               columns={lowPerformingColumns}
-              pagination={{ pageSize: 10 }}
+              pagination={{ pageSize: 10, showSizeChanger: true }}
               rowKey={(record) => `${record.document_type}-${record.field_name}`}
               size="small"
               scroll={{ x: "max-content" }}
+            />
           </>
         ) : (
-          <Empty description={`All fields have accuracy above ${threshold}%`} />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <span>
+                All fields are above <strong>{threshold}%</strong> accuracy
+              </span>
+            }
+          />
         )}
       </Card>
     </div>
