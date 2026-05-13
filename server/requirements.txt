@@ -11,6 +11,9 @@ pdf2image==1.17.0
 # Post-processing pipeline
 jsonschema>=4.0.0
 
+# CPU-only PyTorch wheel index — avoids the 2 GB CUDA wheel in Docker
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # ML field extraction — spaCy NER (transformer-enabled)
 # Recommended model download:
 #   python -m spacy download en_core_web_trf
@@ -79,7 +82,8 @@ prometheus-client>=0.20.0
 # Observability — Distributed Tracing (OpenTelemetry)
 opentelemetry-sdk>=1.24.0
 opentelemetry-instrumentation-fastapi>=0.45b0
-opentelemetry-exporter-jaeger>=1.24.0
+# Jaeger exporter was deprecated (last PyPI release: 1.21.0); Jaeger 1.35+ accepts OTLP natively
+opentelemetry-exporter-otlp-proto-grpc>=1.24.0
 
 # Testing dependencies
 pytest>=7.4.0

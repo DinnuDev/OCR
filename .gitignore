@@ -31,6 +31,13 @@ server/data/.jwt_secret
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
+server/data/*.db.backup
+server/data/*.db.corrupted*
+
+# Test coverage artifacts
+server/.coverage
+server/coverage.xml
+server/htmlcov/
 
 # OS
 .DS_Store

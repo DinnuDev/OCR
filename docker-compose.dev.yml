@@ -3,11 +3,17 @@
 #
 # Frontend: http://localhost:5173
 # Backend:  http://localhost:8000  (also exposed for direct API access / docs)
+#
+# Dev mode uses SQLite (no postgres required locally). Clear DATABASE_URL so
+# the backend falls back to the SQLite default.
 
 version: "3.9"
 
 services:
   backend:
+    environment:
+      # Override DATABASE_URL to empty so SQLite is used locally
+      - DATABASE_URL=
     volumes:
       - ./server:/app
       # Keep named volumes so uploaded files and results survive restarts

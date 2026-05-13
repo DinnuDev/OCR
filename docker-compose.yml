@@ -17,7 +17,8 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ocr_user -d ocr_engine"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 15
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
@@ -47,7 +48,7 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine
+      - "DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine"
     volumes:
       # Persist uploaded files, OCR results, and metadata across restarts
       - ocr_uploads:/app/uploads
@@ -81,14 +82,16 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
-      - DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine
+      - "DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine"
     volumes:
       - ocr_uploads:/app/uploads
       - ocr_results:/app/results
       - ocr_data:/app/data
     depends_on:
-      - redis
-      - postgres
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
     command: celery -A app.celery_app worker --loglevel=info --concurrency=4 -Q ocr
     healthcheck:
       test: ["CMD", "celery", "-A", "app.celery_app", "inspect", "active"]
