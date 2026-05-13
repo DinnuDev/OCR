@@ -33,13 +33,14 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 # ── Route catalogue ──────────────────────────────────────────────────────────
 
 ALL_ROUTES: List[Dict[str, Any]] = [
-    {"key": "dashboard",  "path": "/",           "label": "Dashboard",      "icon": "DashboardOutlined"},
-    {"key": "upload",     "path": "/upload",      "label": "Upload",         "icon": "UploadOutlined"},
-    {"key": "documents",  "path": "/documents",   "label": "Documents",      "icon": "FileTextOutlined"},
-    {"key": "schemas",    "path": "/schemas",     "label": "Schema Builder", "icon": "ApartmentOutlined"},
-    {"key": "rules",      "path": "/rules",       "label": "Rule Engine",    "icon": "ThunderboltOutlined"},
-    {"key": "workflows",  "path": "/workflows",   "label": "Workflows",      "icon": "DeploymentUnitOutlined"},
-    {"key": "accuracy",   "path": "/accuracy",    "label": "ML Accuracy",    "icon": "BarChartOutlined"},
+    {"key": "dashboard",  "path": "/",           "label": "Dashboard",       "icon": "DashboardOutlined"},
+    {"key": "upload",     "path": "/upload",      "label": "Upload",          "icon": "UploadOutlined"},
+    {"key": "documents",  "path": "/documents",   "label": "Documents",       "icon": "FileTextOutlined"},
+    {"key": "schemas",    "path": "/schemas",     "label": "Schema Builder",  "icon": "ApartmentOutlined"},
+    {"key": "rules",      "path": "/rules",       "label": "Rule Engine",     "icon": "ThunderboltOutlined"},
+    {"key": "workflows",  "path": "/workflows",   "label": "Workflows",       "icon": "DeploymentUnitOutlined"},
+    {"key": "accuracy",   "path": "/accuracy",    "label": "ML Accuracy",     "icon": "BarChartOutlined"},
+    {"key": "training",   "path": "/training",    "label": "Training Studio", "icon": "ExperimentOutlined"},
 ]
 
 ADMIN_ROUTES: List[Dict[str, Any]] = [

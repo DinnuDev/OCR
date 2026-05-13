@@ -13,6 +13,7 @@ import {
   DeleteOutlined,
   DeploymentUnitOutlined,
   EditOutlined,
+  ExperimentOutlined,
   ExclamationCircleOutlined,
   FileExcelOutlined,
   FileImageOutlined,
@@ -249,6 +250,7 @@ const ROUTE_ICONS = {
   ThunderboltOutlined:  <ThunderboltOutlined />,
   DeploymentUnitOutlined: <DeploymentUnitOutlined />,
   BarChartOutlined:     <BarChartOutlined />,
+  ExperimentOutlined:   <ExperimentOutlined />,
   SettingOutlined:      <SettingOutlined />,
 };
 
@@ -261,6 +263,7 @@ const _staticMenuItems = [
   { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
   { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
   { key: "/accuracy", icon: <BarChartOutlined />, label: "ML Accuracy" },
+  { key: "/training", icon: <ExperimentOutlined />, label: "Training Studio" },
 ];
 
 const breadcrumbConfig = {
@@ -272,6 +275,7 @@ const breadcrumbConfig = {
   "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
   "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
   "/accuracy":  { title: "ML Accuracy",        icon: <BarChartOutlined /> },
+  "/training":  { title: "Training Studio",     icon: <ExperimentOutlined /> },
   "/admin":     { title: "Admin Panel",        icon: <SettingOutlined /> },
   "/no-access": { title: "Access Denied",      icon: <SettingOutlined /> },
 };

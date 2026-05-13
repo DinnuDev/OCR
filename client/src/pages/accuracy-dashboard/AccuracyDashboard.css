@@ -28,10 +28,69 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0; /* allow text truncation inside flex */
 }
 
-@media (max-width: 768px) {
+.performer-info .ant-typography {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Tablet (≤ 992px) ─────────────────────────────────────────────────── */
+@media (max-width: 992px) {
   .accuracy-dashboard {
     padding: 16px;
+  }
+}
+
+/* ── Mobile (≤ 768px) ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .accuracy-dashboard {
+    padding: 12px;
+  }
+
+  .dashboard-header {
+    margin-bottom: 16px;
+  }
+
+  /* Card header with Select — allow wrapping */
+  .accuracy-dashboard .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .accuracy-dashboard .ant-card-extra {
+    width: 100%;
+  }
+
+  .accuracy-dashboard .ant-card-extra .ant-select {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .performer-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+/* ── Small mobile (≤ 480px) ───────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .accuracy-dashboard {
+    padding: 8px;
+  }
+
+  .accuracy-dashboard .ant-card-body {
+    padding: 12px;
+  }
+
+  .accuracy-dashboard .ant-statistic-title {
+    font-size: 12px;
+  }
+
+  .accuracy-dashboard .ant-statistic-content {
+    font-size: 20px;
   }
 }

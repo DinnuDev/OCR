@@ -105,35 +105,34 @@ export default function AccuracyDashboard() {
     },
     {
       title: "Accuracy",
-      dataIndex: "simple_accuracy",
-      key: "simple_accuracy",
+      dataIndex: "accuracy",
+      key: "accuracy",
       align: "right",
       render: (acc) => (
         <Tag color={getConfidenceColor(acc / 100)}>
           {acc != null ? `${acc.toFixed(1)}%` : "N/A"}
         </Tag>
       ),
-      sorter: (a, b) => (a.simple_accuracy || 0) - (b.simple_accuracy || 0),
+      sorter: (a, b) => (a.accuracy || 0) - (b.accuracy || 0),
     },
     {
-      title: "Weighted Accuracy",
-      dataIndex: "confidence_weighted_accuracy",
-      key: "confidence_weighted_accuracy",
+      title: "Avg Confidence",
+      dataIndex: "avg_confidence",
+      key: "avg_confidence",
       align: "right",
       render: (acc) => (
-        <Tag color={getConfidenceColor(acc / 100)}>
-          {acc != null ? `${acc.toFixed(1)}%` : "N/A"}
+        <Tag color={getConfidenceColor(acc)}>
+          {acc != null ? `${(acc * 100).toFixed(1)}%` : "N/A"}
         </Tag>
       ),
-      sorter: (a, b) =>
-        (a.confidence_weighted_accuracy || 0) - (b.confidence_weighted_accuracy || 0),
+      sorter: (a, b) => (a.avg_confidence || 0) - (b.avg_confidence || 0),
     },
     {
-      title: "Corrections",
-      dataIndex: "total_corrections",
-      key: "total_corrections",
+      title: "Correct",
+      dataIndex: "correct_extractions",
+      key: "correct_extractions",
       align: "right",
-      render: (count) => (count > 0 ? <Tag color="orange">{count}</Tag> : <Text>0</Text>),
+      render: (count) => (count > 0 ? <Tag color="green">{count}</Tag> : <Text>0</Text>),
     },
   ];
 
@@ -152,8 +151,8 @@ export default function AccuracyDashboard() {
     },
     {
       title: "Accuracy",
-      dataIndex: "simple_accuracy",
-      key: "simple_accuracy",
+      dataIndex: "accuracy",
+      key: "accuracy",
       align: "right",
       render: (acc) => (
         <Progress
@@ -163,20 +162,27 @@ export default function AccuracyDashboard() {
           style={{ width: 150 }}
         />
       ),
-      sorter: (a, b) => (a.simple_accuracy || 0) - (b.simple_accuracy || 0),
+      sorter: (a, b) => (a.accuracy || 0) - (b.accuracy || 0),
     },
     {
-      title: "Samples",
-      dataIndex: "sample_count",
-      key: "sample_count",
+      title: "Total Extractions",
+      dataIndex: "total_extractions",
+      key: "total_extractions",
       align: "right",
     },
     {
-      title: "Corrections",
-      dataIndex: "correction_count",
-      key: "correction_count",
+      title: "Correct",
+      dataIndex: "correct_extractions",
+      key: "correct_extractions",
       align: "right",
-      render: (count) => (count > 0 ? <Tag color="orange">{count}</Tag> : <Text>0</Text>),
+      render: (count) => (count > 0 ? <Tag color="green">{count}</Tag> : <Text>0</Text>),
+    },
+    {
+      title: "Correct",
+      dataIndex: "correct_extractions",
+      key: "correct_extractions",
+      align: "right",
+      render: (count) => (count > 0 ? <Tag color="green">{count}</Tag> : <Text>0</Text>),
     },
   ];
 
@@ -266,8 +272,8 @@ export default function AccuracyDashboard() {
                         {field.document_type}
                       </Text>
                     </div>
-                    <Tag color={getConfidenceColor(field.simple_accuracy / 100)}>
-                      {field.simple_accuracy.toFixed(1)}%
+                    <Tag color={getConfidenceColor(field.accuracy / 100)}>
+                      {field.accuracy?.toFixed(1)}%
                     </Tag>
                   </div>
                 ))}
@@ -298,8 +304,8 @@ export default function AccuracyDashboard() {
                         {field.document_type}
                       </Text>
                     </div>
-                    <Tag color={getConfidenceColor(field.simple_accuracy / 100)}>
-                      {field.simple_accuracy.toFixed(1)}%
+                    <Tag color={getConfidenceColor(field.accuracy / 100)}>
+                      {field.accuracy?.toFixed(1)}%
                     </Tag>
                   </div>
                 ))}
@@ -328,7 +334,7 @@ export default function AccuracyDashboard() {
             allowClear
             value={selectedDocType}
             onChange={setSelectedDocType}
-            style={{ width: 200 }}
+            style={{ width: "100%", maxWidth: 200 }}
             options={report.map((r) => ({
               value: r.document_type,
               label: r.document_type,
@@ -344,7 +350,7 @@ export default function AccuracyDashboard() {
             pagination={{ pageSize: 10 }}
             rowKey={(record) => record.document_type}
             size="small"
-          />
+            scroll={{ x: "max-content" }}
         ) : (
           <Empty description="No accuracy data available yet" />
         )}
@@ -390,7 +396,7 @@ export default function AccuracyDashboard() {
               pagination={{ pageSize: 10 }}
               rowKey={(record) => `${record.document_type}-${record.field_name}`}
               size="small"
-            />
+              scroll={{ x: "max-content" }}
           </>
         ) : (
           <Empty description={`All fields have accuracy above ${threshold}%`} />

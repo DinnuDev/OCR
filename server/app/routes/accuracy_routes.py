@@ -35,7 +35,7 @@ from ..accuracy import (
     track_extraction,
 )
 
-router = APIRouter(prefix="/api/accuracy", tags=["accuracy"])
+router = APIRouter(prefix="/accuracy", tags=["accuracy"])
 
 # Initialize database on module load
 try:

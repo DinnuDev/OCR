@@ -1,96 +1,139 @@
 # Enterprise OCR + Automated Underwriting — Readiness Review
 
-_Reviewed: May 6, 2026_
+_Reviewed: May 13, 2026 — updated with deep code analysis_
 
 ---
 
-## What's Actually Built (Solid Foundations)
+## What's Actually Built (Verified Against Code)
 
-**OCR Pipeline** — Tesseract-backed, handles PDF/image/Office/TIFF. Functional and real. ~60–70% of what enterprise requires.
+**OCR Pipeline** — Tesseract-backed, handles PDF/image/Office/TIFF. `run_ocr_task` dispatches via Celery. Functional and real.
 
-**Post-processing** — Schema-driven extraction, regex + spaCy NER ensemble, normalizer, classifier, validator, confidence scoring. This is genuinely well-designed.
+**Post-processing** — Schema-driven extraction (`extractor.py`), regex + spaCy NER ensemble (`ml_extractor.py`), normalizer, classifier, validator, confidence scoring (`pipeline.py`). Genuinely well-designed.
 
-**Security layer** — AES-256-GCM column encryption, ECDH P-256 session keys, JWT + TOTP MFA, RBAC, bcrypt — well above hobby-project level.
+**Security layer** — ECDH P-256 session keys, JWT + TOTP MFA, RBAC, bcrypt. Column encryption exists but is **disabled by default** (`STORAGE_ENCRYPTION_ENABLED=0`). See new issues below.
 
-**Rule Engine** — Configurable rules with conflict resolution and a visual builder UI. Real capability.
+**Rule Engine** — Configurable rules with conflict resolution (`rules/conflict.py`) and a visual builder UI. Real capability.
 
-**Workflow Engine** — Node/edge graph execution, step tracing, resume-from-failure. Solid.
+**Workflow Engine** — Node/edge graph execution (`workflows/engine.py`), step tracing, resume-from-failure. Solid.
 
-**ML feedback loop** — Accuracy tracking DB, training data generation, custom spaCy NER trainer. The architecture is right.
+**ML feedback loop** — Accuracy tracking DB (`accuracy.py`), training data generation, custom spaCy NER trainer (`model_trainer.py`). `en_core_web_trf` is now preferred via `_model_candidates()` with fallback chain.
 
-**AUS Integration** — HMAC-signed export + webhook push. Stub is real, not fake.
+**AUS Integration** — HMAC-signed export + webhook push. This is a data export adapter, not an underwriting engine.
+
+**Task Queue** — `celery_app.py` + `tasks.py` with Redis broker, `docker-compose.yml` runs `celery_worker --concurrency=4`, Flower on port 5555.
+
+**Audit Log** — `AuditLogMiddleware` appends every POST/PUT/PATCH/DELETE; `db_insert_audit_log()` for explicit sensitive reads; append-only table initialized at startup.
+
+**Rate Limiting** — `slowapi` with Redis backend; per-user JWT-based keys; per-endpoint decorators on upload and auth routes.
+
+**Observability** — `structlog` JSON logging (`logging_config.py`), `ObservabilityMiddleware` for request tracking, `prometheus-fastapi-instrumentator` exposes `/metrics`.
 
 ---
 
-## Overall Rating: ~35–40% of Enterprise-Grade
+## Overall Rating: ~45–50% of Enterprise-Grade
+
+_(Infrastructure layer is solid. Application-level correctness and the underwriting domain are still largely absent.)_
 
 ---
 
-## Critical Gaps
+## Remaining Open Gaps
 
-### Blocking Issues
-
-| Gap | Notes |
-|-----|-------|
-| **Single-process, single SQLite file** | ✓ FIXED | Added `psycopg2-binary` + `ThreadedConnectionPool` (min=2, max=20); set `DATABASE_URL` env var to activate PostgreSQL. SQLite kept as zero-config default for local dev. |
-| **No task queue** | ✓ FIXED | `celery_app.py` + `tasks.py` dispatch OCR via `run_ocr_task.delay()`; `docker-compose.yml` runs `celery_worker` with `--concurrency=4`; Flower UI on port 5555. |
-| **No horizontal scaling** | ✓ FIXED | ECDH session keys stored in Redis (`crypto.py`); rate-limit counters in Redis (`slowapi`); `celery_worker` scales independently; `docker-compose.yml` adds `postgres` service so multiple API replicas share one DB. |
-| **Audit logging is missing** | ✓ FIXED | `audit_log.py`: `AuditLogMiddleware` records every POST/PUT/PATCH/DELETE; `db_insert_audit_log()` for explicit sensitive-read events; `audit_log` table is append-only; registered in `main.py` startup. |
-| **AUS is a stub** | Exports JSON and pushes to a webhook. Real underwriting needs decision models, risk scoring, appetite rules, bureau data feeds (LexisNexis, ISO, CLUE) |
-| **No underwriting logic** | No risk scoring, no premium calculation, no decline/refer/accept decision engine, no loss ratio modeling |
-
-### Serious Issues
+### Blocking (Business / Domain)
 
 | Gap | Notes |
 |-----|-------|
-| **File storage is DB blobs** | Storing binary in SQLite doesn't scale; need S3/Azure Blob/object store |
-| **No document versioning** | Enterprise requires full lineage of re-processed docs |
-| **No multi-tenancy** | All data in one DB, no tenant isolation |
-| **ML model is `en_core_web_sm`** | Trained on news/web text, not insurance/financial documents. Accuracy on real underwriting docs will be poor |
+| **AUS is a data export stub** | `routes/aus.py` signs a JSON payload and POSTs to a webhook. No decision models, no risk scoring, no appetite rules, no bureau feeds (LexisNexis, ISO, CLUE). |
+| **No underwriting logic** | No `underwriting/` module exists. No risk scoring, no premium calculation, no decline/refer/accept decision engine, no loss-ratio modeling. |
 
-### Moderate Issues
+### Serious (Infrastructure / Architecture)
 
 | Gap | Notes |
 |-----|-------|
-| Gap | Status | Notes |
-|-----|--------|-------|
-| **No API rate limiting or throttling** | ✓ FIXED | Implemented slowapi with Redis backend; per-user + per-endpoint limits |
-| **No observability** | ✓ FIXED | Added structlog (JSON logging), Prometheus metrics, OpenTelemetry tracing |
-| **Test coverage** | ✓ FIXED | Added Locust load tests and ML accuracy regression test suite (pytest) |
+| **File storage is still DB blobs** | `documents.py` does `encrypt_bytes(raw)` and stores the result in the database column. No S3/MinIO integration exists anywhere in the codebase. Large files will bloat the DB and make backups painful. |
+| **No document versioning** | No `document_versions` table. Re-processing silently overwrites `ocr_text` in the `documents` row. No `GET /documents/{id}/versions` endpoint. |
+| **No multi-tenancy** | No `tenant_id` column on any table. All data is in one shared namespace. Cannot be sold to two separate carriers without cross-tenant data risk. |
+| **No Alembic migrations** | `alembic` is in `requirements.txt` but there is no `alembic.ini` and no `migrations/` directory. All schema changes are raw DDL strings in Python code — not versioned, not reversible. |
+| **No CI/CD pipeline** | No `.github/workflows/` directory. No automated test runs on push, no deployment pipeline. |
+| **No SSO (SAML/OIDC)** | Auth is JWT + TOTP only. Enterprise carriers require SAML 2.0 or OIDC federation with their identity providers. |
+
+### Moderate (Correctness / Security)
+
+| Gap | Notes |
+|-----|-------|
+| **OpenTelemetry incomplete** | `opentelemetry-sdk` is installed but no spans are created in the code. `observability_middleware.py` only uses structlog. There are no distributed traces. |
+| **Custom Prometheus metrics missing** | `prometheus-fastapi-instrumentator` exposes HTTP request metrics but none of the planned custom metrics (`ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total`) are implemented. |
+| **ML model still not insurance-tuned** | `en_core_web_trf` is now preferred (improvement), but it is still trained on general text. No insurance-domain fine-tuning has been done. Accuracy on ACORD forms, loss runs, and policy declarations will be 40–60%. |
+| **Redis has no persistence** | `docker-compose.yml` starts Redis without `--appendonly yes`. Session keys, rate-limit counters, and the Celery queue are lost on Redis restart. |
+| **Flower UI has no authentication** | Port 5555 is exposed in `docker-compose.yml` with no `--basic_auth` or token configured. Anyone with network access can view all task history and worker state. |
+| **Dual OCR processing paths** | `worker.py` polls `ocr_jobs` directly AND `tasks.py` processes via Celery. Both paths are active. If both are running, a race condition can cause a job to be processed twice (even with `db_claim_next_job`). |
+
+---
+
+## Newly Found Issues (Not in Original Review)
+
+These were discovered by reading the actual source code.
+
+### Critical Security
+
+| Issue | Location | Detail |
+|-------|----------|--------|
+| **Hardcoded default credentials created at startup** | `main.py` lines ~195–215 | On first run the server creates `admin / Admin@123` with MFA disabled. This is not just a removed script — it runs every time the server starts on a fresh DB. Any deployment that does not immediately change the password is compromised. Fix: require credentials to be supplied via environment variables; never hard-code. |
+| **CORS wildcard + credentials — invalid combination** | `main.py` lines ~121–127 | `allow_origins=["*"]` combined with `allow_credentials=True` is rejected by all browsers per the CORS spec. In practice this means authenticated cross-origin requests silently fail, providing no protection and confusing debugging. Fix: set `allow_origins` to an explicit list of allowed origins from an environment variable. |
+| **Storage encryption is disabled by default** | `crypto.py` — `STORAGE_ENCRYPTION_ENABLED=0` | The review says "AES-256-GCM column encryption." In code, `encrypt_bytes()` is a no-op unless `STORAGE_ENCRYPTION_ENABLED=1` is explicitly set. File blobs sit in the database as plaintext unless this flag is set. |
+| **AUS API key sent via query parameter** | `routes/aus.py` — `export_document(x_api_key=...)` | API keys in URLs are logged by every proxy, load balancer, and web server. Fix: accept the key only via the `Authorization` or a custom `X-API-Key` header. |
+
+### Serious Security / Correctness
+
+| Issue | Location | Detail |
+|-------|----------|--------|
+| **Rate limiter uses `hash(token)` — broken across workers** | `rate_limiter.py` line ~55 | Python's built-in `hash()` is randomized per-process via `PYTHONHASHSEED`. The same token produces a different key in each worker process, making per-user rate limits completely ineffective under multi-worker deployments. Fix: decode the JWT and use `payload["sub"]` as the key directly. |
+| **AUS OCR preview always empty** | `routes/aus.py` — `_build_payload()` | `result_path(doc_id)` returns a filesystem path (`server/results/<id>.txt`). OCR text is now stored in the database, not on disk. `rp.exists()` is always `False`, so `ocr_text_preview` is always `""` in every AUS export. |
+| **`sqlcipher3-wheels` dead dependency** | `requirements.txt` | `database.py` sets `_SQLCIPHER = False` unconditionally. The `sqlcipher3-wheels` package is never imported but is listed as a requirement, adding build time and potential C-extension compilation failures on some platforms. Remove it. |
 
 ---
 
 ## On "Automatic Underwriting" Specifically
 
-The AUS module (`aus.py`) is essentially an **export adapter**, not an underwriting engine.
+The AUS module (`routes/aus.py`) is an **export adapter with an HMAC signature**, not an underwriting engine.
 
 Real automated underwriting requires:
 - Risk appetite rules per line of business
-- Structured data intake (not just OCR text)
-- Integration with carrier rating engines or bureau APIs
+- Structured data intake (not raw OCR text)
+- Integration with carrier rating engines or bureau APIs (LexisNexis, ISO ClaimSearch, CLUE)
 - Refer / approve / decline with reason codes
 - State regulatory compliance rules
 - Human-in-the-loop queue for edge cases
 
-**None of that exists yet.**
+**None of that exists.** The `underwriting/` module does not exist in the codebase.
 
 ---
 
 ## Bottom Line
 
-This is a **well-architected document intelligence platform** that could serve as the document ingestion/extraction layer of an underwriting system. The security, encryption, and extraction pipeline are genuinely good work.
+The **infrastructure layer** is now genuinely solid: Celery + Redis + PostgreSQL + audit log + rate limiting + structured logging are all real and working. That moves the OCR document-processing side from ~60% to ~75% production-ready.
 
-The OCR side is ~60% production-ready (needs distributed queue + object storage).  
-The underwriting side is ~5% — the scaffold is there, the engine is not.
+The **application correctness layer** has gaps: CORS is mis-configured, storage encryption is off, the AUS export breaks silently, and the rate limiter is ineffective under multiple workers.
+
+The **underwriting domain** remains at ~5% — the scaffold is there, the engine is not.
 
 ---
 
 ## Recommended Next Steps (Priority Order)
 
-1. Replace `BackgroundTask` with Celery + Redis for OCR jobs
-2. Migrate to PostgreSQL for the main database
-3. Build actual underwriting decision logic (risk scoring, rules by line of business)
-4. Add immutable audit log
+1. **Fix hardcoded `Admin@123` default** — require `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASS` env vars; abort startup if unset in production.
+2. **Fix CORS** — replace `allow_origins=["*"]` with an `ALLOWED_ORIGINS` env var list.
+3. **Enable storage encryption** — set `STORAGE_ENCRYPTION_ENABLED=1` in production and document the key rotation procedure.
+4. **Fix rate limiter** — decode JWT and use `payload["sub"]` as the per-user key.
+5. **Fix AUS OCR preview** — read OCR text from `db_get_ocr_blob()` instead of filesystem.
+6. **Remove `sqlcipher3-wheels`** from `requirements.txt`.
+7. **Enable Redis AOF persistence** — add `--appendonly yes` to the Redis command in `docker-compose.yml`.
+8. **Add Flower authentication** — set `FLOWER_BASIC_AUTH` in docker-compose.
+9. **Configure Alembic** — run `alembic init migrations` and convert the DDL strings to versioned migration scripts.
+10. **Add CI/CD** — GitHub Actions: run `pytest` + `npm test` on every PR; block merge on failure.
+11. **Implement object storage** — replace DB blobs with MinIO (dev) / S3 (prod); store only the object key in the DB row.
+12. **Add document versioning** — `document_versions` table; `GET /documents/{id}/versions`.
+13. **Add multi-tenancy** — `tenant_id` on every table + PostgreSQL Row-Level Security.
+14. **Build underwriting decision engine** — risk scoring, appetite rules, refer/approve/decline, bureau API integrations.
 
 ---
 
@@ -239,149 +282,147 @@ slowapi>=0.1.9
 - Export traces to Jaeger (local dev) or Datadog APM / AWS X-Ray (production).
 - Propagate `traceparent` headers so a Vite → FastAPI → Celery → DB trace is one unified view.
 
-**Packages to add:**
+---
+
+## Detailed Implementation Suggestions (Remaining Open Items)
+
+---
+
+### 1. Object Storage for Document Files
+
+**Problem:** `documents.py` does `encrypt_bytes(raw)` and stores the blob directly in the database column. Large files bloat the DB, inflate backups, and make streaming impossible.
+
+**What to do:**
+- Add MinIO (`minio/minio` Docker image) for local/dev — it is S3-compatible so the same code works in production.
+- Keep the current encryption: call `encrypt_bytes()` before uploading; store only the S3 object key + IV in the `documents` row.
+- Replace `db_get_file_data()` / `db_insert_document(..., encrypted_blob)` with `storage_client.get_object(key)` / `storage_client.put_object(key, data)`.
+- Stream large files using boto3 multipart upload for files > 5 MB.
+
 ```
-structlog>=24.0.0
-prometheus-fastapi-instrumentator>=6.1.0
-opentelemetry-sdk>=1.24.0
-opentelemetry-instrumentation-fastapi>=0.45b0
+boto3>=1.34.0
 ```
 
 **Effort estimate:** ~2 days.
 
 ---
 
-### 7. Multi-Tenancy
+### 2. Alembic Schema Migrations
 
-**Problem:** All schemas, rules, documents, and users live in a single namespace. You cannot sell this to two separate insurance carriers without data leaking between them.
+**Problem:** All schema changes are raw DDL strings in Python. There is no `alembic.ini`, no `migrations/` directory. Any schema change requires manual coordination and has no rollback.
 
 **What to do:**
-- Add a `tenant_id` column (UUID) to every table: `documents`, `schemas`, `rules`, `workflows`, `users`, `audit_log`.
+```bash
+cd server
+alembic init migrations
+```
+- Point `alembic.ini` at `DATABASE_URL`.
+- Convert each `CREATE TABLE IF NOT EXISTS` block in `database.py` into a versioned `upgrade()` / `downgrade()` migration script.
+- Run `alembic upgrade head` in the Docker entrypoint before starting uvicorn.
+
+**Effort estimate:** ~1 day.
+
+---
+
+### 3. Multi-Tenancy
+
+**Problem:** No `tenant_id` on any table. All carriers share one namespace.
+
+**What to do:**
+- Add `tenant_id UUID NOT NULL` to every table: `documents`, `schemas`, `rules`, `workflows`, `users`, `audit_log`.
 - Create a `tenants` table with plan/feature flags.
-- Enforce tenant isolation at the DB query layer — add a `tenant_id=current_tenant()` filter to every `SELECT`, `UPDATE`, `DELETE` in `database.py`. Never rely on application logic alone.
-- Extract `tenant_id` from the JWT (`sub` or a custom claim) and inject it via a FastAPI dependency.
-- Use PostgreSQL Row-Level Security (RLS) as a second enforcement layer:
+- Enforce at the DB query layer — add `tenant_id = current_tenant()` to every `SELECT`, `UPDATE`, `DELETE`.
+- Extract `tenant_id` from the JWT and inject via a FastAPI dependency.
+- Add PostgreSQL Row-Level Security as a second layer:
   ```sql
   ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
   CREATE POLICY tenant_isolation ON documents
       USING (tenant_id = current_setting('app.current_tenant')::uuid);
   ```
-- For the UI, add a tenant switcher (for super-admins/carriers with multiple brands).
 
 **Effort estimate:** ~5–8 days (touches every DB query).
 
 ---
 
-### 8. Upgrade the ML Model for Insurance Documents
+### 4. Document Versioning
 
-**Problem:** `en_core_web_sm` is 12 MB, trained on OntoNotes (news + web). It has never seen a policy number, a NAIC code, a loss run, or a certificate of insurance. Field extraction accuracy will be 40–60% on real underwriting documents.
-
-**What to do (short term):**
-- Switch to `en_core_web_trf` (transformer-based, 400 MB) — drop-in replacement, +15–20% accuracy on complex documents.
-- Add domain-specific regex patterns to `extractor.py` for high-value fields: policy numbers, NAIC codes, EIN/FEIN, ISO form numbers, effective/expiration dates.
-
-**What to do (medium term):**
-- Use the existing `ModelTrainer` (already in `model_trainer.py`) to fine-tune NER on labelled insurance documents.
-- Collect ground-truth labels via the correction UI (accuracy dashboard) — 500–1000 labelled documents per doc type is enough for a meaningful custom model.
-- Consider `LayoutLM` or `Donut` (document-understanding transformers that use both text and spatial position) for structured forms like ACORD 25, ACORD 126, loss runs.
-
-**Packages to add:**
-```
-spacy[transformers]>=3.7.0
-torch>=2.2.0               # required for transformer models
-transformers>=4.40.0       # for LayoutLM / Donut
-```
-
-**Effort estimate:** Short-term swap ~0.5 days. Custom model training ~2–4 weeks of data collection + iteration.
-
----
-
-### 9. Automated Underwriting Decision Engine
-
-**Problem:** The AUS module currently signs a JSON payload and pushes it to a webhook. That is a data export, not underwriting.
-
-**What to build:**
-
-**a) Risk Scoring Engine**
-- Create `server/app/underwriting/` module.
-- Define a `RiskScore` model: `{ score: float, tier: "standard"|"preferred"|"substandard"|"decline", factors: [...] }`.
-- Score inputs: extracted fields (insured name, address, coverage amount, loss history, entity type, years in business, etc.).
-- Rules are similar to the existing rule engine — extend it with numeric scoring functions (weighted additive model to start).
-
-**b) Decision Engine**
-- `DecisionEngine.evaluate(risk_score, product, state) -> Decision`
-- Decision = `{ action: "approve"|"refer"|"decline", reason_codes: [...], conditions: [...], suggested_premium_modifier: float }`.
-- Load appetite rules from DB (per carrier, per line of business, per state).
-- Refer queue: if `action == "refer"`, insert into a `referrals` table and notify an underwriter via the existing notification system.
-
-**c) Bureau Data Integration (future)**
-- Plug in LexisNexis, ISO ClaimSearch, CLUE via their REST APIs.
-- Add an async enrichment step in the workflow: after OCR extraction, call bureau APIs, merge results, then run the decision engine.
-
-**d) Regulatory Compliance**
-- Store state-specific filing rules (each US state has different minimum coverage requirements, rate filing requirements).
-- Validate the proposed policy against state rules before issuing a decision.
-
-**Effort estimate:** Core decision engine ~2–3 weeks. Bureau integrations ~1–2 weeks each. State compliance rules ~ongoing.
-
----
-
-### 10. Document Versioning
-
-**Problem:** When a document is re-uploaded or OCR is re-run, the previous extraction is silently overwritten. Regulators and E&O auditors will ask for the original.
+**Problem:** Re-processing a document silently overwrites `ocr_text` in the `documents` row. Regulators and E&O auditors will ask for the original.
 
 **What to do:**
 - Add a `document_versions` table:
   ```sql
   CREATE TABLE document_versions (
-      version_id    UUID PRIMARY KEY,
-      document_id   UUID NOT NULL REFERENCES documents(id),
+      version_id    TEXT PRIMARY KEY,
+      document_id   TEXT NOT NULL REFERENCES documents(id),
       version_num   INTEGER NOT NULL,
-      created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+      created_at    TEXT NOT NULL,
       created_by    TEXT NOT NULL,
-      ocr_text_key  TEXT,     -- S3 object key for this version's OCR output
-      extract_data  JSONB,
+      ocr_text_key  TEXT,
+      extract_data  TEXT,
       change_reason TEXT
   );
   ```
-- On every re-process, insert a new version row rather than updating the document row.
-- Expose `GET /documents/{id}/versions` and `GET /documents/{id}/versions/{n}` in the API.
-- Add version diff view in the document viewer UI.
+- On every re-process, insert a new version row rather than updating the `documents` row.
+- Expose `GET /documents/{id}/versions` and `GET /documents/{id}/versions/{n}`.
 
 **Effort estimate:** ~2 days.
 
 ---
 
-### 11. Horizontal Scaling
+### 5. Automated Underwriting Decision Engine
 
-**Problem:** One uvicorn process cannot use more than one CPU core efficiently for CPU-bound OCR work. You cannot deploy two instances without session state conflicts.
+**Problem:** `routes/aus.py` signs a JSON payload and POSTs it to a webhook. That is a data export, not underwriting.
 
-**What to do:**
-- Run `uvicorn` with `--workers 4` (or use `gunicorn -k uvicorn.workers.UvicornWorker`) behind an Nginx reverse proxy.
-- Move all in-process state to external stores:
-  - JWT secrets → environment variable or AWS Secrets Manager (already partially done)
-  - ECDH session keys → Redis (currently stored in a Python dict — breaks across processes)
-  - Rate limit counters → Redis (slowapi handles this automatically)
-- Add a health check endpoint (already exists at `/health`) — wire it to your load balancer's health probe.
-- Use Docker Compose (already present) or Kubernetes for orchestration, with `replicas: 3` for the API service.
-- The Celery workers scale independently of the API — add more workers for OCR throughput without touching the API tier.
+**What to build:**
 
-**Effort estimate:** ~2–3 days once Celery + Redis + PostgreSQL are in place.
+**a) Risk Scoring Engine** — `server/app/underwriting/` module.
+- Define `RiskScore(score: float, tier: str, factors: list)`.
+- Score inputs: extracted fields (insured, coverage amount, loss history, entity type, years in business).
+- Extend the existing rule engine with numeric scoring functions (weighted additive model to start).
+
+**b) Decision Engine** — `DecisionEngine.evaluate(risk_score, product, state) → Decision`
+- `Decision = { action: "approve"|"refer"|"decline", reason_codes: [...], conditions: [...] }`.
+- Load appetite rules from DB (per carrier, per line of business, per state).
+- Refer queue: if `action == "refer"`, insert into a `referrals` table and notify an underwriter.
+
+**c) Bureau Data Integration (future)**
+- LexisNexis, ISO ClaimSearch, CLUE via their REST APIs.
+- Async enrichment step in the workflow: after OCR extraction, call bureau APIs, then run the decision engine.
+
+**d) Regulatory Compliance**
+- Store state-specific filing rules (minimum coverage requirements, rate filing rules per US state).
+
+**Effort estimate:** Core decision engine ~2–3 weeks. Bureau integrations ~1–2 weeks each. State rules ~ongoing.
 
 ---
 
-## Suggested Technology Stack (Full Enterprise Target)
+### 6. Upgrade ML Model for Insurance Documents
 
-| Layer | Current | Target |
-|-------|---------|--------|
-| Database | SQLite | PostgreSQL 16 + Alembic |
-| File storage | DB blobs | MinIO (dev) / S3 (prod) |
-| Task queue | BackgroundTask | Celery 5 + Redis 7 |
-| Session state | In-process dict | Redis |
-| OCR engine | Tesseract | Tesseract + LayoutLM (forms) |
-| NLP model | en_core_web_sm | en_core_web_trf + custom fine-tune |
-| Underwriting | Export stub | Custom decision engine + bureau APIs |
-| Observability | print() | structlog + Prometheus + OpenTelemetry |
-| Auth | JWT + TOTP | JWT + TOTP + SSO (SAML/OIDC) |
-| Deployment | Single process | Docker / Kubernetes + Nginx |
-| CI/CD | None | GitHub Actions + pytest + k6 load tests |
+**Problem:** Even with `en_core_web_trf` as the preferred model, it is trained on general text (OntoNotes). Accuracy on ACORD 25, ACORD 126, loss runs, and policy declarations will be 40–60%.
+
+**What to do (short term):**
+- Add domain-specific regex patterns to `extractor.py` for high-value fields: policy numbers, NAIC codes, EIN/FEIN, ISO form numbers, effective/expiration dates.
+
+**What to do (medium term):**
+- Use the existing `ModelTrainer` (`model_trainer.py`) to fine-tune NER on labelled insurance documents.
+- Collect ground-truth labels via the correction UI (accuracy dashboard) — 500–1000 labelled documents per doc type is sufficient.
+- Consider `LayoutLM` or `Donut` (document-understanding transformers that use text + spatial position) for structured forms.
+
+**Effort estimate:** Short-term regex ~1 day. Custom model training ~2–4 weeks of data collection + iteration.
+
+---
+
+## Current Technology Stack
+
+| Layer | Current State |
+|-------|--------------|
+| Database | SQLite (default) / PostgreSQL 16 (via `DATABASE_URL`) |
+| File storage | DB blobs — **needs object storage** |
+| Task queue | Celery 5 + Redis 7 (working) |
+| Schema migrations | Raw DDL strings — **needs Alembic** |
+| Session state | Redis with in-process fallback (working) |
+| OCR engine | Tesseract |
+| NLP model | `en_core_web_trf` preferred, `en_core_web_sm` fallback — not insurance-tuned |
+| Underwriting | Data export stub — **engine not built** |
+| Observability | structlog + Prometheus HTTP metrics — OpenTelemetry tracing incomplete |
+| Auth | JWT + TOTP MFA + RBAC — SSO not implemented |
+| Deployment | Docker Compose (working) — no Kubernetes, no CI/CD |

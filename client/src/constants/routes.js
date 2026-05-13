@@ -16,6 +16,7 @@ export const ROUTES = {
   RULES:     "/rules",
   WORKFLOWS: "/workflows",
   ACCURACY:  "/accuracy",
+  TRAINING:  "/training",
   ADMIN:     "/admin",
   NO_ACCESS: "/no-access",
 };

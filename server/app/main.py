@@ -29,7 +29,7 @@ from .observability_middleware import ObservabilityMiddleware
 from .audit_log import AuditLogMiddleware, init_audit_log
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
-from .routes import admin_routes, accuracy_routes
+from .routes import admin_routes, accuracy_routes, training_routes
 
 # Initialize structured logging
 setup_logging()
@@ -147,6 +147,7 @@ app.include_router(auth_routes.router)
 app.include_router(crypto_routes.router)                                          
 app.include_router(admin_routes.router,      dependencies=[Depends(_require_auth)])
 app.include_router(accuracy_routes.router,    dependencies=[Depends(_require_auth)])
+app.include_router(training_routes.router,    dependencies=[Depends(_require_auth)])
 app.include_router(documents.router,   dependencies=[Depends(_require_auth)])
 app.include_router(ocr.router,         dependencies=[Depends(_require_auth)])
 app.include_router(aus.router,         dependencies=[Depends(_require_auth)])

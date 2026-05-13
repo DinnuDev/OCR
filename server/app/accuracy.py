@@ -119,7 +119,47 @@ def init_accuracy_db() -> None:
                 created_at TEXT NOT NULL
             )
         """)
-    
+
+        # Training sessions — tracks multi-document labeling + model training runs
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS training_sessions (
+                session_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                status TEXT NOT NULL DEFAULT 'labeling',
+                document_count INTEGER DEFAULT 0,
+                labeled_count INTEGER DEFAULT 0,
+                created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                started_at TEXT,
+                completed_at TEXT,
+                error_message TEXT,
+                metrics TEXT
+            )
+        """)
+
+        # Training session documents — individual files uploaded into a session
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS training_documents (
+                tdoc_id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL REFERENCES training_sessions(session_id),
+                original_name TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                document_type TEXT,
+                ocr_text TEXT,
+                page_count INTEGER DEFAULT 1,
+                form_elements TEXT,
+                labels TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                uploaded_at TEXT NOT NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_training_docs_session
+            ON training_documents(session_id)
+        """)
+
     logger.info("Accuracy tracking database initialized")
 
 
@@ -477,3 +517,226 @@ def calculate_confidence_weighted_accuracy(document_type: str, field_name: str) 
         'weighted_accuracy': weighted_accuracy,
         'sample_count': len(results)
     }
+
+
+# ── Training Session Functions ──────────────────────────────────────────────
+
+def create_training_session(
+    name: str,
+    created_by: str,
+    description: str = "",
+) -> Dict[str, Any]:
+    """Create a new training session and return its record."""
+    _ensure_accuracy_db_ready()
+    session_id = str(uuid.uuid4())
+    now = datetime.utcnow().isoformat()
+    with get_db() as conn:
+        conn.cursor().execute(
+            """INSERT INTO training_sessions
+               (session_id, name, description, status, document_count, labeled_count,
+                created_by, created_at)
+               VALUES (?, ?, ?, 'labeling', 0, 0, ?, ?)""",
+            (session_id, name, description, created_by, now),
+        )
+    return get_training_session(session_id)  # type: ignore[return-value]
+
+
+def get_training_session(session_id: str) -> Optional[Dict[str, Any]]:
+    """Return a single training session or None."""
+    _ensure_accuracy_db_ready()
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT * FROM training_sessions WHERE session_id = ?", (session_id,)
+        )
+        rows = _fetchall_as_dicts(cur)
+    return rows[0] if rows else None
+
+
+def list_training_sessions(created_by: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return all sessions, optionally filtered by creator."""
+    _ensure_accuracy_db_ready()
+    with get_db() as conn:
+        cur = conn.cursor()
+        if created_by:
+            cur.execute(
+                "SELECT * FROM training_sessions WHERE created_by = ? ORDER BY created_at DESC",
+                (created_by,),
+            )
+        else:
+            cur.execute("SELECT * FROM training_sessions ORDER BY created_at DESC")
+        return _fetchall_as_dicts(cur)
+
+
+def add_training_document(
+    session_id: str,
+    original_name: str,
+    mime_type: str,
+    ocr_text: str,
+    page_count: int,
+    form_elements: Optional[List[Any]] = None,
+) -> str:
+    """Store an OCR'd document inside a training session. Returns tdoc_id."""
+    _ensure_accuracy_db_ready()
+    tdoc_id = str(uuid.uuid4())
+    now = datetime.utcnow().isoformat()
+    import json as _json
+    fe_json = _json.dumps(form_elements) if form_elements else "[]"
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO training_documents
+               (tdoc_id, session_id, original_name, mime_type, ocr_text,
+                page_count, form_elements, status, uploaded_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
+            (tdoc_id, session_id, original_name, mime_type, ocr_text,
+             page_count, fe_json, now),
+        )
+        cur.execute(
+            """UPDATE training_sessions
+               SET document_count = document_count + 1
+               WHERE session_id = ?""",
+            (session_id,),
+        )
+    return tdoc_id
+
+
+def save_document_labels(
+    tdoc_id: str,
+    document_type: str,
+    labels: Dict[str, Any],
+) -> None:
+    """
+    Persist user-provided labels for a training document.
+
+    labels format:
+      {
+        "fields": { "field_name": "value", ... },
+        "checkboxes": [ { "element_id": "...", "checked": bool, "label": "..." }, ... ],
+        "classifier_keywords": ["kw1", "kw2"]
+      }
+
+    Also writes entity spans into training_data for NER model training.
+    """
+    _ensure_accuracy_db_ready()
+    import json as _json
+    now = datetime.utcnow().isoformat()
+
+    with get_db() as conn:
+        cur = conn.cursor()
+
+        # Get OCR text for span calculation
+        cur.execute("SELECT ocr_text FROM training_documents WHERE tdoc_id = ?", (tdoc_id,))
+        row = cur.fetchone()
+        ocr_text = row[0] if row else ""
+
+        # Update training_documents with labels + document_type
+        cur.execute(
+            """UPDATE training_documents
+               SET labels = ?, document_type = ?, status = 'labeled'
+               WHERE tdoc_id = ?""",
+            (_json.dumps(labels), document_type, tdoc_id),
+        )
+
+        # Update labeled_count on session
+        cur.execute(
+            """UPDATE training_sessions
+               SET labeled_count = (
+                   SELECT COUNT(*) FROM training_documents
+                   WHERE session_id = (
+                       SELECT session_id FROM training_documents WHERE tdoc_id = ?
+                   ) AND status = 'labeled'
+               )
+               WHERE session_id = (
+                   SELECT session_id FROM training_documents WHERE tdoc_id = ?
+               )""",
+            (tdoc_id, tdoc_id),
+        )
+
+        # Write NER training_data entries for field labels
+        for field_name, value in labels.get("fields", {}).items():
+            if not value or not ocr_text:
+                continue
+            str_value = str(value)
+            start = ocr_text.find(str_value)
+            if start == -1:
+                continue
+            end = start + len(str_value)
+            training_id = str(uuid.uuid4())
+            snippet_start = max(0, start - 60)
+            snippet_end = min(len(ocr_text), end + 60)
+            snippet = ocr_text[snippet_start:snippet_end]
+            # Recalculate span within snippet
+            span_start = start - snippet_start
+            span_end = end - snippet_start
+            cur.execute(
+                """INSERT OR IGNORE INTO training_data
+                   (training_id, document_type, text_snippet, field_name,
+                    entity_start, entity_end, entity_label, entity_value, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    training_id, document_type, snippet, field_name,
+                    span_start, span_end, field_name.upper(), str_value, now,
+                ),
+            )
+
+
+def get_training_documents(session_id: str) -> List[Dict[str, Any]]:
+    """Return all documents in a training session."""
+    _ensure_accuracy_db_ready()
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT * FROM training_documents WHERE session_id = ? ORDER BY uploaded_at",
+            (session_id,),
+        )
+        return _fetchall_as_dicts(cur)
+
+
+def get_training_document(tdoc_id: str) -> Optional[Dict[str, Any]]:
+    """Return a single training document or None."""
+    _ensure_accuracy_db_ready()
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT * FROM training_documents WHERE tdoc_id = ?", (tdoc_id,)
+        )
+        rows = _fetchall_as_dicts(cur)
+    return rows[0] if rows else None
+
+
+def update_session_status(
+    session_id: str,
+    status: str,
+    error_message: Optional[str] = None,
+    metrics: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Update training session status and optional metrics."""
+    _ensure_accuracy_db_ready()
+    import json as _json
+    now = datetime.utcnow().isoformat()
+    with get_db() as conn:
+        cur = conn.cursor()
+        if status == "training":
+            cur.execute(
+                """UPDATE training_sessions SET status = ?, started_at = ?
+                   WHERE session_id = ?""",
+                (status, now, session_id),
+            )
+        elif status in ("completed", "failed"):
+            cur.execute(
+                """UPDATE training_sessions
+                   SET status = ?, completed_at = ?, error_message = ?, metrics = ?
+                   WHERE session_id = ?""",
+                (
+                    status, now, error_message,
+                    _json.dumps(metrics) if metrics else None,
+                    session_id,
+                ),
+            )
+        else:
+            cur.execute(
+                "UPDATE training_sessions SET status = ? WHERE session_id = ?",
+                (status, session_id),
+            )
+
