@@ -523,6 +523,93 @@ html[data-theme="dark"] .fab-btn:hover {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65) !important;
 }
 
+/* ===== Light mode — sidebar overrides ===================================
+   All the custom sidebar elements use rgba(255,255,255,…) which only works
+   against a dark background. Override every one for the light Ant Design
+   Sider (white bg).
+   ======================================================================== */
+html[data-theme="light"] .app-sider .ant-layout-sider-trigger {
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="light"] .app-sider .ant-layout-sider-trigger:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+html[data-theme="light"] .sider-menu-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+/* Branding block */
+html[data-theme="light"] .app-logo-enhanced {
+  background: linear-gradient(180deg, rgba(47, 84, 235, 0.12) 0%, rgba(47, 84, 235, 0.02) 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="light"] .app-logo-text {
+  color: rgba(0, 0, 0, 0.85);
+}
+
+html[data-theme="light"] .app-version-badge {
+  color: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Footer area */
+html[data-theme="light"] .sider-footer {
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="light"] .sider-footer-inner {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* User row */
+html[data-theme="light"] .sider-user-row {
+  color: rgba(0, 0, 0, 0.45);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+html[data-theme="light"] .sider-avatar,
+html[data-theme="light"] .sider-avatar-icon {
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="light"] .sider-username {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* Logout / collapse icon buttons inside the sider */
+html[data-theme="light"] .sider-user-row .ant-btn-text,
+html[data-theme="light"] .app-logo-enhanced .ant-btn-text {
+  color: rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-theme="light"] .sider-user-row .ant-btn-text:hover,
+html[data-theme="light"] .app-logo-enhanced .ant-btn-text:hover {
+  color: rgba(0, 0, 0, 0.85) !important;
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Role switcher pills */
+html[data-theme="light"] .sider-role-pill {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="light"] .sider-role-pill:hover:not(:disabled):not(.active) {
+  border-color: rgba(0, 0, 0, 0.25);
+  color: rgba(0, 0, 0, 0.85);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+/* Collapsed state — icon next to health dot */
+html[data-theme="light"] .u-sider-footer,
+html[data-theme="light"] .sider-footer-inner .anticon {
+  color: rgba(0, 0, 0, 0.45);
+}
+
 /* ===== Typography — use CSS vars ===== */
 .sider-footer-inner,
 .sider-user-row {

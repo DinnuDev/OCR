@@ -761,7 +761,7 @@ export default function AppLayout() {
         collapsed={collapsed}
         onCollapse={saveCollapsed}
         className="app-sider"
-        theme="dark"
+        theme={isDark ? "dark" : "light"}
         width={220}
         breakpoint="lg"
         collapsedWidth={isMobile ? 0 : 80}
@@ -794,7 +794,7 @@ export default function AppLayout() {
 
         <div className="sider-menu-wrapper">
           <Menu
-            theme="dark"
+            theme={isDark ? "dark" : "light"}
             mode="inline"
             selectedKeys={[selectedKey]}
             onClick={(e) => { navigate(e.key); if (isMobile) saveCollapsed(true); }}
