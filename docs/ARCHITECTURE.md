@@ -1,7 +1,7 @@
 # OCR Engine - System Architecture Documentation
 
-**Version:** 1.0  
-**Last Updated:** April 29, 2026  
+**Version:** 2.0  
+**Last Updated:** May 14, 2026  
 **Document Type:** Technical Architecture Guide
 
 ---
@@ -29,11 +29,17 @@ The **OCR Engine** is a full-stack document processing platform built for enterp
 - **Architecture Pattern:** Microservices with containerized deployment
 - **Backend:** FastAPI (Python 3.11)
 - **Frontend:** React 18 with Redux state management
-- **Database:** SQLCipher (AES-256 encrypted SQLite)
-- **Security:** Multi-layer encryption (TLS, session-level, column-level, file-level)
-- **Authentication:** JWT + TOTP MFA + RBAC
+- **Database:** PostgreSQL 16 (SQLite fallback for local dev)
+- **File Storage:** MinIO / S3-compatible object storage (boto3)
+- **Task Queue:** Celery 5 + Redis 7 (distributed async processing)
+- **Schema Migrations:** Alembic (versioned, auto-run at container start)
+- **Multi-Tenancy:** `tenant_id`-scoped data with JWT-embedded tenant context
+- **Security:** Multi-layer encryption (TLS, session-level ECDH, column-level AES-256-GCM)
+- **Authentication:** JWT + TOTP MFA + RBAC + OIDC SSO
 - **OCR Engine:** Tesseract OCR with 100+ language support
-- **Processing:** Asynchronous background job processing
+- **Processing:** Celery distributed job queue with Redis broker
+- **Underwriting:** Risk scoring, appetite rules, bureau stubs, decision engine, premium indication
+- **Observability:** structlog JSON logging + Prometheus metrics + OpenTelemetry tracing
 
 ---
 
@@ -136,21 +142,39 @@ _EncryptResponseMiddleware
 
 # CORS handling
 CORSMiddleware
-  - Configured for cross-origin requests
-  - Development: allow_origins=["*"]
-  - Production: restrict to specific domains
+  - Configured from ALLOWED_ORIGINS env var
+  - Defaults: ["http://localhost:5173", "http://localhost:3000"]
+
+# Structured logging + OpenTelemetry tracing
+ObservabilityMiddleware
+  - Per-request span creation (OTLP export when OTEL_EXPORTER_OTLP_ENDPOINT set)
+  - structlog request/response logging with trace IDs
+
+# Immutable audit trail
+AuditLogMiddleware
+  - Logs every state-mutating request (POST/PUT/PATCH/DELETE) to audit_log table
+  - Captures actor, method, path, status code, and timestamp
+
+# Rate limiting
+slowapi RateLimiter
+  - Per-user limits keyed on JWT sub claim (stable across workers)
+  - 429 responses with Retry-After header
 ```
 
 **Route Modules:**
-- `documents.py` - Document CRUD operations
-- `ocr.py` - OCR processing endpoints
-- `auth_routes.py` - Authentication & MFA
-- `postprocess.py` - Post-processing pipeline
-- `rules.py` - Rule management & execution
-- `workflows.py` - Workflow management & execution
-- `admin_routes.py` - User management & RBAC
-- `aus.py` - AUS integration (Fannie Mae/Freddie Mac)
-- `crypto_routes.py` - ECDH key exchange
+- `documents.py` — Document CRUD + version history
+- `ocr.py` — OCR processing endpoints
+- `auth_routes.py` — Authentication & MFA
+- `sso.py` — OIDC Authorization Code flow (SSO)
+- `postprocess.py` — Post-processing pipeline
+- `rules.py` — Rule management & execution
+- `workflows.py` — Workflow management & execution
+- `admin_routes.py` — User management, RBAC, tenant admin
+- `aus.py` — AUS data export (Fannie Mae/Freddie Mac webhook)
+- `underwriting.py` — Underwriting decision engine + appetite rules CRUD
+- `accuracy_routes.py` — ML accuracy dashboard & labelling
+- `training_routes.py` — Model fine-tuning pipeline
+- `crypto_routes.py` — ECDH key exchange
 
 #### 2. OCR Processing Engine
 
@@ -327,7 +351,10 @@ class WorkflowExecutor:
 
 #### 6. Background Job Processing
 
-**Location:** `server/app/tasks.py`
+**Broker / Backend:** Redis 7 (AOF persistence enabled)
+
+**Celery Application:** `server/app/celery_app.py`  
+**Task definitions:** `server/app/tasks.py`
 
 **Job Queue Model:**
 ```sql
@@ -338,35 +365,50 @@ ocr_jobs
   ├─ lang (OCR language)
   ├─ created_at
   ├─ started_at
+  ├─ completed_at
   └─ error
 ```
 
 **Processing Flow:**
 ```python
-1. Upload creates ocr_jobs row (status='queued')
-2. FastAPI BackgroundTask immediately claims job
-3. Standalone worker (worker.py) polls for missed jobs
-4. Job processor:
-   - Decrypts file from DB
-   - Writes to temp file
-   - Runs OCR
-   - Encrypts result
-   - Updates document.ocr_text
-   - Marks job as 'done'
-5. Cleanup temp file
+1. Upload enqueues run_ocr_task.delay(doc_id, job_id, lang) via Celery
+2. Celery worker picks up task from Redis queue
+3. Task processor:
+   - Fetches object from MinIO (or DB blob fallback)
+   - Decrypts to temp file
+   - Runs OCR (Tesseract / pdf2image / docx parser)
+   - Records ocr_job_duration_seconds Prometheus metric
+   - Encrypts result; stores back to object storage
+   - Updates document.ocr_text + status = 'completed'
+   - Marks ocr_jobs row as 'done'
+4. Cleanup temp file
+5. Standalone worker.py polls for missed jobs (fallback when Celery
+   broker is unreachable); exits when broker is available
 ```
+
+**Monitoring:** Flower UI at port 5555 (basic-auth via `FLOWER_PASSWORD` env var)
 
 ### Database Schema
 
-**Database:** SQLCipher (encrypted SQLite with AES-256-CBC)  
-**Location:** `server/data/ocr_engine.db`
+**Primary Database:** PostgreSQL 16 (SQLite when `DATABASE_URL` is not set — local dev only)  
+**Migrations:** Alembic — `server/alembic.ini` + `server/migrations/`; runs `alembic upgrade head` at container startup
 
 **Core Tables:**
 
 ```sql
--- Document storage with encrypted file data
+-- Tenant registry (multi-tenancy)
+CREATE TABLE tenants (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    plan       TEXT DEFAULT 'standard',
+    is_active  INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+-- Document storage — files in MinIO; blobs as fallback
 CREATE TABLE documents (
     id           TEXT PRIMARY KEY,
+    tenant_id    TEXT NOT NULL REFERENCES tenants(id),
     name         TEXT NOT NULL,
     doc_type     TEXT DEFAULT '',
     mime_type    TEXT DEFAULT '',
@@ -374,15 +416,30 @@ CREATE TABLE documents (
     status       TEXT DEFAULT 'pending',
     uploaded_at  TEXT NOT NULL,
     lang         TEXT DEFAULT 'eng',
-    file_data    BLOB,              -- AES-256-GCM encrypted
+    storage_key  TEXT,              -- MinIO/S3 object key
+    file_data    BLOB,              -- AES-256-GCM encrypted (fallback)
     ocr_text     BLOB,              -- AES-256-GCM encrypted
     extract_data TEXT,              -- JSON extracted fields
     error        TEXT
 );
 
--- User accounts with MFA and RBAC
+-- Immutable document version history
+CREATE TABLE document_versions (
+    version_id    TEXT PRIMARY KEY,
+    document_id   TEXT NOT NULL REFERENCES documents(id),
+    tenant_id     TEXT NOT NULL,
+    version_num   INTEGER NOT NULL,
+    created_at    TEXT NOT NULL,
+    created_by    TEXT NOT NULL,
+    ocr_text_key  TEXT,
+    extract_data  TEXT,
+    change_reason TEXT
+);
+
+-- User accounts with MFA, RBAC, and tenant scoping
 CREATE TABLE users (
     username      TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL REFERENCES tenants(id),
     password_hash TEXT NOT NULL,    -- bcrypt (12 rounds)
     totp_secret   TEXT,             -- AES-256-GCM encrypted
     mfa_confirmed INTEGER DEFAULT 0,
@@ -398,18 +455,21 @@ CREATE TABLE users (
 
 -- JSONSchema definitions for extraction
 CREATE TABLE schemas (
-    doc_type    TEXT PRIMARY KEY,
-    schema_data TEXT NOT NULL,    -- JSON schema
-    updated_at  TEXT NOT NULL
+    doc_type    TEXT NOT NULL,
+    tenant_id   TEXT NOT NULL,
+    schema_data TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (doc_type, tenant_id)
 );
 
 -- Business rules with condition trees
 CREATE TABLE rules (
     id            TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL,
     name          TEXT NOT NULL,
     document_type TEXT NOT NULL,
-    conditions    TEXT NOT NULL,  -- JSON condition tree
-    actions       TEXT NOT NULL,  -- JSON action definitions
+    conditions    TEXT NOT NULL,
+    actions       TEXT NOT NULL,
     priority      INTEGER DEFAULT 100,
     is_active     INTEGER DEFAULT 1,
     version       INTEGER DEFAULT 0,
@@ -421,9 +481,10 @@ CREATE TABLE rules (
 -- Workflow definitions (node/edge graphs)
 CREATE TABLE workflows (
     id            TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL,
     name          TEXT NOT NULL,
     document_type TEXT DEFAULT '',
-    definition    TEXT NOT NULL,  -- JSON graph
+    definition    TEXT NOT NULL,
     is_active     INTEGER DEFAULT 1,
     version       INTEGER DEFAULT 1,
     created_at    TEXT NOT NULL,
@@ -433,6 +494,7 @@ CREATE TABLE workflows (
 -- Workflow execution state & history
 CREATE TABLE workflow_executions (
     id              TEXT PRIMARY KEY,
+    tenant_id       TEXT NOT NULL,
     workflow_id     TEXT REFERENCES workflows(id),
     status          TEXT DEFAULT 'pending',
     current_node    TEXT,
@@ -460,6 +522,7 @@ CREATE TABLE ocr_jobs (
 CREATE TABLE notifications (
     id          TEXT PRIMARY KEY,
     username    TEXT NOT NULL,
+    tenant_id   TEXT NOT NULL,
     type        TEXT DEFAULT 'info',
     title       TEXT NOT NULL,
     message     TEXT DEFAULT '',
@@ -467,6 +530,17 @@ CREATE TABLE notifications (
     link_id     TEXT,
     is_read     INTEGER DEFAULT 0,
     created_at  TEXT NOT NULL
+);
+
+-- Immutable audit trail (append-only)
+CREATE TABLE audit_log (
+    id         TEXT PRIMARY KEY,
+    tenant_id  TEXT,
+    actor      TEXT,
+    method     TEXT,
+    path       TEXT,
+    status     INTEGER,
+    ts         TEXT NOT NULL
 );
 ```
 
@@ -905,7 +979,32 @@ def decrypt_bytes(encrypted: bytes) -> bytes:
 ### Backend Stack
 
 | Component | Technology | Version | Purpose |
-|-----------|------------|---------|---------|
+|-----------|------------|---------|--------|
+| **Runtime** | Python | 3.11 | Application runtime |
+| **Web Framework** | FastAPI | 0.109.2 | REST API server |
+| **ASGI Server** | Uvicorn | 0.27.1 | HTTP/WSGI server |
+| **Database** | PostgreSQL 16 / SQLite (dev) | 16 / 3.x | Primary / fallback storage |
+| **DB Migrations** | Alembic | 1.13+ | Versioned schema migrations |
+| **Object Storage** | boto3 (S3/MinIO) | 1.34+ | Document file storage |
+| **Task Queue** | Celery | 5.x | Distributed async jobs |
+| **Message Broker** | Redis | 7.x | Celery broker + session store |
+| **Task Monitor** | Flower | 2.x | Celery UI (basic-auth) |
+| **OCR Engine** | Tesseract OCR | 5.x+ | Text extraction |
+| **Image Processing** | Pillow | 10.2.0 | Image manipulation |
+| **PDF Processing** | pdf2image | 1.17.0 | PDF to image conversion |
+| **Office Parsing** | python-docx, openpyxl, python-pptx | Latest | Office document parsing |
+| **ML/NER** | spaCy | 3.7.0 | Named entity recognition |
+| **Schema Validation** | jsonschema | 4.0.0+ | JSONSchema validation |
+| **Cryptography** | cryptography | 41.0.0+ | AES, ECDH, HKDF |
+| **Password Hashing** | bcrypt | 4.0.0+ | Password security |
+| **JWT** | PyJWT | 2.8.0+ | Token handling |
+| **TOTP/MFA** | pyotp | 2.9.0+ | Two-factor authentication |
+| **OIDC SSO** | authlib | 1.3.0+ | OIDC Authorization Code flow |
+| **Rate Limiting** | slowapi | 0.1.9+ | Per-user rate limits (Redis) |
+| **Observability** | opentelemetry-sdk + otlp exporter | 1.x | Distributed tracing |
+| **Metrics** | prometheus-fastapi-instrumentator | 6.x | Prometheus /metrics endpoint |
+| **Logging** | structlog | 23.x+ | Structured JSON logging |
+| **HTTP Client** | httpx | 0.26.0+ | External API calls |
 | **Runtime** | Python | 3.11 | Application runtime |
 | **Web Framework** | FastAPI | 0.109.2 | REST API server |
 | **ASGI Server** | Uvicorn | 0.27.1 | HTTP/WSGI server |
@@ -948,6 +1047,7 @@ def decrypt_bytes(encrypted: bytes) -> bytes:
 | **Orchestration** | Docker Compose | Multi-container deployment |
 | **Web Server** | Nginx | Static file serving (frontend) |
 | **Reverse Proxy** | Nginx (optional) | Load balancing, SSL termination |
+| **CI/CD** | GitHub Actions | Automated test + lint on every PR |
 
 ---
 
@@ -955,43 +1055,74 @@ def decrypt_bytes(encrypted: bytes) -> bytes:
 
 ### Docker Compose Deployment
 
+The production `docker-compose.yml` defines six services:
+
 ```yaml
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ocrengine
+      POSTGRES_USER: ${DB_USER:-ocr}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_data:/data
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?required}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?required}
+    volumes:
+      - minio_data:/data
+
   backend:
     build: ./server
-    container_name: ocr-backend
-    ports:
-      - "8000:8000"
-    volumes:
-      - ocr_data:/app/data
-      - ocr_uploads:/app/uploads
-      - ocr_results:/app/results
+    depends_on: [postgres, redis, minio]
+    ports: ["8000:8000"]
     environment:
-      - STORAGE_ENCRYPTION_KEY=${STORAGE_ENCRYPTION_KEY}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      - TESSERACT_CMD=/usr/bin/tesseract
-      - POPPLER_PATH=/usr/bin
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres/ocrengine
+      REDIS_URL: redis://redis:6379/0
+      OBJECT_STORAGE_ENABLED: "1"
+      AWS_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY}
+      STORAGE_ENCRYPTION_ENABLED: "1"
+      STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:?required}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?required}
+
+  celery-worker:
+    build: ./server
+    command: celery -A app.celery_app worker --loglevel=info
+    depends_on: [redis, postgres, minio]
+    environment: *backend-env  # same env block as backend
+
+  flower:
+    build: ./server
+    command: celery -A app.celery_app flower --basic_auth=${FLOWER_USER:-flower}:${FLOWER_PASSWORD:?required}
+    ports: ["5555:5555"]
+    depends_on: [redis]
 
   frontend:
     build: ./client
-    container_name: ocr-frontend
-    ports:
-      - "3000:80"
+    ports: ["3000:80"]
     depends_on:
       backend:
         condition: service_healthy
     environment:
-      - VITE_API_URL=http://backend:8000
+      VITE_API_URL: http://backend:8000
 
 volumes:
-  ocr_data:
-  ocr_uploads:
-  ocr_results:
+  pg_data:
+  redis_data:
+  minio_data:
 ```
 
 ### Production Deployment Recommendations
@@ -1018,25 +1149,84 @@ server {
 }
 ```
 
-**Environment Variables:**
+**Required Environment Variables (production):**
 ```bash
-# Required
-STORAGE_ENCRYPTION_KEY=<64-hex-chars>  # 32 bytes
+# Security
+STORAGE_ENCRYPTION_KEY=<64-hex-chars>   # 32 bytes AES key
+STORAGE_ENCRYPTION_ENABLED=1
 JWT_SECRET_KEY=<random-secret>
 
-# Optional
+# Database
+DATABASE_URL=postgresql://ocr:<password>@postgres/ocrengine
+
+# Redis
+REDIS_URL=redis://redis:6379/0
+
+# Object Storage (MinIO / S3)
+OBJECT_STORAGE_ENABLED=1
+AWS_ENDPOINT_URL=http://minio:9000       # omit for AWS S3
+AWS_ACCESS_KEY_ID=<key>
+AWS_SECRET_ACCESS_KEY=<secret>
+AWS_S3_BUCKET=ocr-documents
+
+# Admin defaults (printed warning if default-only fallback is used)
+DEFAULT_ADMIN_USER=admin
+DEFAULT_ADMIN_PASS=<secure-password>
+
+# Celery / Flower
+FLOWER_PASSWORD=<secure-password>
+
+# OIDC SSO (optional)
+OIDC_PROVIDER_URL=https://idp.example.com
+OIDC_CLIENT_ID=<client-id>
+OIDC_CLIENT_SECRET=<client-secret>
+OIDC_REDIRECT_URI=https://ocr.example.com/auth/sso/callback
+
+# Observability (optional)
+OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+
+# Paths (auto-detected in Docker image)
 TESSERACT_CMD=/usr/bin/tesseract
 POPPLER_PATH=/usr/bin
-DATABASE_PATH=/app/data/ocr_engine.db
 ```
 
 ---
 
 ## Scalability & Performance
 
-### Current Scalability Characteristics
+### Current Architecture
 
-**Single-Instance Limitations:**
+The system is fully stateless at the API layer — all session state is in Redis, all files are in MinIO, and the database is PostgreSQL. This means **horizontal scaling of both the API and the worker tier is already supported without code changes**.
+
+```
+┌──────────────────────────────────────────────────┐
+│           Load Balancer (Nginx)                  │
+└────────────┬─────────────────────────────────────┘
+             │
+       ┌─────┴─────┬─────────┐
+       ↓           ↓         ↓
+┌────────────┐ ┌────────────┐ ┌────────────────────┐
+│ FastAPI    │ │ FastAPI    │ │ Celery Workers     │
+│ Instance 1 │ │ Instance N │ │ (scale separately) │
+└──────┬─────┘ └──────┬─────┘ └────────┬───────────┘
+       │              │                │
+       └──────────────┴────────────────┘
+                      ↓
+┌─────────────────────────────────────────────────┐
+│  PostgreSQL 16   │  Redis 7   │  MinIO / S3     │
+│  (app data)      │  (broker,  │  (document      │
+│                  │   sessions)│   files)        │
+└─────────────────────────────────────────────────┘
+```
+
+### Remaining Scaling Bottlenecks
+
+| Bottleneck | Notes |
+|------------|-------|
+| **Kubernetes / Helm** | Current deployment is Docker Compose. For auto-scaling worker pods based on queue depth, a Helm chart + KEDA is the next step. |
+| **PostgreSQL connection pooling** | Under high concurrency, add PgBouncer in front of PostgreSQL. |
+| **CDN for static assets** | Frontend `dist/` is served by Nginx; a CDN improves global latency. |
+| **OCR throughput** | Each document is CPU-bound. Scale Celery workers horizontally; consider GPU-accelerated OCR for high volume. |
 - SQLite database (single-writer)
 - File-based storage (local volumes)
 - Synchronous OCR processing per document
@@ -1100,7 +1290,13 @@ See `DEVELOPER_GUIDE.md` for complete API documentation.
 
 ### B. Database Migrations
 
-Database schema changes are handled via `init_db()` function with safe ALTER TABLE statements wrapped in try/except blocks.
+Schema changes are managed via Alembic. Revision files live in `server/migrations/versions/`. The Docker entrypoint runs `alembic upgrade head` before starting Uvicorn. To create a new revision:
+
+```bash
+cd server
+alembic revision --autogenerate -m "add_my_column"
+alembic upgrade head
+```
 
 ### C. Security Considerations
 
@@ -1121,6 +1317,6 @@ Database schema changes are handled via `init_db()` function with safe ALTER TAB
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** April 29, 2026  
+**Document Version:** 2.0  
+**Last Updated:** May 14, 2026  
 **Maintained By:** Development Team

@@ -1,7 +1,7 @@
 # OCR Engine - Developer Guide
 
-**Version:** 1.0  
-**Last Updated:** April 29, 2026  
+**Version:** 2.0  
+**Last Updated:** May 14, 2026  
 **Audience:** Software Developers
 
 ---
@@ -29,6 +29,7 @@
 - Tesseract OCR 5.x+ installed
 - Poppler utils (for PDF processing)
 - Virtual environment (venv or similar)
+- Docker + Docker Compose (recommended for PostgreSQL, Redis, MinIO)
 
 **Frontend Requirements:**
 - Node.js 20+ and npm
@@ -46,11 +47,17 @@
 git clone <repository-url>
 cd OCR
 
+# Start backing services (PostgreSQL, Redis, MinIO)
+docker-compose -f docker-compose.dev.yml up -d postgres redis minio
+
 # Backend setup
 cd server
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+# Run Alembic migrations
+alembic upgrade head
 
 # Download spaCy model (optional, for ML-based extraction)
 python -m spacy download en_core_web_sm
@@ -59,12 +66,16 @@ python -m spacy download en_core_web_sm
 cd ../client
 npm install
 
-# Run both servers
+# Run all services
 # Terminal 1 (Backend)
 cd server
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
-# Terminal 2 (Frontend)
+# Terminal 2 (Celery worker)
+cd server
+celery -A app.celery_app worker --loglevel=info
+
+# Terminal 3 (Frontend)
 cd client
 npm run dev
 ```
@@ -141,23 +152,43 @@ pip install -r requirements.txt
 
 ### Environment Variables
 
-Create a `.env` file in the `server` directory:
+Create a `.env` file in the `server` directory (or export directly):
 
 ```bash
-# Security (optional - auto-generated if not provided)
-STORAGE_ENCRYPTION_KEY=<64-hex-characters>  # 32 bytes
+# Security (required in production)
+STORAGE_ENCRYPTION_KEY=<64-hex-characters>  # 32 bytes; generate: openssl rand -hex 32
+STORAGE_ENCRYPTION_ENABLED=1
 JWT_SECRET_KEY=<random-secret-string>
 
-# Paths (optional - auto-detected)
+# Database (defaults to SQLite when unset — local dev only)
+DATABASE_URL=postgresql://ocr:password@localhost:5432/ocrengine
+
+# Redis / Celery
+REDIS_URL=redis://localhost:6379/0
+
+# Object Storage (MinIO / S3)
+OBJECT_STORAGE_ENABLED=1
+AWS_ENDPOINT_URL=http://localhost:9000        # omit for AWS S3
+AWS_ACCESS_KEY_ID=minioadmin
+AWS_SECRET_ACCESS_KEY=minioadmin
+AWS_S3_BUCKET=ocr-documents
+
+# Admin defaults
+DEFAULT_ADMIN_USER=admin
+DEFAULT_ADMIN_PASS=Admin@changeme!
+
+# OIDC SSO (optional)
+OIDC_PROVIDER_URL=https://idp.example.com
+OIDC_CLIENT_ID=<client-id>
+OIDC_CLIENT_SECRET=<client-secret>
+OIDC_REDIRECT_URI=http://localhost:5173/auth/sso/callback
+
+# Observability (optional)
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+
+# Paths (auto-detected)
 TESSERACT_CMD=/usr/bin/tesseract
 POPPLER_PATH=/usr/bin
-
-# Database (optional)
-DATABASE_PATH=data/ocr_engine.db
-
-# Server (optional)
-HOST=0.0.0.0
-PORT=8000
 ```
 
 ### VS Code Configuration
@@ -184,10 +215,27 @@ Create `.vscode/settings.json`:
 
 ### Development Mode
 
+**Start backing services:**
+```bash
+docker-compose -f docker-compose.dev.yml up -d postgres redis minio
+```
+
+**Run Alembic migrations (first time and after schema changes):**
+```bash
+cd server
+alembic upgrade head
+```
+
 **Backend (FastAPI with hot reload):**
 ```bash
 cd server
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+**Celery worker (OCR background jobs):**
+```bash
+cd server
+celery -A app.celery_app worker --loglevel=info
 ```
 
 **Frontend (Vite with HMR):**
@@ -196,10 +244,11 @@ cd client
 npm run dev
 ```
 
-**Background Worker (for OCR processing):**
+**Flower (Celery monitoring UI, optional):**
 ```bash
 cd server
-python worker.py
+celery -A app.celery_app flower
+# Open http://localhost:5555
 ```
 
 ### Production Mode
@@ -787,39 +836,125 @@ Content-Type: application/json
 }
 ```
 
----
+### New Endpoints in v2.0
 
-## Database Operations
+#### SSO Endpoints
+```http
+GET /auth/sso/login
+# Redirects browser to OIDC provider
+
+GET /auth/sso/callback?code=<code>&state=<state>
+# Called by OIDC provider; returns access_token
+
+GET /auth/sso/providers
+# Returns list of configured OIDC providers
+```
+
+#### Document Version History
+```http
+GET /documents/{id}/versions
+Authorization: Bearer <access-token>
+# Returns list of versions
+
+GET /documents/{id}/versions/{version_num}
+Authorization: Bearer <access-token>
+# Returns specific version's OCR text and extracted data
+```
+
+#### Underwriting
+```http
+POST /underwriting/evaluate
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "document_id": "doc-uuid",
+  "insured_name": "Acme Corp",
+  "coverage_type": "GL",
+  "coverage_amount": 1000000,
+  "years_in_business": 8,
+  "annual_revenue": 2500000,
+  "prior_loss_ratio": 0.35,
+  "state": "TX"
+}
+```
+
+**Response:**
+```json
+{
+  "decision": "APPROVE",
+  "risk_score": 72.4,
+  "risk_tier": "STANDARD",
+  "reason_codes": [],
+  "premium_indication": {
+    "min": 12500,
+    "max": 15000
+  },
+  "factors": {
+    "years_in_business": 0.85,
+    "loss_ratio": 0.90,
+    "revenue": 0.78
+  }
+}
+```
+
+```http
+GET  /underwriting/appetite-rules
+POST /underwriting/appetite-rules
+PUT  /underwriting/appetite-rules/{rule_id}
+DELETE /underwriting/appetite-rules/{rule_id}
+```
+
+#### Tenant Management
+```http
+GET    /tenants              # List tenants (admin only)
+POST   /tenants              # Create tenant
+GET    /tenants/{id}
+PUT    /tenants/{id}
+DELETE /tenants/{id}
+```
+
+The application uses PostgreSQL 16 in production (SQLite when `DATABASE_URL` is not set). Schema migrations are managed by **Alembic**.
+
+### Running Migrations
+
+```bash
+cd server
+
+# Apply all pending migrations
+alembic upgrade head
+
+# Create a new migration (after changing database.py DDL)
+alembic revision --autogenerate -m "add_my_column"
+
+# Rollback one revision
+alembic downgrade -1
+```
 
 ### Accessing the Database
-
-The database is encrypted with SQLCipher. Access it programmatically:
 
 ```python
 from app.database import get_db
 
-# Query documents
+# Query documents for a tenant
 with get_db() as conn:
-    cursor = conn.execute("SELECT * FROM documents WHERE status = ?", ("completed",))
+    cursor = conn.execute(
+        "SELECT id, name, status FROM documents WHERE tenant_id = ? AND status = ?",
+        (tenant_id, "completed")
+    )
     docs = cursor.fetchall()
     for doc in docs:
         print(doc['name'], doc['uploaded_at'])
-
-# Insert a schema
-with get_db() as conn:
-    conn.execute(
-        "INSERT INTO schemas (doc_type, schema_data, updated_at) VALUES (?, ?, ?)",
-        ("custom_type", json.dumps(schema_dict), datetime.now().isoformat())
-    )
 ```
 
 ### Common Queries
 
-**Get all documents for a user:**
+**Get all documents for a tenant:**
 ```python
 with get_db() as conn:
     docs = conn.execute(
-        "SELECT id, name, status FROM documents ORDER BY uploaded_at DESC"
+        "SELECT id, name, status FROM documents WHERE tenant_id = ? ORDER BY uploaded_at DESC",
+        (tenant_id,)
     ).fetchall()
 ```
 
@@ -835,35 +970,38 @@ with get_db() as conn:
 ```python
 with get_db() as conn:
     rules = conn.execute(
-        "SELECT * FROM rules WHERE document_type = ? AND is_active = 1 ORDER BY priority",
-        ("invoice",)
+        "SELECT * FROM rules WHERE tenant_id = ? AND document_type = ? AND is_active = 1 ORDER BY priority",
+        (tenant_id, "invoice")
     ).fetchall()
 ```
 
 ### Encryption Helpers
 
-**Encrypt/Decrypt file data:**
 ```python
 from app.crypto import encrypt_bytes, decrypt_bytes
 
-# Encrypt
+# Encrypt file before storing
 file_data = b"File content here"
-encrypted = encrypt_bytes(file_data)
+encrypted = encrypt_bytes(file_data)   # nonce(12) + tag(16) + ciphertext
 
-# Decrypt
+# Decrypt after retrieving
 decrypted = decrypt_bytes(encrypted)
 ```
 
-**Encrypt/Decrypt text:**
+### Object Storage
+
 ```python
-from app.crypto import encrypt_text, decrypt_text
+from app.storage import put_document, get_document_object, delete_document_object
 
-# Encrypt
-text = "OCR result text"
-encrypted = encrypt_text(text)
+# Store encrypted file in MinIO/S3
+object_key = await put_document(doc_id, encrypted_bytes)
 
-# Decrypt
-decrypted = decrypt_text(encrypted)
+# Retrieve
+encrypted = await get_document_object(object_key)
+raw = decrypt_bytes(encrypted)
+
+# Delete
+await delete_document_object(object_key)
 ```
 
 ---
@@ -1098,16 +1236,30 @@ nginx -s reload
 ### Environment Setup for Production
 
 ```bash
-# Set encryption keys
+# Generate secrets
 export STORAGE_ENCRYPTION_KEY=$(openssl rand -hex 32)
 export JWT_SECRET_KEY=$(openssl rand -hex 32)
-
-# Set paths
-export TESSERACT_CMD=/usr/bin/tesseract
-export POPPLER_PATH=/usr/bin
+export DB_PASSWORD=$(openssl rand -hex 16)
+export FLOWER_PASSWORD=$(openssl rand -hex 12)
 
 # Database
-export DATABASE_PATH=/var/lib/ocr/ocr_engine.db
+export DATABASE_URL=postgresql://ocr:${DB_PASSWORD}@postgres/ocrengine
+
+# Redis
+export REDIS_URL=redis://redis:6379/0
+
+# Object Storage
+export OBJECT_STORAGE_ENABLED=1
+export AWS_ACCESS_KEY_ID=<minio-key>
+export AWS_SECRET_ACCESS_KEY=<minio-secret>
+export AWS_S3_BUCKET=ocr-documents
+
+# Storage encryption (always on in production)
+export STORAGE_ENCRYPTION_ENABLED=1
+
+# Paths
+export TESSERACT_CMD=/usr/bin/tesseract
+export POPPLER_PATH=/usr/bin
 ```
 
 ---
@@ -1136,17 +1288,27 @@ Error: Unable to convert PDF
 - Set `POPPLER_PATH` environment variable
 - Update `_POPPLER_CANDIDATES` in `server/app/ocr/engine.py`
 
-**3. Database locked:**
+**3. Redis / Celery not reachable:**
 ```
-DatabaseError: database is locked
+Kombu error: [Errno 111] Connection refused
 ```
 
 **Solution:**
-- Ensure WAL mode is enabled: `PRAGMA journal_mode=WAL`
-- Check for long-running transactions
-- Increase timeout in `get_db()` connection
+- Start Redis: `docker-compose -f docker-compose.dev.yml up -d redis`
+- Verify: `redis-cli ping` should return PONG
+- Check `REDIS_URL` environment variable
 
-**4. MFA setup issues:**
+**4. PostgreSQL connection refused:**
+```
+OperationalError: could not connect to server
+```
+
+**Solution:**
+- Start PostgreSQL: `docker-compose -f docker-compose.dev.yml up -d postgres`
+- Verify `DATABASE_URL` is set; SQLite fallback is used when unset
+- Run `alembic upgrade head` after first start
+
+**5. MFA setup issues:**
 ```
 Invalid TOTP code
 ```

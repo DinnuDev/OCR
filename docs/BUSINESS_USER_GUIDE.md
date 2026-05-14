@@ -1,7 +1,7 @@
 # OCR Engine - Business User Guide
 
-**Version:** 1.0  
-**Last Updated:** April 29, 2026  
+**Version:** 2.0  
+**Last Updated:** May 14, 2026  
 **Audience:** Business Users, Document Processors, Administrators
 
 ---
@@ -15,9 +15,10 @@
 5. [Working with Schemas](#working-with-schemas)
 6. [Creating Business Rules](#creating-business-rules)
 7. [Building Workflows](#building-workflows)
-8. [User Administration](#user-administration)
-9. [Best Practices](#best-practices)
-10. [FAQ](#faq)
+8. [Underwriting](#underwriting)
+9. [User Administration](#user-administration)
+10. [Best Practices](#best-practices)
+11. [FAQ](#faq)
 
 ---
 
@@ -64,6 +65,9 @@ OCR Engine is an intelligent document processing platform that automatically ext
 #### Step 1: Enter Credentials
 - Enter your **username** and **password**
 - Click **Sign In**
+
+**Alternatively — Single Sign-On (SSO):**
+If your organization has configured OIDC (e.g., Okta, Azure AD, Google Workspace), click **Sign in with SSO** on the login page. You will be redirected to your identity provider and returned automatically after authentication.
 
 #### Step 2: Set Up Multi-Factor Authentication (MFA)
 
@@ -247,6 +251,19 @@ Use filters to narrow results:
 1. Check the boxes next to multiple documents
 2. Click **Delete Selected**
 3. Confirm deletion
+
+### Document Version History
+
+Every time a document is re-processed with OCR, the previous result is preserved as a version record.
+
+1. Open the document in the viewer
+2. Click the **Version History** tab
+3. See all previous OCR runs:
+   - Version number
+   - Date and time
+   - Who triggered it
+4. Click any version to view its extracted text and data
+5. Click **Restore** to revert to a previous extraction result
 
 ---
 
@@ -750,6 +767,76 @@ View workflow analytics:
 
 ---
 
+## Underwriting
+
+*Note: This section applies to insurance and financial services workflows. Contact your administrator to confirm the underwriting module is configured for your organisation.*
+
+### What is the Underwriting Engine?
+
+The built-in underwriting engine automatically evaluates submitted documents and produces a risk decision — **APPROVE**, **REFER**, or **DECLINE** — with reason codes and a premium indication.
+
+### Submitting a Document for Underwriting Evaluation
+
+1. Open a processed document in the viewer
+2. Click the **Evaluate** button (Underwriting panel)
+3. Review the pre-populated submission data extracted from the OCR result
+4. Adjust any fields if needed
+5. Click **Submit for Evaluation**
+
+### Understanding the Decision
+
+| Decision | Meaning |
+|----------|--------|
+| **APPROVE** | Risk is within appetite. Premium indication is provided. |
+| **REFER** | Risk needs human underwriter review. Reason codes identify the concern. |
+| **DECLINE** | Risk is outside appetite. Decline reason codes are logged. |
+
+**Premium Indication:** The system returns an indicative premium range based on coverage limits and the calculated risk score. This is an estimate only — final pricing is set by underwriters.
+
+### Risk Score Factors
+
+The risk score (0–100) is calculated from six weighted factors:
+
+| Factor | What it measures |
+|--------|------------------|
+| **Years in Business** | Operating history of the insured |
+| **Annual Revenue / Payroll** | Size and exposure of the risk |
+| **Prior Loss Ratio** | Claims history relative to premiums paid |
+| **Coverage Limits Requested** | Size of the insurance ask |
+| **Entity Type** | LLC, Corp, Sole Proprietor, etc. |
+| **Territory / State** | Regulatory and geographic risk |
+
+### Managing Appetite Rules
+
+Administrators can configure which risks the organisation will accept:
+
+1. Go to **Admin** → **Underwriting** → **Appetite Rules**
+2. View existing rules (e.g., "Decline if loss ratio > 80%", "Refer if score < 40")
+3. Click **New Rule** to add a rule:
+   - **Rule Name:** e.g., "High-Hazard Territory Refer"
+   - **Condition:** territory = "FL" AND coverage_amount > 5000000
+   - **Action:** REFER with reason code `TERRITORY_RISK`
+4. Set **Priority** (lower = checked first)
+5. Click **Save**
+
+### Reviewing REFER Decisions
+
+When a submission receives a REFER decision:
+
+1. Go to **Underwriting** → **Refer Queue**
+2. See all submissions awaiting review
+3. Click a submission to view:
+   - Extracted fields
+   - Risk score breakdown
+   - Reason codes explaining the referral
+4. Make your decision:
+   - **Approve with conditions** — add special terms or endorsements
+   - **Decline** — provide a decline reason
+   - **Request more information** — return to submitter
+5. Your decision is logged to the audit trail
+
+---
+
 ## User Administration
 
 *Note: This section is for administrators only*
@@ -800,6 +887,19 @@ For each user or role:
    - Workflows
    - Admin Panel
 4. Click **Save**
+
+### Tenant Management
+
+*Administrators of multi-tenant deployments only.*
+
+Each tenant is a fully isolated data partition (separate documents, schemas, rules, workflows, users).
+
+1. Go to **Admin** → **Tenants**
+2. View all tenants
+3. Click **New Tenant** to onboard a new organisation:
+   - Tenant name
+   - Plan (standard / enterprise)
+4. Each user belongs to exactly one tenant; their JWT token carries the `tenant_id`
 
 ### System Settings
 
@@ -907,7 +1007,7 @@ A: Try reprocessing with higher DPI or different language settings. For poor qua
 A: Yes, click on any field in the Extracted Data tab and edit it. Changes are saved immediately.
 
 **Q: Is my data secure?**  
-A: Yes, all data is encrypted at rest and in transit. Multi-factor authentication is required. Access is logged and auditable.
+A: Yes, all document files are encrypted before storage (AES-256-GCM). The database enforces column-level encryption. Multi-factor authentication is required. Every action is logged to an immutable audit trail.
 
 **Q: Can I bulk upload documents?**  
 A: Yes, select multiple files when uploading. All files will queue and process automatically.

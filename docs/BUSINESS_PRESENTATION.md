@@ -2,8 +2,8 @@
 ## Intelligent Document Processing Platform
 
 **Presentation for Business Stakeholders**  
-**Version:** 1.0  
-**Date:** April 29, 2026
+**Version:** 2.0  
+**Date:** May 14, 2026
 
 ---
 
@@ -60,11 +60,24 @@
 🔄 **Routes** documents through approval workflows  
 📊 **Provides** real-time visibility and analytics  
 
+**🏢 Multi-Tenant Architecture**
+- Each carrier / business unit operates in a fully isolated data partition
+- Dedicated schemas, rules, and workflows per tenant
+- Single deployment serves multiple organizations securely
+
+**⚙️ Automated Underwriting Engine**
+- Built-in risk scoring, appetite-rules engine, and decision pipeline
+- `APPROVE` / `REFER` / `DECLINE` decisions with reason codes
+- Configurable appetite rules per line of business and state
+- Bureau integrations ready (LexisNexis, ISO ClaimSearch, CLUE stubs)
+
 **Technology:**
 - Advanced OCR (Optical Character Recognition)
 - Machine Learning for field extraction
 - Business Rules Engine
 - Visual Workflow Builder
+- Celery Distributed Task Queue + Redis
+- PostgreSQL + MinIO/S3 Object Storage
 
 ---
 
@@ -352,6 +365,7 @@ Approval/Denial
 - **3x faster** application processing
 - Reduced from 30 days to 10 days
 - **Automated** compliance checking (Fannie Mae/Freddie Mac guidelines)
+- **Built-in** underwriting risk scoring and appetite rules
 - **Improved** borrower experience
 - **Lower** risk of compliance violations
 
@@ -359,34 +373,40 @@ Approval/Denial
 
 ## Slide 13: Use Cases - Insurance Claims
 
-**🏥 Medical & Auto Insurance Claims Processing**
+**🏥 Commercial Insurance — End-to-End Processing**
 
-**Medical Claims:**
-- EOB (Explanation of Benefits) extraction
-- Provider invoice processing
-- Pre-authorization forms
-- Medical records parsing
-- Coding validation (ICD-10, CPT)
+**Document Types Processed:**
+- ACORD 25 / 126 / 140 forms
+- Loss runs and prior claims history
+- Policy declarations and endorsements
+- Financial statements and tax returns
+- Vehicle schedules and equipment lists
+- Inspection reports
 
-**Auto Claims:**
-- Accident reports
-- Police reports
-- Repair estimates
-- Photos and damage assessment
-- Settlement documentation
+**Built-In Underwriting Engine:**
 
-**Automated Workflows:**
-- **Claim intake** - Auto-classify claim type
-- **Validation** - Check policy coverage and limits
-- **Fraud detection** - Flag suspicious patterns
-- **Adjudication** - Route based on complexity and amount
-- **Payment** - Auto-approve qualifying claims
+```
+Submission Received
+    ↓
+OCR + Field Extraction (ACORD fields, insured info, coverage requests)
+    ↓
+Risk Scoring (6-factor weighted model: revenue, years in business,
+              loss ratio, coverage limits, entity type, territory)
+    ↓
+Appetite Rules Engine (per line of business — decline / refer overrides)
+    ↓
+Decision Engine → APPROVE / REFER / DECLINE + reason codes
+    ↓
+Premium Indication (exposure-based, multiplied by risk score)
+    ↓
+Underwriter Queue (REFER decisions only) or Bind Queue (APPROVE)
+```
 
 **Results:**
-- **60%** claims auto-adjudicated
-- **5 days** reduction in cycle time
-- **$8-12** per claim cost savings
-- **Improved** customer satisfaction (faster payouts)
+- **Straight-through processing** for clean, in-appetite risks
+- **Consistent** appetite rule enforcement across all submissions
+- **Audit-ready** decision records with reason codes
+- **Bureau-ready** integration stubs for LexisNexis, ISO ClaimSearch, CLUE
 
 ---
 
@@ -438,21 +458,22 @@ Send Welcome Package
 
 **Encryption:**
 - ✅ **In Transit:** TLS 1.3 encryption for all data transmission
-- ✅ **At Rest:** AES-256 encryption for stored documents
-- ✅ **Database:** SQLCipher encrypted database
-- ✅ **Session:** Per-session encryption keys
+- ✅ **At Rest:** AES-256-GCM column encryption (enabled by default in production)
+- ✅ **Database:** PostgreSQL 16 with AES-256 encrypted columns
+- ✅ **Session:** Per-session ECDH P-256 encryption keys (1-hour TTL)
+- ✅ **Object Storage:** Encrypt-before-store for all document files in MinIO / S3
 
 **Authentication & Access Control:**
-- ✅ **Multi-Factor Authentication (MFA)** - Required for all users
-- ✅ **Role-Based Access Control (RBAC)** - Granular permissions
-- ✅ **Single Sign-On (SSO)** - Integration ready
-- ✅ **Password Policy** - Enforced complexity and rotation
+- ✅ **Multi-Factor Authentication (MFA)** - TOTP required for all users
+- ✅ **Role-Based Access Control (RBAC)** - Granular per-route permissions
+- ✅ **Single Sign-On (SSO)** - OIDC built in (`GET /auth/sso/login`; configure via `OIDC_PROVIDER_URL`)
+- ✅ **Password Policy** - bcrypt (12 rounds), enforced via env-driven admin defaults
 
 **Audit & Compliance:**
-- ✅ **Complete Audit Trail** - Every action logged
-- ✅ **Document Retention** - Configurable retention policies
-- ✅ **User Activity Logs** - Who accessed what and when
-- ✅ **Export Capabilities** - Compliance reporting
+- ✅ **Complete Audit Trail** - Every state-mutating action logged to immutable `audit_log` table
+- ✅ **Document Version History** - Every re-processing run creates a version record
+- ✅ **User Activity Logs** - Structured JSON logs with trace IDs
+- ✅ **Rate Limiting** - Per-user JWT-keyed limits; 429 + Retry-After on breach
 
 **Compliance Standards:**
 - ✅ SOC 2 Type II ready
@@ -588,7 +609,9 @@ Send Welcome Package
 - Intuitive interface
 
 **4. Enterprise Security**
-- Bank-level encryption
+- Bank-level encryption (AES-256-GCM, enabled by default)
+- OIDC SSO built in (no integration project needed)
+- Immutable audit trail
 - SOC 2, GDPR, HIPAA compliant
 - On-premise deployment option
 
