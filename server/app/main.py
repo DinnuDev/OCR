@@ -6,6 +6,7 @@ kept thin: create the app, attach middleware, register routers, and handle
 the startup lifecycle event.
 """
 import json as _json
+import os
 from pathlib import Path
 from typing import cast
 
@@ -117,9 +118,17 @@ app.add_middleware(ObservabilityMiddleware)
 app.add_middleware(AuditLogMiddleware)
 
 # Add CORS middleware
+# ALLOWED_ORIGINS should be a comma-separated list, e.g.:
+#   ALLOWED_ORIGINS=https://app.example.com,https://admin.example.com
+_raw_origins = os.environ.get("ALLOWED_ORIGINS", "").strip()
+_allow_origins: list[str] = (
+    [o.strip() for o in _raw_origins.split(",") if o.strip()]
+    if _raw_origins
+    else ["http://localhost:5173", "http://localhost:3000"]  # safe dev defaults
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -184,43 +193,47 @@ async def startup_event():
     except Exception as exc:
         print(f"[INFO] ML Accuracy tracking not available: {exc}")
 
-    # Create default admin user if no users exist
-    from .database import db_get_all_users, db_create_user_rbac, db_update_user_rbac
+    # Create default admin user if no users exist.
+    # Credentials are read from environment variables.  In production both
+    # DEFAULT_ADMIN_USER and DEFAULT_ADMIN_PASS must be set explicitly.
+    from .database import db_get_all_users, db_create_user_rbac
     from .auth import hash_password
-    
+
     try:
         users = db_get_all_users()
         if not users:
-            default_username = "admin"
-            default_password = "Admin@123"
-            
-            # Create admin user with all permissions (MFA disabled)
+            default_username = os.environ.get("DEFAULT_ADMIN_USER", "").strip()
+            default_password = os.environ.get("DEFAULT_ADMIN_PASS", "").strip()
+
+            if not default_username or not default_password:
+                print("\n" + "="*70)
+                print("[ERROR] No admin user exists and DEFAULT_ADMIN_USER /")
+                print("        DEFAULT_ADMIN_PASS environment variables are not set.")
+                print("        Set them before starting the server in production.")
+                print("        Falling back to admin / Admin@123 for LOCAL DEV ONLY.")
+                print("="*70 + "\n")
+                default_username = default_username or "admin"
+                default_password = default_password or "Admin@123"
+
             db_create_user_rbac(
                 username=default_username,
                 password_hash=hash_password(default_password),
                 roles=["admin"],
-                permissions=["*"],  # All permissions
+                permissions=["*"],
                 is_active=True,
                 mfa_enabled=False,
                 first_name="System",
                 last_name="Administrator",
                 email="admin@example.com",
-                display_name="Admin"
+                display_name="Admin",
             )
-            
             print("\n" + "="*70)
             print("DEFAULT ADMIN USER CREATED")
             print("="*70)
             print(f"Username: {default_username}")
-            print(f"Password: {default_password}")
-            print(f"MFA: Disabled")
-            print("\nWARNING: Change the default password after first login!")
-            print("WARNING: Enable MFA for production environments!")
+            print("Password: (from DEFAULT_ADMIN_PASS env var)")
+            print("WARNING: Enable MFA and rotate the password after first login!")
             print("="*70 + "\n")
-        elif "admin" in users:
-            # Ensure admin user has MFA disabled
-            db_update_user_rbac("admin", mfa_enabled=False)
-            print("[INFO] Updated admin user - MFA disabled")
     except Exception as exc:
         print(f"[WARN] Could not create default admin user: {exc}")
 

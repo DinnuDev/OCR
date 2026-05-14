@@ -42,17 +42,31 @@ except ImportError:
 
 
 def get_user_from_request(request: Request) -> str:
-    """Extract user ID from JWT token for per-user rate limiting."""
+    """Extract user ID from JWT token for per-user rate limiting.
+
+    Uses the JWT ``sub`` claim directly so the key is stable across all worker
+    processes (Python's built-in ``hash()`` is randomized per-process and must
+    NOT be used here).
+    """
     try:
         auth = request.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
             return get_remote_address(request)
-        
-        # For authenticated endpoints, use JWT sub claim as key
-        # In production, you'd decode the JWT properly
-        # For now, use a hash of the full token to identify the user
+
         token = auth[len("Bearer "):].strip()
-        return f"user:{hash(token) % 2147483647}"  # Use hash to keep key reasonable size
+
+        # Decode without importing the full auth module at module-load time
+        # to avoid circular imports.  We only need the ``sub`` claim.
+        import jwt as pyjwt  # PyJWT
+        import os as _os
+        secret = _os.environ.get("JWT_SECRET", "")
+        if secret:
+            payload = pyjwt.decode(token, secret, algorithms=["HS256"])
+            sub = payload.get("sub") or payload.get("username", "")
+            if sub:
+                return f"user:{sub}"
+        # If secret is unavailable fall back to IP so we don't break
+        return get_remote_address(request)
     except Exception:
         return get_remote_address(request)
 
