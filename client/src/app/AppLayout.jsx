@@ -670,7 +670,7 @@ export default function AppLayout() {
       })
       .catch(() => {});
 
-  }, [token]);
+  }, [token, setTheme]);
 
   const saveCollapsed = useCallback((next) => {
     setCollapsed(next);

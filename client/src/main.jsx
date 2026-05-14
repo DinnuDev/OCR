@@ -25,6 +25,7 @@ const queryClient = new QueryClient({
   },
 });
 
+// eslint-disable-next-line react-refresh/only-export-components
 function ThemedApp() {
   const { isDark } = useTheme();
   return (

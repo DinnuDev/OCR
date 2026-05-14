@@ -255,6 +255,7 @@ function RuleEditor({ rule, defaultDocType, schemas, onSaved, onCancel }) {
       form.setFieldsValue({ priority: 100, is_active: true, document_type: defaultDocType || undefined });
       setConditions({ all: [{ field: "", operator: "==", value: "" }] });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rule?.id]);
 
   const save = async () => {

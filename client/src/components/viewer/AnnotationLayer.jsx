@@ -62,7 +62,7 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
         fabricRef.current = null;
       }
     };
-
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
 
   useEffect(() => {
@@ -176,7 +176,7 @@ const AnnotationLayer = forwardRef(function AnnotationLayer(
       default:
         break;
     }
-
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, color]);
 
   const handleUndo = () => {

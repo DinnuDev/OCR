@@ -12,6 +12,10 @@ export async function getAuthStatus() {
   return _handleResponse(await fetch(`${API_BASE}/auth/status`));
 }
 
+export async function getSsoProviders() {
+  return _handleResponse(await fetch(`${API_BASE}/auth/sso/providers`));
+}
+
 export async function initialSetup(username, password) {
   return _handleResponse(
     await fetch(`${API_BASE}/auth/setup`, {
@@ -75,8 +79,7 @@ export async function logout() {
       method: "POST",
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-  } catch {
-
+  } catch { /* best-effort logout — ignore network errors */
   }
 }
 

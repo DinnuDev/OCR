@@ -7,6 +7,12 @@ export default [
   {
     ignores: ['dist', 'node_modules'],
   },
+  {
+    files: ['src/tests/**/*.{js,jsx}', 'src/**/*.test.{js,jsx}', 'src/**/setup.js'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+    },
+  },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],

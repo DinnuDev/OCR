@@ -34,6 +34,26 @@ from app.database import (
 from app.ocr import check_tesseract_installed, run_ocr
 
 _POLL_INTERVAL: int = int(os.environ.get("WORKER_POLL_INTERVAL", "5"))
+# Set WORKER_STANDALONE=1 to keep this polling worker running even when a
+# Celery broker (Redis) is reachable. By default, if the broker is reachable
+# this worker exits immediately so that only the Celery workers process jobs,
+# avoiding the dual-processing race condition.
+_WORKER_STANDALONE: bool = os.environ.get("WORKER_STANDALONE", "0") == "1"
+
+
+def _celery_broker_reachable() -> bool:
+    """Return True if the Celery/Redis broker responds to a PING."""
+    try:
+        import redis as _redis  # type: ignore[import]
+        url = (
+            os.environ.get("CELERY_BROKER_URL")
+            or os.environ.get("REDIS_URL")
+            or "redis://localhost:6379/0"
+        )
+        _redis.from_url(url, socket_connect_timeout=2, socket_timeout=2).ping()
+        return True
+    except Exception:
+        return False
 
 
 def _run_auto_indexing(doc_id: str, ocr_text: str) -> None:
@@ -153,7 +173,21 @@ def _process_one(job_id: str, doc_id: str, lang: str) -> None:
         # Don't fail the whole job - OCR is already complete
 
 def run_worker() -> None:
-    """Poll for OCR jobs indefinitely."""
+    """Poll for OCR jobs indefinitely.
+
+    Self-disables when a Celery broker is reachable (unless WORKER_STANDALONE=1),
+    preventing the dual-processing race where both this worker and a Celery worker
+    could claim and process the same job.
+    """
+    # ── Guard: don't run alongside Celery workers ────────────────────────────
+    if not _WORKER_STANDALONE and _celery_broker_reachable():
+        print(
+            "[WORKER] Celery broker is reachable — Celery workers will handle OCR jobs.\n"
+            "         Set WORKER_STANDALONE=1 to force polling mode (not recommended in production).\n"
+            "         Exiting polling worker."
+        )
+        return
+
     if not check_tesseract_installed():
         print("[WORKER] WARNING: Tesseract not found — OCR will fail.")
     else:

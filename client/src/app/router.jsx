@@ -18,9 +18,11 @@ import AccuracyDashboard from "../pages/accuracy-dashboard/AccuracyDashboard.jsx
 import TrainingStudio from "../pages/training/TrainingStudio.jsx";
 import AdminPanel from "../pages/admin-panel/AdminPanel.jsx";
 import NoAccess from "../pages/no-access/NoAccess.jsx";
+import SSOCallback from "../pages/sso-callback/SSOCallback.jsx";
 import AppLayout from "./AppLayout.jsx";
 import { ROUTES } from "../constants/routes.js";
 
+// eslint-disable-next-line react-refresh/only-export-components
 function AuthGuard() {
   const { token, loading } = useAuth();
   if (loading) return <Spin fullscreen description="Authenticating…" />;
@@ -29,10 +31,11 @@ function AuthGuard() {
 }
 
 export const router = createBrowserRouter([
-  { path: ROUTES.LOGIN,      element: <Login /> },
-  { path: ROUTES.REGISTER,   element: <Register /> },
-  { path: ROUTES.MFA_SETUP,  element: <MFASetup /> },
-  { path: ROUTES.MFA_VERIFY, element: <MFAVerify /> },
+  { path: ROUTES.LOGIN,        element: <Login /> },
+  { path: ROUTES.REGISTER,     element: <Register /> },
+  { path: ROUTES.MFA_SETUP,    element: <MFASetup /> },
+  { path: ROUTES.MFA_VERIFY,   element: <MFAVerify /> },
+  { path: ROUTES.SSO_CALLBACK, element: <SSOCallback /> },
   {
     element: <AuthGuard />,
     children: [

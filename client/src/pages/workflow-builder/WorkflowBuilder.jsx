@@ -78,10 +78,6 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import { WORKFLOWS } from "../../constants/labels.js";
 import "./WorkflowBuilder.css";
 
-/** Read a CSS custom property defined in WorkflowBuilder.css at runtime. */
-const cssVar = (name) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
 const { Title, Text } = Typography;
 const { Option } = Select;
 const { TabPane } = Tabs;
@@ -364,7 +360,7 @@ function xmlToDefinition(xmlStr) {
     const em  = el.getAttribute("eval_mode");         if (em)  n.eval_mode         = em;
     const cs  = el.getAttribute("conflict_strategy"); if (cs)  n.conflict_strategy = cs;
     const condEl = el.querySelector("condition");
-    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch {} }
+    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch { /* invalid JSON — skip condition */ } }
     const actEl  = el.querySelector("action");
     if (actEl) {
       n.action = { type: actEl.getAttribute("type") || "log" };
@@ -447,6 +443,7 @@ export default function WorkflowBuilder() {
   useEffect(() => {
     loadWorkflows();
     loadRules();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadWorkflows = async () => {
@@ -478,8 +475,8 @@ export default function WorkflowBuilder() {
       const results = await Promise.all(seeders.map((fn) => fn()));
       const fresh = results.filter((r) => r.created).map((r) => r.workflow);
       if (fresh.length) setWorkflows((prev) => [...fresh, ...prev]);
-    } catch {
-      } finally {
+    } catch { /* seeding failures are non-fatal */
+    } finally {
       setSeedingGse(false);
     }
   };
@@ -551,7 +548,7 @@ export default function WorkflowBuilder() {
     );
     setRfNodes(n);
     setRfEdges(e);
-  }, [activeWf, rules, openNodeEditor]);
+  }, [activeWf, rules, openNodeEditor, setRfNodes, setRfEdges]);
 
   const saveNodeEdit = () => {
     nodeForm.validateFields().then((vals) => {
@@ -620,7 +617,7 @@ export default function WorkflowBuilder() {
       ...prev,
       definition: { ...prev.definition, edges: [...(prev.definition?.edges || []), newEdge] },
     }));
-  }, []);
+  }, [setRfEdges]);
 
   const onNodeDragStop = useCallback((_, node) => {
     setActiveWf((prev) => ({

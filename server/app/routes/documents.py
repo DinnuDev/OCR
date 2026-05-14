@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
 from fastapi.responses import Response
 
@@ -23,13 +23,17 @@ from ..database import (
     db_delete_document,
     db_enqueue_job,
     db_get_document,
+    db_get_document_version,
+    db_get_document_versions,
     db_get_file_data,
     db_insert_document,
     db_list_documents,
+    db_update_document,
 )
-from ..storage import format_file_size
+from ..storage import format_file_size, put_document, get_document as get_document_object, delete_document_object, is_object_storage_enabled
 from ..tasks import run_ocr_task
 from ..rate_limiter import limiter
+from ..tenants import require_tenant_id
 
 router = APIRouter()
 
@@ -40,6 +44,7 @@ async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     process_ocr: bool = Query(True),
+    tenant_id: str = Depends(require_tenant_id),
 ):
     """
     Upload a document and store it in the encrypted database.
@@ -72,7 +77,12 @@ async def upload_file(
     file_size = len(raw)
     status = "processing" if process_ocr else "pending"
 
-    # Store file encrypted in database
+    encrypted = encrypt_bytes(raw)
+
+    # Store in object storage if enabled; fall back to DB blob.
+    storage_key = put_document(file_id, encrypted)
+    blob_for_db = None if storage_key else encrypted
+
     db_insert_document(
         file_id,
         file.filename,
@@ -83,8 +93,11 @@ async def upload_file(
         status,
         datetime.utcnow().isoformat() + "Z",
         "eng",
-        encrypt_bytes(raw),
+        blob_for_db,
+        tenant_id,
     )
+    if storage_key:
+        db_update_document(file_id, storage_key=storage_key)
 
     # Enqueue OCR task with Celery if requested
     if process_ocr:
@@ -104,17 +117,24 @@ async def upload_file(
 
 @router.get("/documents")
 @limiter.limit("100/minute")
-async def list_documents(request: Request):
+async def list_documents(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Return all uploaded documents with their metadata. Rate limited to 100/minute."""
-    docs = db_list_documents()
+    docs = db_list_documents(tenant_id)
     return {"documents": docs, "total": len(docs)}
 
 
 @router.get("/document/{doc_id}")
 @limiter.limit("100/minute")
-async def get_document(request: Request, doc_id: str):
+async def get_document(
+    request: Request,
+    doc_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Return metadata for a single document. Rate limited to 100/minute."""
-    doc = db_get_document(doc_id)
+    doc = db_get_document(doc_id, tenant_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return doc
@@ -122,17 +142,26 @@ async def get_document(request: Request, doc_id: str):
 
 @router.get("/file/{doc_id}")
 @limiter.limit("100/minute")
-async def get_file(request: Request, doc_id: str):
+async def get_file(
+    request: Request,
+    doc_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Serve the original uploaded file (decrypted from DB storage). Rate limited to 100/minute."""
-    doc = db_get_document(doc_id)
+    doc = db_get_document(doc_id, tenant_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    file_data = db_get_file_data(doc_id)
-    if file_data is None:
-        raise HTTPException(status_code=404, detail="File data not found in database")
+    # Try object storage first, then DB blob.
+    storage_key = doc.get("storage_key") or ""
+    if storage_key:
+        raw = decrypt_bytes(get_document_object(storage_key))
+    else:
+        file_data = db_get_file_data(doc_id, tenant_id)
+        if file_data is None:
+            raise HTTPException(status_code=404, detail="File data not found in database")
+        raw = decrypt_bytes(file_data)
 
-    raw = decrypt_bytes(file_data)
     return Response(
         content=raw,
         media_type=doc.get("mime_type") or "application/octet-stream",
@@ -142,11 +171,50 @@ async def get_file(request: Request, doc_id: str):
 
 @router.delete("/document/{doc_id}")
 @limiter.limit("20/minute")
-async def delete_document(request: Request, doc_id: str):
+async def delete_document(
+    request: Request,
+    doc_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Delete a document and all its data from the database. Rate limited to 20/minute."""
-    doc = db_get_document(doc_id)
+    doc = db_get_document(doc_id, tenant_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
-    db_delete_document(doc_id)
+    # Remove from object store if stored there.
+    delete_document_object(doc.get("storage_key") or "")
+    db_delete_document(doc_id, tenant_id)
     return {"message": "Document deleted successfully"}
+
+
+@router.get("/documents/{doc_id}/versions")
+@limiter.limit("100/minute")
+async def list_document_versions(
+    request: Request,
+    doc_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    """Return the full version history for a document (OCR run list, newest first)."""
+    doc = db_get_document(doc_id, tenant_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    versions = db_get_document_versions(doc_id, tenant_id)
+    return {"document_id": doc_id, "versions": versions, "total": len(versions)}
+
+
+@router.get("/documents/{doc_id}/versions/{version_num}")
+@limiter.limit("100/minute")
+async def get_document_version(
+    request: Request,
+    doc_id: str,
+    version_num: int,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    """Return one historical OCR version including the decrypted text."""
+    doc = db_get_document(doc_id, tenant_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    version = db_get_document_version(doc_id, version_num, tenant_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail=f"Version {version_num} not found")
+    return version
 

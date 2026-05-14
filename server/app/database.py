@@ -29,7 +29,6 @@ Background processing
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 import re
@@ -43,11 +42,8 @@ from typing import Optional
 
 from .config import DATA_DIR
 from .crypto import (
-    decrypt_bytes,
     decrypt_text,
-    encrypt_bytes,
     encrypt_text,
-    get_storage_key,
 )
 
 # Always use standard SQLite (no file-level encryption for portability)
@@ -63,16 +59,16 @@ _USE_POSTGRES: bool = DATABASE_URL.startswith(("postgresql://", "postgres://"))
 
 if _USE_POSTGRES:
     try:
-        import psycopg2
-        import psycopg2.pool
-        import psycopg2.extras
+        import psycopg2  # type: ignore[import-not-found]
+        import psycopg2.pool  # type: ignore[import-not-found]
+        import psycopg2.extras  # type: ignore[import-not-found]
     except ImportError as _pg_err:
         raise ImportError(
             "DATABASE_URL points to PostgreSQL but psycopg2 is not installed. "
             "Add psycopg2-binary to requirements.txt."
         ) from _pg_err
 
-    _pg_pool: Optional[object] = None
+    _pg_pool: Optional["psycopg2.pool.ThreadedConnectionPool"] = None
     _pg_pool_lock = threading.Lock()
 
     def _get_pg_pool():
@@ -114,7 +110,7 @@ class _PgCursorWrapper:
     """Wraps a psycopg2 DictCursor to present a sqlite3-cursor-compatible interface."""
 
     def __init__(self, raw_conn):
-        self._cur = raw_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
+        self._cur = raw_conn.cursor(cursor_factory=psycopg2.extras.DictCursor)  # type: ignore[possibly-unbound]
 
     def execute(self, sql: str, params=None) -> "_PgCursorWrapper":
         self._cur.execute(
@@ -209,7 +205,7 @@ def get_db():
             conn.row_factory = _sqlite_impl.Row  # type: ignore
             yield conn
             conn.commit()
-        except Exception as e:
+        except Exception:
             conn.rollback()
             raise
         finally:
@@ -219,8 +215,18 @@ def get_db():
                 pass
 
 _DDL = """
+CREATE TABLE IF NOT EXISTS tenants (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    slug       TEXT NOT NULL UNIQUE,
+    plan       TEXT NOT NULL DEFAULT 'free',
+    is_active  INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS documents (
     id           TEXT PRIMARY KEY,
+    tenant_id    TEXT NOT NULL DEFAULT 'default',
     name         TEXT NOT NULL,
     doc_type     TEXT NOT NULL DEFAULT '',
     mime_type    TEXT NOT NULL DEFAULT '',
@@ -229,6 +235,7 @@ CREATE TABLE IF NOT EXISTS documents (
     status       TEXT NOT NULL DEFAULT 'pending',
     uploaded_at  TEXT NOT NULL,
     lang         TEXT NOT NULL DEFAULT 'eng',
+    storage_key  TEXT NOT NULL DEFAULT '',
     file_data    BLOB,
     ocr_text     BLOB,
     extract_data TEXT,
@@ -236,13 +243,16 @@ CREATE TABLE IF NOT EXISTS documents (
 );
 
 CREATE TABLE IF NOT EXISTS schemas (
-    doc_type    TEXT PRIMARY KEY,
+    doc_type    TEXT NOT NULL,
+    tenant_id   TEXT NOT NULL DEFAULT 'default',
     schema_data TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, doc_type)
 );
 
 CREATE TABLE IF NOT EXISTS ocr_jobs (
     id           TEXT PRIMARY KEY,
+    tenant_id    TEXT NOT NULL DEFAULT 'default',
     document_id  TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     status       TEXT NOT NULL DEFAULT 'queued',
     lang         TEXT NOT NULL DEFAULT 'eng',
@@ -254,6 +264,7 @@ CREATE TABLE IF NOT EXISTS ocr_jobs (
 
 CREATE TABLE IF NOT EXISTS users (
     username      TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL DEFAULT 'default',
     password_hash TEXT NOT NULL,
     totp_secret   TEXT,
     mfa_confirmed INTEGER NOT NULL DEFAULT 0,
@@ -263,6 +274,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS rules (
     id            TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL DEFAULT 'default',
     name          TEXT NOT NULL,
     document_type TEXT NOT NULL,
     conditions    TEXT NOT NULL,
@@ -280,6 +292,7 @@ CREATE INDEX IF NOT EXISTS idx_rules_active   ON rules(is_active);
 
 CREATE TABLE IF NOT EXISTS workflows (
     id            TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL DEFAULT 'default',
     name          TEXT NOT NULL,
     document_type TEXT NOT NULL DEFAULT '',
     definition    TEXT NOT NULL DEFAULT '{}',
@@ -291,6 +304,7 @@ CREATE TABLE IF NOT EXISTS workflows (
 
 CREATE TABLE IF NOT EXISTS workflow_executions (
     id              TEXT PRIMARY KEY,
+    tenant_id       TEXT NOT NULL DEFAULT 'default',
     workflow_id     TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
     status          TEXT NOT NULL DEFAULT 'pending',
     current_node    TEXT,
@@ -308,6 +322,7 @@ CREATE INDEX IF NOT EXISTS idx_wfex_status    ON workflow_executions(status);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id          TEXT PRIMARY KEY,
+    tenant_id   TEXT NOT NULL DEFAULT 'default',
     username    TEXT NOT NULL,
     type        TEXT NOT NULL DEFAULT 'info',
     title       TEXT NOT NULL,
@@ -320,15 +335,28 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 CREATE INDEX IF NOT EXISTS idx_notif_user    ON notifications(username);
 CREATE INDEX IF NOT EXISTS idx_notif_unread  ON notifications(username, is_read);
+
+CREATE TABLE IF NOT EXISTS document_versions (
+    id            TEXT PRIMARY KEY,
+    tenant_id     TEXT NOT NULL DEFAULT 'default',
+    document_id   TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version_num   INTEGER NOT NULL,
+    created_at    TEXT NOT NULL,
+    created_by    TEXT NOT NULL DEFAULT 'system',
+    ocr_text      BLOB,
+    extract_data  TEXT,
+    change_reason TEXT NOT NULL DEFAULT 'ocr_result'
+);
+
+CREATE INDEX IF NOT EXISTS idx_docver_doc    ON document_versions(document_id);
 """
 
 # PostgreSQL DDL: identical to _DDL but uses BYTEA for binary columns.
-_DDL_PG: str = _DDL.replace(
-    "    file_data    BLOB,",
-    "    file_data    BYTEA,",
-).replace(
-    "    ocr_text     BLOB,",
-    "    ocr_text     BYTEA,",
+_DDL_PG: str = (
+    _DDL
+    .replace("    file_data    BLOB,", "    file_data    BYTEA,")
+    .replace("    ocr_text     BLOB,", "    ocr_text     BYTEA,")
+    .replace("    ocr_text      BLOB,", "    ocr_text      BYTEA,")
 )
 
 
@@ -354,6 +382,57 @@ def _safe_add_column(sql: str) -> None:
                 conn.execute(sql)
             except Exception:
                 pass  # column already exists
+
+
+def _migrate_schemas_to_tenant() -> None:
+    """Migrate schemas table from single-column PK to composite (tenant_id, doc_type).
+
+    Idempotent: if tenant_id column already exists the function returns immediately.
+    """
+    if _USE_POSTGRES:
+        _safe_add_column(
+            "ALTER TABLE schemas ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default'"
+        )
+        # Attempt to change the PK to (tenant_id, doc_type).  Wrapped in a
+        # DO $$ block so a failure (e.g. PK already composite) is silently ignored.
+        pool = _get_pg_pool()
+        raw = pool.getconn()
+        try:
+            raw.autocommit = True
+            cur = raw.cursor()
+            cur.execute("""
+                DO $$
+                BEGIN
+                    ALTER TABLE schemas DROP CONSTRAINT IF EXISTS schemas_pkey;
+                    ALTER TABLE schemas ADD PRIMARY KEY (tenant_id, doc_type);
+                EXCEPTION WHEN others THEN NULL;
+                END $$;
+            """)
+        except Exception as _exc:
+            print(f"[DB] Warning: schemas PK migration failed: {_exc}")
+        finally:
+            raw.autocommit = False
+            pool.putconn(raw)
+    else:
+        # SQLite: recreate the table with composite PK if tenant_id is absent.
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM pragma_table_info('schemas') WHERE name='tenant_id'"
+            ).fetchone()
+            if row[0] == 0:
+                conn.executescript("""
+                    CREATE TABLE schemas_v2 (
+                        doc_type    TEXT NOT NULL,
+                        tenant_id   TEXT NOT NULL DEFAULT 'default',
+                        schema_data TEXT NOT NULL,
+                        updated_at  TEXT NOT NULL,
+                        PRIMARY KEY (tenant_id, doc_type)
+                    );
+                    INSERT OR IGNORE INTO schemas_v2
+                        SELECT doc_type, 'default', schema_data, updated_at FROM schemas;
+                    DROP TABLE schemas;
+                    ALTER TABLE schemas_v2 RENAME TO schemas;
+                """)
 
 
 def init_db() -> None:
@@ -438,11 +517,62 @@ def init_db() -> None:
             "INSERT OR IGNORE INTO system_settings (key, value) VALUES ('mfa_enabled', 'true')"
         )
 
+    # Document versions table — safe migration for existing DBs
+    _doc_versions_ddl = """
+        CREATE TABLE IF NOT EXISTS document_versions (
+            id            TEXT PRIMARY KEY,
+            document_id   TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            version_num   INTEGER NOT NULL,
+            created_at    TEXT NOT NULL,
+            created_by    TEXT NOT NULL DEFAULT 'system',
+            ocr_text      BLOB,
+            extract_data  TEXT,
+            change_reason TEXT NOT NULL DEFAULT 'ocr_result'
+        );
+        CREATE INDEX IF NOT EXISTS idx_docver_doc ON document_versions(document_id);
+    """
+    if _USE_POSTGRES:
+        _doc_versions_ddl = _doc_versions_ddl.replace("    ocr_text      BLOB,", "    ocr_text      BYTEA,")
+    with get_db() as conn:
+        conn.executescript(_doc_versions_ddl)
+
+    # ── Multi-tenancy migrations ───────────────────────────────────────────────
+    # Add tenant_id column to all data tables (idempotent via _safe_add_column).
+    for _tbl, _col in [
+        ("documents",           "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("users",               "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("rules",               "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("workflows",           "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("workflow_executions", "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("notifications",       "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("document_versions",   "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+        ("ocr_jobs",            "tenant_id TEXT NOT NULL DEFAULT 'default'"),
+    ]:
+        _safe_add_column(f"ALTER TABLE {_tbl} ADD COLUMN {_col}")
+
+    # Object storage — add storage_key column to documents (idempotent).
+    _safe_add_column("ALTER TABLE documents ADD COLUMN storage_key TEXT NOT NULL DEFAULT ''")
+
+    # Migrate schemas table to composite PK (tenant_id, doc_type).
+    _migrate_schemas_to_tenant()
+
+    # Tenant-scoped indices (safe to re-run; IF NOT EXISTS is idempotent).
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE INDEX IF NOT EXISTS idx_docs_tenant   ON documents(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_rules_tenant  ON rules(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_wf_tenant     ON workflows(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_notif_tenant  ON notifications(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_users_tenant  ON users(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_wfex_tenant   ON workflow_executions(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_docver_tenant ON document_versions(tenant_id);
+        """)
+
     _migrate_legacy_data()
 
 def _migrate_legacy_data() -> None:
     """One-time import of existing JSON/file-system data into the new DB."""
-    from .config import RESULT_DIR, UPLOAD_DIR, METADATA_FILE
+    from .config import RESULT_DIR, METADATA_FILE
     from .crypto import decrypt_json
 
     with get_db() as conn:
@@ -556,12 +686,12 @@ def _migrate_legacy_data() -> None:
             if rules_file.exists():
                 try:
                     import json as _json
+                    import uuid as _uuid
                     rules_data = _json.loads(rules_file.read_text(encoding="utf-8"))
                     count = 0
                     for doc_type, rules_list in rules_data.items():
                         for rule in rules_list:
-                            import uuid
-                            rule_id = str(uuid.uuid4())
+                            rule_id = str(_uuid.uuid4())
                             conn.execute(
                                 """INSERT OR IGNORE INTO rules 
                                    (id, name, document_type, priority, conditions, actions, 
@@ -594,11 +724,11 @@ def _migrate_legacy_data() -> None:
             if workflows_file.exists():
                 try:
                     import json as _json
+                    import uuid as _uuid
                     workflows_data = _json.loads(workflows_file.read_text(encoding="utf-8"))
                     count = 0
                     for wf_key, wf_def in workflows_data.items():
-                        import uuid
-                        wf_id = str(uuid.uuid4())
+                        wf_id = str(_uuid.uuid4())
                         conn.execute(
                             """INSERT OR IGNORE INTO workflows 
                                (id, name, document_type, definition, is_active, version, created_at, updated_at)
@@ -690,7 +820,7 @@ def db_set_user_preferences(username: str, prefs: dict) -> None:
             "UPDATE users SET preferences=? WHERE username=?",
             [json.dumps(prefs), username],
         )
-    print(f"[DB] Preferences saved successfully", file=sys.stderr)
+    print("[DB] Preferences saved successfully", file=sys.stderr)
 
 
 # ── System Settings ───────────────────────────────────────────────────────────
@@ -742,51 +872,144 @@ def db_insert_document(
     uploaded_at: str,
     lang: str,
     encrypted_file_data: bytes,
+    tenant_id: str = "default",
 ) -> None:
     with get_db() as conn:
         conn.execute(
             """INSERT INTO documents
-               (id, name, doc_type, mime_type, size_bytes, size_display,
+               (id, tenant_id, name, doc_type, mime_type, size_bytes, size_display,
                 status, uploaded_at, lang, file_data)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
-            [doc_id, name, doc_type, mime_type, size_bytes, size_display,
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            [doc_id, tenant_id, name, doc_type, mime_type, size_bytes, size_display,
              status, uploaded_at, lang, encrypted_file_data],
         )
 
-def db_get_document(doc_id: str) -> Optional[dict]:
+def db_get_document(doc_id: str, tenant_id: str = "default") -> Optional[dict]:
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM documents WHERE id=?", [doc_id]).fetchone()
+        row = conn.execute(
+            "SELECT * FROM documents WHERE id=? AND tenant_id=?",
+            [doc_id, tenant_id],
+        ).fetchone()
     return _row_to_doc(row) if row else None
 
-def db_list_documents() -> list:
+def db_list_documents(tenant_id: str = "default") -> list:
     with get_db() as conn:
-        rows = conn.execute("SELECT * FROM documents ORDER BY uploaded_at DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM documents WHERE tenant_id=? ORDER BY uploaded_at DESC",
+            [tenant_id],
+        ).fetchall()
     return [_row_to_doc(r) for r in rows]
 
-def db_update_document(doc_id: str, **fields) -> None:
+def db_update_document(doc_id: str, tenant_id: str = "default", **fields) -> None:
     """Update arbitrary columns on a document row."""
     if not fields:
         return
     set_clause = ", ".join(f"{k}=?" for k in fields)
-    values = list(fields.values()) + [doc_id]
+    values = list(fields.values()) + [doc_id, tenant_id]
     with get_db() as conn:
-        conn.execute(f"UPDATE documents SET {set_clause} WHERE id=?", values)
+        conn.execute(f"UPDATE documents SET {set_clause} WHERE id=? AND tenant_id=?", values)
 
-def db_delete_document(doc_id: str) -> None:
+def db_delete_document(doc_id: str, tenant_id: str = "default") -> None:
     with get_db() as conn:
-        conn.execute("DELETE FROM documents WHERE id=?", [doc_id])
+        conn.execute("DELETE FROM documents WHERE id=? AND tenant_id=?", [doc_id, tenant_id])
 
-def db_get_file_data(doc_id: str) -> Optional[bytes]:
+def db_get_file_data(doc_id: str, tenant_id: str = "default") -> Optional[bytes]:
     """Return the encrypted file BLOB (or None if not stored)."""
     with get_db() as conn:
-        row = conn.execute("SELECT file_data FROM documents WHERE id=?", [doc_id]).fetchone()
+        row = conn.execute(
+            "SELECT file_data FROM documents WHERE id=? AND tenant_id=?",
+            [doc_id, tenant_id],
+        ).fetchone()
     return bytes(row["file_data"]) if row and row["file_data"] else None
 
-def db_get_ocr_blob(doc_id: str) -> Optional[bytes]:
+def db_get_ocr_blob(doc_id: str, tenant_id: str = "default") -> Optional[bytes]:
     """Return the encrypted OCR BLOB (or None)."""
     with get_db() as conn:
-        row = conn.execute("SELECT ocr_text FROM documents WHERE id=?", [doc_id]).fetchone()
+        row = conn.execute(
+            "SELECT ocr_text FROM documents WHERE id=? AND tenant_id=?",
+            [doc_id, tenant_id],
+        ).fetchone()
     return bytes(row["ocr_text"]) if row and row["ocr_text"] else None
+
+def db_insert_document_version(
+    doc_id: str,
+    encrypted_ocr: Optional[bytes] = None,
+    extract_data: Optional[str] = None,
+    created_by: str = "system",
+    change_reason: str = "ocr_result",
+    tenant_id: str = "default",
+) -> str:
+    """Append a new immutable version entry every time OCR results change.
+
+    Returns the new version_id.
+    """
+    version_id = str(uuid.uuid4())
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(version_num), 0) FROM document_versions WHERE document_id=?",
+            [doc_id],
+        ).fetchone()
+        next_ver = (row[0] if row else 0) + 1
+        conn.execute(
+            """INSERT INTO document_versions
+               (id, tenant_id, document_id, version_num, created_at, created_by,
+                ocr_text, extract_data, change_reason)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            [version_id, tenant_id, doc_id, next_ver, _now(),
+             created_by, encrypted_ocr, extract_data, change_reason],
+        )
+    return version_id
+
+
+def db_get_document_versions(doc_id: str, tenant_id: str = "default") -> list:
+    """Return the version history for a document (newest first, without blob payload)."""
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT id, document_id, version_num, created_at, created_by, extract_data, change_reason "
+            "FROM document_versions WHERE document_id=? AND tenant_id=? ORDER BY version_num DESC",
+            [doc_id, tenant_id],
+        ).fetchall()
+    return [
+        {
+            "id":           r["id"],
+            "document_id":  r["document_id"],
+            "version_num":  r["version_num"],
+            "created_at":   r["created_at"],
+            "created_by":   r["created_by"],
+            "extract_data": json.loads(r["extract_data"]) if r["extract_data"] else None,
+            "change_reason":r["change_reason"],
+        }
+        for r in rows
+    ]
+
+
+def db_get_document_version(doc_id: str, version_num: int, tenant_id: str = "default") -> Optional[dict]:
+    """Return one version including the decrypted OCR text."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM document_versions WHERE document_id=? AND version_num=? AND tenant_id=?",
+            [doc_id, version_num, tenant_id],
+        ).fetchone()
+    if not row:
+        return None
+    ocr_text_plain: Optional[str] = None
+    if row["ocr_text"]:
+        try:
+            from .crypto import decrypt_text as _dt
+            ocr_text_plain = _dt(bytes(row["ocr_text"]))
+        except Exception:
+            ocr_text_plain = None
+    return {
+        "id":           row["id"],
+        "document_id":  row["document_id"],
+        "version_num":  row["version_num"],
+        "created_at":   row["created_at"],
+        "created_by":   row["created_by"],
+        "ocr_text":     ocr_text_plain,
+        "extract_data": json.loads(row["extract_data"]) if row["extract_data"] else None,
+        "change_reason":row["change_reason"],
+    }
+
 
 def db_set_ocr_result(doc_id: str, encrypted_ocr: bytes, status: str = "completed") -> None:
     with get_db() as conn:
@@ -794,6 +1017,8 @@ def db_set_ocr_result(doc_id: str, encrypted_ocr: bytes, status: str = "complete
             "UPDATE documents SET ocr_text=?, status=?, error=NULL WHERE id=?",
             [encrypted_ocr, status, doc_id],
         )
+    # Append an immutable version entry so every OCR run is auditable
+    db_insert_document_version(doc_id, encrypted_ocr=encrypted_ocr, change_reason="ocr_result")
 
 def db_set_document_failed(doc_id: str, error: str) -> None:
     with get_db() as conn:
@@ -844,10 +1069,13 @@ def db_fail_job(job_id: str, error: str) -> None:
             [_now(), error, job_id],
         )
 
-def db_get_all_schemas() -> dict:
+def db_get_all_schemas(tenant_id: str = "default") -> dict:
     """Return {doc_type: schema_dict} for all stored schemas."""
     with get_db() as conn:
-        rows = conn.execute("SELECT doc_type, schema_data FROM schemas").fetchall()
+        rows = conn.execute(
+            "SELECT doc_type, schema_data FROM schemas WHERE tenant_id=?",
+            [tenant_id],
+        ).fetchall()
     result: dict = {}
     for row in rows:
         try:
@@ -856,30 +1084,34 @@ def db_get_all_schemas() -> dict:
             pass
     return result
 
-def db_upsert_schema(doc_type: str, schema_json: str) -> None:
+def db_upsert_schema(doc_type: str, schema_json: str, tenant_id: str = "default") -> None:
     with get_db() as conn:
         conn.execute(
-            """INSERT INTO schemas (doc_type, schema_data, updated_at) VALUES (?,?,?)
-               ON CONFLICT(doc_type) DO UPDATE SET
+            """INSERT INTO schemas (doc_type, tenant_id, schema_data, updated_at) VALUES (?,?,?,?)
+               ON CONFLICT(tenant_id, doc_type) DO UPDATE SET
                    schema_data = excluded.schema_data,
                    updated_at  = excluded.updated_at""",
-            [doc_type, schema_json, _now()],
+            [doc_type, tenant_id, schema_json, _now()],
         )
 
-def db_delete_schema(doc_type: str) -> bool:
+def db_delete_schema(doc_type: str, tenant_id: str = "default") -> bool:
     with get_db() as conn:
-        cur = conn.execute("DELETE FROM schemas WHERE doc_type=?", [doc_type])
+        cur = conn.execute(
+            "DELETE FROM schemas WHERE doc_type=? AND tenant_id=?",
+            [doc_type, tenant_id],
+        )
     return cur.rowcount > 0
 
 def db_get_rules(
     document_type: Optional[str] = None,
     active_only: bool = False,
+    tenant_id: str = "default",
 ) -> list:
     """Return a list of rule dicts, optionally filtered by doc_type and status.
     Only returns non-deleted rules (deleted_at IS NULL).
     """
-    query = "SELECT * FROM rules WHERE deleted_at IS NULL"
-    params: list = []
+    query = "SELECT * FROM rules WHERE deleted_at IS NULL AND tenant_id=?"
+    params: list = [tenant_id]
     if document_type:
         query += " AND document_type=?"
         params.append(document_type)
@@ -892,10 +1124,11 @@ def db_get_rules(
 
 def db_get_deleted_rules(
     document_type: Optional[str] = None,
+    tenant_id: str = "default",
 ) -> list:
     """Return rules that have been soft-deleted (in the recycle bin)."""
-    query = "SELECT * FROM rules WHERE deleted_at IS NOT NULL"
-    params: list = []
+    query = "SELECT * FROM rules WHERE deleted_at IS NOT NULL AND tenant_id=?"
+    params: list = [tenant_id]
     if document_type:
         query += " AND document_type=?"
         params.append(document_type)
@@ -904,7 +1137,7 @@ def db_get_deleted_rules(
         rows = conn.execute(query, params).fetchall()
     return [_row_to_rule(r) for r in rows]
 
-def db_soft_delete_by_doctype(document_type: str) -> int:
+def db_soft_delete_by_doctype(document_type: str, tenant_id: str = "default") -> int:
     """Move all active rules for a doc type to the recycle bin.
 
     Sets is_active=0 and deleted_at=now().  Returns count of affected rows.
@@ -913,12 +1146,12 @@ def db_soft_delete_by_doctype(document_type: str) -> int:
     with get_db() as conn:
         cur = conn.execute(
             "UPDATE rules SET is_active=0, deleted_at=? "
-            "WHERE document_type=? AND deleted_at IS NULL",
-            [now, document_type],
+            "WHERE document_type=? AND tenant_id=? AND deleted_at IS NULL",
+            [now, document_type, tenant_id],
         )
     return cur.rowcount
 
-def db_restore_by_doctype(document_type: str) -> int:
+def db_restore_by_doctype(document_type: str, tenant_id: str = "default") -> int:
     """Restore all soft-deleted rules for a doc type (clear deleted_at).
 
     Rules are restored as inactive so the user can re-enable them deliberately.
@@ -927,27 +1160,30 @@ def db_restore_by_doctype(document_type: str) -> int:
     with get_db() as conn:
         cur = conn.execute(
             "UPDATE rules SET deleted_at=NULL "
-            "WHERE document_type=? AND deleted_at IS NOT NULL",
-            [document_type],
+            "WHERE document_type=? AND tenant_id=? AND deleted_at IS NOT NULL",
+            [document_type, tenant_id],
         )
     return cur.rowcount
 
-def db_purge_by_doctype(document_type: str) -> int:
+def db_purge_by_doctype(document_type: str, tenant_id: str = "default") -> int:
     """Permanently delete all soft-deleted rules for a doc type from the DB.
 
     Returns count of deleted rows.
     """
     with get_db() as conn:
         cur = conn.execute(
-            "DELETE FROM rules WHERE document_type=? AND deleted_at IS NOT NULL",
-            [document_type],
+            "DELETE FROM rules WHERE document_type=? AND tenant_id=? AND deleted_at IS NOT NULL",
+            [document_type, tenant_id],
         )
     return cur.rowcount
 
-def db_get_rule(rule_id: str) -> Optional[dict]:
+def db_get_rule(rule_id: str, tenant_id: str = "default") -> Optional[dict]:
     """Return one rule dict or None."""
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM rules WHERE id=?", [rule_id]).fetchone()
+        row = conn.execute(
+            "SELECT * FROM rules WHERE id=? AND tenant_id=?",
+            [rule_id, tenant_id],
+        ).fetchone()
     return _row_to_rule(row) if row else None
 
 def db_insert_rule(
@@ -957,6 +1193,7 @@ def db_insert_rule(
     actions: dict,
     priority: int = 100,
     is_active: bool = True,
+    tenant_id: str = "default",
 ) -> str:
     """Insert a new rule and return its generated ID."""
     rule_id = str(uuid.uuid4())
@@ -964,11 +1201,12 @@ def db_insert_rule(
     with get_db() as conn:
         conn.execute(
             """INSERT INTO rules
-               (id, name, document_type, conditions, actions,
+               (id, tenant_id, name, document_type, conditions, actions,
                 priority, is_active, version, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,0,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,0,?,?)""",
             [
                 rule_id,
+                tenant_id,
                 name,
                 document_type,
                 json.dumps(conditions),
@@ -981,7 +1219,7 @@ def db_insert_rule(
         )
     return rule_id
 
-def db_update_rule(rule_id: str, **fields) -> bool:
+def db_update_rule(rule_id: str, tenant_id: str = "default", **fields) -> bool:
     """
     Update a rule.  *fields* may include: name, document_type, conditions
     (dict), actions (dict), priority, is_active.
@@ -1013,19 +1251,22 @@ def db_update_rule(rule_id: str, **fields) -> bool:
         else:
             set_parts.append(f"{k}=?")
             params.append(v)
-    params.append(rule_id)
+    params.extend([rule_id, tenant_id])
 
     with get_db() as conn:
         cur = conn.execute(
-            f"UPDATE rules SET {', '.join(set_parts)} WHERE id=?",
+            f"UPDATE rules SET {', '.join(set_parts)} WHERE id=? AND tenant_id=?",
             params,
         )
     return cur.rowcount > 0
 
-def db_delete_rule(rule_id: str) -> bool:
+def db_delete_rule(rule_id: str, tenant_id: str = "default") -> bool:
     """Delete a rule.  Returns True if the row existed."""
     with get_db() as conn:
-        cur = conn.execute("DELETE FROM rules WHERE id=?", [rule_id])
+        cur = conn.execute(
+            "DELETE FROM rules WHERE id=? AND tenant_id=?",
+            [rule_id, tenant_id],
+        )
     return cur.rowcount > 0
 
 def _row_to_rule(row) -> dict:
@@ -1057,6 +1298,10 @@ def _format_size(size_bytes: int) -> str:
 def _row_to_doc(row) -> dict:
     """Convert a documents DB row to the metadata dict used by the API."""
     size_bytes = row["size_bytes"] or 0
+    try:
+        storage_key = row["storage_key"] or ""
+    except (IndexError, KeyError):
+        storage_key = ""
     return {
         "id": row["id"],
         "name": row["name"],
@@ -1068,6 +1313,7 @@ def _row_to_doc(row) -> dict:
         "uploaded_at": row["uploaded_at"],
         "file_path": "",
         "error": row["error"],
+        "storage_key": storage_key,
     }
 
 
@@ -1099,42 +1345,54 @@ def _row_to_execution(row) -> dict:
     }
 
 
-def db_insert_workflow(name: str, document_type: str, definition: dict, is_active: bool = True) -> str:
+def db_insert_workflow(
+    name: str,
+    document_type: str,
+    definition: dict,
+    is_active: bool = True,
+    tenant_id: str = "default",
+) -> str:
     wf_id = str(uuid.uuid4())
     now = _now()
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO workflows (id, name, document_type, definition, is_active, version, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,1,?,?)",
-            [wf_id, name, document_type, json.dumps(definition), 1 if is_active else 0, now, now],
+            "INSERT INTO workflows "
+            "(id, tenant_id, name, document_type, definition, is_active, version, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,1,?,?)",
+            [wf_id, tenant_id, name, document_type,
+             json.dumps(definition), 1 if is_active else 0, now, now],
         )
     return wf_id
 
 
-def db_get_workflow(wf_id: str) -> Optional[dict]:
+def db_get_workflow(wf_id: str, tenant_id: str = "default") -> Optional[dict]:
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM workflows WHERE id=?", [wf_id]).fetchone()
+        row = conn.execute(
+            "SELECT * FROM workflows WHERE id=? AND tenant_id=?",
+            [wf_id, tenant_id],
+        ).fetchone()
     return _row_to_workflow(row) if row else None
 
 
-def db_list_workflows(document_type: Optional[str] = None, active_only: bool = False) -> list:
-    query = "SELECT * FROM workflows"
-    params: list = []
-    conditions: list = []
+def db_list_workflows(
+    document_type: Optional[str] = None,
+    active_only: bool = False,
+    tenant_id: str = "default",
+) -> list:
+    query = "SELECT * FROM workflows WHERE tenant_id=?"
+    params: list = [tenant_id]
     if document_type:
-        conditions.append("document_type=?")
+        query += " AND document_type=?"
         params.append(document_type)
     if active_only:
-        conditions.append("is_active=1")
-    if conditions:
-        query += " WHERE " + " AND ".join(conditions)
+        query += " AND is_active=1"
     query += " ORDER BY updated_at DESC"
     with get_db() as conn:
         rows = conn.execute(query, params).fetchall()
     return [_row_to_workflow(r) for r in rows]
 
 
-def db_update_workflow(wf_id: str, **fields) -> bool:
+def db_update_workflow(wf_id: str, tenant_id: str = "default", **fields) -> bool:
     if not fields:
         return False
     if "definition" in fields and isinstance(fields["definition"], dict):
@@ -1151,27 +1409,37 @@ def db_update_workflow(wf_id: str, **fields) -> bool:
         else:
             set_parts.append(f"{k}=?")
             params.append(v)
-    params.append(wf_id)
+    params.extend([wf_id, tenant_id])
     with get_db() as conn:
-        cur = conn.execute(f"UPDATE workflows SET {', '.join(set_parts)} WHERE id=?", params)
+        cur = conn.execute(
+            f"UPDATE workflows SET {', '.join(set_parts)} WHERE id=? AND tenant_id=?",
+            params,
+        )
     return cur.rowcount > 0
 
 
-def db_delete_workflow(wf_id: str) -> bool:
+def db_delete_workflow(wf_id: str, tenant_id: str = "default") -> bool:
     with get_db() as conn:
-        cur = conn.execute("DELETE FROM workflows WHERE id=?", [wf_id])
+        cur = conn.execute(
+            "DELETE FROM workflows WHERE id=? AND tenant_id=?",
+            [wf_id, tenant_id],
+        )
     return cur.rowcount > 0
 
 
-def db_insert_execution(workflow_id: str, input_data: dict) -> str:
+def db_insert_execution(
+    workflow_id: str,
+    input_data: dict,
+    tenant_id: str = "default",
+) -> str:
     ex_id = str(uuid.uuid4())
     now = _now()
     with get_db() as conn:
         conn.execute(
             "INSERT INTO workflow_executions "
-            "(id, workflow_id, status, input_data, execution_trace, created_at, updated_at) "
-            "VALUES (?,?,'pending',?,?,?,?)",
-            [ex_id, workflow_id, json.dumps(input_data), "[]", now, now],
+            "(id, tenant_id, workflow_id, status, input_data, execution_trace, created_at, updated_at) "
+            "VALUES (?,?,?,'pending',?,?,?,?)",
+            [ex_id, tenant_id, workflow_id, json.dumps(input_data), "[]", now, now],
         )
     return ex_id
 
@@ -1190,17 +1458,20 @@ def db_update_execution(ex_id: str, **fields) -> None:
         conn.execute(f"UPDATE workflow_executions SET {set_clause} WHERE id=?", params)
 
 
-def db_get_execution(ex_id: str) -> Optional[dict]:
+def db_get_execution(ex_id: str, tenant_id: str = "default") -> Optional[dict]:
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM workflow_executions WHERE id=?", [ex_id]).fetchone()
+        row = conn.execute(
+            "SELECT * FROM workflow_executions WHERE id=? AND tenant_id=?",
+            [ex_id, tenant_id],
+        ).fetchone()
     return _row_to_execution(row) if row else None
 
 
-def db_list_executions(workflow_id: str) -> list:
+def db_list_executions(workflow_id: str, tenant_id: str = "default") -> list:
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT * FROM workflow_executions WHERE workflow_id=? ORDER BY created_at DESC",
-            [workflow_id],
+            "SELECT * FROM workflow_executions WHERE workflow_id=? AND tenant_id=? ORDER BY created_at DESC",
+            [workflow_id, tenant_id],
         ).fetchall()
     return [_row_to_execution(r) for r in rows]
 
@@ -1228,50 +1499,69 @@ def db_insert_notification(
     notif_type: str = "info",
     link_type: Optional[str] = None,
     link_id: Optional[str] = None,
+    tenant_id: str = "default",
 ) -> str:
     notif_id = str(uuid.uuid4())
     now = _now()
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO notifications (id, username, type, title, message, link_type, link_id, is_read, created_at) "
-            "VALUES (?,?,?,?,?,?,?,0,?)",
-            [notif_id, username, notif_type, title, message, link_type, link_id, now],
+            "INSERT INTO notifications "
+            "(id, tenant_id, username, type, title, message, link_type, link_id, is_read, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,0,?)",
+            [notif_id, tenant_id, username, notif_type, title, message, link_type, link_id, now],
         )
     return notif_id
 
 
-def db_list_notifications(username: str, unread_only: bool = False) -> list:
+def db_list_notifications(
+    username: str,
+    unread_only: bool = False,
+    tenant_id: str = "default",
+) -> list:
     with get_db() as conn:
         if unread_only:
             rows = conn.execute(
-                "SELECT * FROM notifications WHERE username=? AND is_read=0 ORDER BY created_at DESC",
-                [username],
+                "SELECT * FROM notifications WHERE username=? AND tenant_id=? "
+                "AND is_read=0 ORDER BY created_at DESC",
+                [username, tenant_id],
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM notifications WHERE username=? ORDER BY created_at DESC LIMIT 100",
-                [username],
+                "SELECT * FROM notifications WHERE username=? AND tenant_id=? "
+                "ORDER BY created_at DESC LIMIT 100",
+                [username, tenant_id],
             ).fetchall()
     return [_row_to_notification(r) for r in rows]
 
 
-def db_mark_notifications_read(username: str, notif_ids: Optional[list] = None) -> None:
+def db_mark_notifications_read(
+    username: str,
+    notif_ids: Optional[list] = None,
+    tenant_id: str = "default",
+) -> None:
     """Mark specific notifications read, or all for a user if notif_ids is None."""
     with get_db() as conn:
         if notif_ids:
             placeholders = ",".join("?" * len(notif_ids))
             conn.execute(
-                f"UPDATE notifications SET is_read=1 WHERE username=? AND id IN ({placeholders})",
-                [username] + notif_ids,
+                f"UPDATE notifications SET is_read=1 "
+                f"WHERE username=? AND tenant_id=? AND id IN ({placeholders})",
+                [username, tenant_id] + notif_ids,
             )
         else:
-            conn.execute("UPDATE notifications SET is_read=1 WHERE username=?", [username])
+            conn.execute(
+                "UPDATE notifications SET is_read=1 WHERE username=? AND tenant_id=?",
+                [username, tenant_id],
+            )
 
 
-def db_delete_notifications(username: str) -> None:
+def db_delete_notifications(username: str, tenant_id: str = "default") -> None:
     """Delete all read notifications for a user."""
     with get_db() as conn:
-        conn.execute("DELETE FROM notifications WHERE username=? AND is_read=1", [username])
+        conn.execute(
+            "DELETE FROM notifications WHERE username=? AND tenant_id=? AND is_read=1",
+            [username, tenant_id],
+        )
 
 
 # ── RBAC helpers ─────────────────────────────────────────────────────────────
@@ -1297,6 +1587,7 @@ def _row_to_user_rbac(row) -> dict:
 
     return {
         "username":     row["username"],
+        "tenant_id":    _safe("tenant_id", "default"),
         "display_name": _safe("display_name"),
         "avatar_data":  _safe("avatar_data"),
         "first_name":   _safe("first_name"),
@@ -1311,10 +1602,12 @@ def _row_to_user_rbac(row) -> dict:
     }
 
 
-def db_list_users_rbac() -> list:
+def db_list_users_rbac(tenant_id: str = "default") -> list:
     """Return all users with RBAC fields (no secrets)."""
     with get_db() as conn:
-        rows = conn.execute("SELECT * FROM users").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM users WHERE tenant_id=?", [tenant_id]
+        ).fetchall()
     return [_row_to_user_rbac(r) for r in rows]
 
 
@@ -1338,18 +1631,20 @@ def db_create_user_rbac(
     phone: str = "",
     display_name: str = "",
     avatar_data: str = "",
+    tenant_id: str = "default",
 ) -> None:
     """Insert a new user with full RBAC + profile fields."""
     with get_db() as conn:
         conn.execute(
             """INSERT INTO users
-               (username, password_hash, totp_secret, mfa_confirmed, mfa_enabled, preferences,
-                roles, permissions, is_active, first_name, last_name, email, phone,
-                display_name, avatar_data, created_at)
-               VALUES (?,?,NULL,0,?,{},?,?,?,?,?,?,?,?,?,?)
+               (username, tenant_id, password_hash, totp_secret, mfa_confirmed, mfa_enabled,
+                preferences, roles, permissions, is_active,
+                first_name, last_name, email, phone, display_name, avatar_data, created_at)
+               VALUES (?,?,?,NULL,0,?,{},?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(username) DO NOTHING""".replace("{}", "'{}'"),
             [
                 username,
+                tenant_id,
                 password_hash,
                 1 if mfa_enabled else 0,
                 json.dumps(roles),

@@ -19,12 +19,7 @@ from ..database import (
     db_list_users_rbac,
     db_update_user_rbac,
     db_get_all_system_settings,
-    db_get_system_setting,
-    db_set_system_setting,
     db_upsert_schema,
-    db_insert_rule,
-    db_get_all_schemas,
-    db_get_rules,
     get_db,
 )
 
@@ -111,13 +106,13 @@ class UserUpdateRequest(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.get("/routes")
-def get_allowed_routes(role: str = Query("user"), request: Request = None):
+def get_allowed_routes(role: str = Query("user"), request: Optional[Request] = None):
     """
     Return the list of routes available for the given role.
     - If role=admin and caller is admin → ALL_ROUTES + ADMIN_ROUTES.
     - Otherwise (role=user, or non-admin caller) → routes filtered by caller's permissions.
     """
-    caller = _get_calling_user(request)
+    caller = _get_calling_user(request) if request is not None else {}
     caller_roles = caller.get("roles", ["user"])
 
     # Admin viewing in admin mode → full routes
@@ -141,14 +136,16 @@ def get_allowed_routes(role: str = Query("user"), request: Request = None):
 @router.get("/users")
 def list_users(request: Request):
     """Return all users with RBAC fields. Admin only."""
-    _require_admin(request)
-    return db_list_users_rbac()
+    caller = _require_admin(request)
+    tenant_id = caller.get("tenant_id", "default")
+    return db_list_users_rbac(tenant_id)
 
 
 @router.post("/users", status_code=201)
 def create_user(req: UserCreateRequest, request: Request):
     """Create a new user. Admin only."""
-    _require_admin(request)
+    caller = _require_admin(request)
+    tenant_id = caller.get("tenant_id", "default")
     if len(req.username.strip()) < 3:
         raise HTTPException(status_code=400, detail="Username must be at least 3 characters.")
     if len(req.password) < 8:
@@ -172,6 +169,7 @@ def create_user(req: UserCreateRequest, request: Request):
         phone=req.phone,
         display_name=req.display_name,
         avatar_data=req.avatar_data,
+        tenant_id=tenant_id,
     )
     return db_get_user_rbac(req.username)
 
@@ -251,11 +249,12 @@ def sync_from_json_files(request: Request):
     import json
     import uuid
     from datetime import datetime, timezone
-    from pathlib import Path
-    
+
     _require_admin(request)
     
     from ..config import DATA_DIR
+    caller = _get_calling_user(request)
+    tenant_id = caller.get("tenant_id", "default")
     
     stats = {
         "schemas_synced": 0,
@@ -274,7 +273,7 @@ def sync_from_json_files(request: Request):
             schemas_data = json.loads(schemas_file.read_text(encoding="utf-8"))
             for doc_type, schema in schemas_data.items():
                 schema_json = json.dumps(schema, ensure_ascii=False)
-                db_upsert_schema(doc_type, schema_json)
+                db_upsert_schema(doc_type, schema_json, tenant_id)
                 stats["schemas_synced"] += 1
         except Exception as e:
             stats["errors"].append(f"Schema sync failed: {str(e)}")
@@ -289,7 +288,7 @@ def sync_from_json_files(request: Request):
             with get_db() as conn:
                 for doc_type, rules_list in rules_data.items():
                     # Clear old rules for this doc type
-                    conn.execute("DELETE FROM rules WHERE document_type = ?", [doc_type])
+                    conn.execute("DELETE FROM rules WHERE document_type = ? AND tenant_id = ?", [doc_type, tenant_id])
                     
                     # Insert new rules
                     for rule in rules_list:
@@ -297,8 +296,8 @@ def sync_from_json_files(request: Request):
                         conn.execute(
                             """INSERT INTO rules 
                                (id, name, document_type, priority, conditions, actions, 
-                                is_active, version, created_at, updated_at)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                is_active, version, created_at, updated_at, tenant_id)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                             [
                                 rule_id,
                                 rule.get("name", "Imported Rule"),
@@ -309,7 +308,8 @@ def sync_from_json_files(request: Request):
                                 1,  # is_active
                                 0,  # version
                                 _now(),
-                                _now()
+                                _now(),
+                                tenant_id,
                             ]
                         )
                         stats["rules_synced"] += 1
@@ -325,7 +325,7 @@ def sync_from_json_files(request: Request):
             with get_db() as conn:
                 # Get existing workflow IDs mapped by name
                 existing = {}
-                for row in conn.execute("SELECT id, name FROM workflows").fetchall():
+                for row in conn.execute("SELECT id, name FROM workflows WHERE tenant_id = ?", [tenant_id]).fetchall():
                     existing[row["name"]] = row["id"]
                 
                 for wf_key, wf_def in workflows_data.items():
@@ -338,16 +338,16 @@ def sync_from_json_files(request: Request):
                         conn.execute(
                             """UPDATE workflows 
                                SET definition = ?, document_type = ?, updated_at = ?
-                               WHERE id = ?""",
-                            [wf_definition, wf_doc_type, _now(), existing[wf_name]]
+                               WHERE id = ? AND tenant_id = ?""",
+                            [wf_definition, wf_doc_type, _now(), existing[wf_name], tenant_id]
                         )
                     else:
                         # Insert new workflow
                         wf_id = str(uuid.uuid4())
                         conn.execute(
                             """INSERT INTO workflows 
-                               (id, name, document_type, definition, is_active, version, created_at, updated_at)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                               (id, name, document_type, definition, is_active, version, created_at, updated_at, tenant_id)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                             [
                                 wf_id,
                                 wf_name,
@@ -356,7 +356,8 @@ def sync_from_json_files(request: Request):
                                 1,  # is_active
                                 1,  # version
                                 _now(),
-                                _now()
+                                _now(),
+                                tenant_id,
                             ]
                         )
                     stats["workflows_synced"] += 1

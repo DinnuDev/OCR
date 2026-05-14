@@ -94,21 +94,22 @@ def verify_password(plain: str, hashed: str) -> bool:
     except Exception:
         return False
 
-def _make_token(username: str, token_type: str, ttl: int) -> str:
+def _make_token(username: str, token_type: str, ttl: int, tenant_id: str = "default") -> str:
     payload = {
-        "sub": username,
-        "type": token_type,
+        "sub":       username,
+        "type":      token_type,
+        "tenant_id": tenant_id,
         "iat": int(time.time()),
         "exp": int(time.time()) + ttl,
     }
     return pyjwt.encode(payload, get_jwt_secret(), algorithm=_JWT_ALGORITHM)
 
-def create_access_token(username: str) -> str:
-    return _make_token(username, "access", _ACCESS_TOKEN_TTL)
+def create_access_token(username: str, tenant_id: str = "default") -> str:
+    return _make_token(username, "access", _ACCESS_TOKEN_TTL, tenant_id)
 
-def create_temp_token(username: str) -> str:
+def create_temp_token(username: str, tenant_id: str = "default") -> str:
     """Short-lived token issued after password check, before MFA is satisfied."""
-    return _make_token(username, "temp", _TEMP_TOKEN_TTL)
+    return _make_token(username, "temp", _TEMP_TOKEN_TTL, tenant_id)
 
 def verify_token(token: str) -> dict:
     """Decode and validate a JWT.  Raises jwt.PyJWTError on failure."""

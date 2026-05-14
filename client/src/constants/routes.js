@@ -19,4 +19,5 @@ export const ROUTES = {
   TRAINING:  "/training",
   ADMIN:     "/admin",
   NO_ACCESS: "/no-access",
+  SSO_CALLBACK: "/sso-callback",
 };

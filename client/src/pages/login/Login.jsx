@@ -6,7 +6,7 @@ import { AuthHeader, AuthPageShell, ErrorAlert } from "../../components/common";
 import { AUTH } from "../../constants/labels";
 import { ROUTES } from "../../constants/routes";
 import { useAuth } from "../../contexts/AuthContext";
-import { getAuthStatus, login } from "../../services/authService";
+import { getAuthStatus, getSsoProviders, login } from "../../services/authService";
 
 const { Text } = Typography;
 
@@ -18,6 +18,7 @@ export default function Login() {
   const [configured, setConfigured] = useState(null);
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState("");
+  const [ssoProviders, setSsoProviders] = useState([]);
 
   useEffect(() => {
     if (token) navigate(ROUTES.ROOT, { replace: true });
@@ -27,6 +28,9 @@ export default function Login() {
     getAuthStatus()
       .then(({ configured: c }) => setConfigured(c))
       .catch(() => setConfigured(true));
+    getSsoProviders()
+      .then(({ providers }) => setSsoProviders(providers || []))
+      .catch(() => {});
   }, []);
 
   const handleSubmit = async ({ username, password }) => {
@@ -96,6 +100,23 @@ export default function Login() {
       </Form>
 
       <Divider className="auth-u-divider" />
+
+      {ssoProviders.length > 0 && (
+        <>
+          {ssoProviders.map((p) => (
+            <Button
+              key={p.name}
+              size="large"
+              block
+              style={{ marginBottom: 8 }}
+              onClick={() => { window.location.href = p.login_url; }}
+            >
+              {p.label}
+            </Button>
+          ))}
+          <Divider className="auth-u-divider" />
+        </>
+      )}
 
       <div className="auth-footer">
         <Text type="secondary" className="auth-u-fs13">

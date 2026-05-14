@@ -23,11 +23,6 @@ export function ThemeProvider({ children }) {
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
   }, [isDark]);
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-
-  }, []);
-
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme: () => setTheme(!isDark), setTheme }}>
       {children}
@@ -35,4 +30,5 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => useContext(ThemeContext);

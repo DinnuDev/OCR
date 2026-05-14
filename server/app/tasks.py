@@ -10,6 +10,7 @@ enabling horizontal scaling and resilience:
 """
 import os
 import tempfile
+import time as _time
 from typing import Optional
 
 try:
@@ -30,6 +31,7 @@ from .database import (
     db_update_document,
 )
 from .ocr import run_ocr
+from .metrics import ocr_job_duration_seconds
 
 
 def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
@@ -84,6 +86,7 @@ def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang:
             tmp.write(raw_bytes)
             tmp_path = tmp.name
 
+        _t0 = _time.perf_counter()
         try:
             # Run OCR via Tesseract
             text = run_ocr(tmp_path, lang=lang)
@@ -93,6 +96,9 @@ def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang:
                 os.unlink(tmp_path)
             except OSError:
                 pass
+
+        _duration = _time.perf_counter() - _t0
+        ocr_job_duration_seconds.labels(status="completed").observe(_duration)
 
         # Store encrypted OCR result in database
         db_set_ocr_result(file_id, encrypt_text(text), "completed")
@@ -108,6 +114,13 @@ def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang:
         }
 
     except Exception as exc:
+        # Record failure duration if timing started (best-effort)
+        try:
+            _dur = _time.perf_counter() - _t0  # type: ignore[name-defined]
+            ocr_job_duration_seconds.labels(status="failed").observe(_dur)
+        except Exception:
+            pass
+
         # Update job status to 'failed' if job_id is provided
         if job_id:
             try:

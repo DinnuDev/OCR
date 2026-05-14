@@ -49,6 +49,14 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - "DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine"
+      - STORAGE_ENCRYPTION_ENABLED=1
+      - "STORAGE_ENCRYPTION_KEY=${STORAGE_ENCRYPTION_KEY:?STORAGE_ENCRYPTION_KEY must be set (64 hex chars)}"
+      - OBJECT_STORAGE_ENABLED=1
+      - "OBJECT_STORAGE_ENDPOINT=http://minio:9000"
+      - "OBJECT_STORAGE_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}"
+      - "OBJECT_STORAGE_SECRET_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}"
+      - OBJECT_STORAGE_BUCKET=ocr-documents
+      - OBJECT_STORAGE_REGION=us-east-1
     volumes:
       # Persist uploaded files, OCR results, and metadata across restarts
       - ocr_uploads:/app/uploads
@@ -60,6 +68,8 @@ services:
       redis:
         condition: service_healthy
       postgres:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -83,6 +93,14 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - "DATABASE_URL=postgresql://ocr_user:${POSTGRES_PASSWORD:-changeme_in_production}@postgres:5432/ocr_engine"
+      - STORAGE_ENCRYPTION_ENABLED=1
+      - "STORAGE_ENCRYPTION_KEY=${STORAGE_ENCRYPTION_KEY:?STORAGE_ENCRYPTION_KEY must be set (64 hex chars)}"
+      - OBJECT_STORAGE_ENABLED=1
+      - "OBJECT_STORAGE_ENDPOINT=http://minio:9000"
+      - "OBJECT_STORAGE_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}"
+      - "OBJECT_STORAGE_SECRET_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}"
+      - OBJECT_STORAGE_BUCKET=ocr-documents
+      - OBJECT_STORAGE_REGION=us-east-1
     volumes:
       - ocr_uploads:/app/uploads
       - ocr_results:/app/results
@@ -92,12 +110,36 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     command: celery -A app.celery_app worker --loglevel=info --concurrency=4 -Q ocr
     healthcheck:
       test: ["CMD", "celery", "-A", "app.celery_app", "inspect", "active"]
       interval: 10s
       timeout: 5s
       retries: 3
+      start_period: 10s
+
+  # MinIO — S3-compatible object storage (dev/staging).
+  # In production replace with AWS S3 / compatible service via OBJECT_STORAGE_* env vars.
+  minio:
+    image: minio/minio:latest
+    container_name: ocr-minio
+    restart: unless-stopped
+    environment:
+      - "MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}"
+      - "MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}"
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # MinIO console
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
       start_period: 10s
 
   # Flower monitoring UI (optional, for task visibility)
@@ -140,4 +182,5 @@ volumes:
   ocr_results:
   ocr_data:
   redis_data:
+  minio_data:
 

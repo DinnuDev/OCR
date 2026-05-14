@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, field_validator
 
 from ..database import (
@@ -20,9 +20,24 @@ from ..database import (
     db_list_notifications,
 )
 from ..workflows import execute_workflow, resume_execution
+from ..tenants import require_tenant_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/workflows", tags=["Workflows"])
+
+try:
+    from ..metrics import workflow_execution_total as _wf_counter
+except Exception:
+    _wf_counter = None  # type: ignore[assignment]
+
+
+def _record_wf_execution(workflow_name: str, status: str) -> None:
+    """Best-effort record of a workflow execution outcome to Prometheus."""
+    if _wf_counter is not None:
+        try:
+            _wf_counter.labels(workflow_name=workflow_name or "unknown", status=status).inc()
+        except Exception:
+            pass
 
 
 class WorkflowCreate(BaseModel):
@@ -59,52 +74,76 @@ class ResumeRequest(BaseModel):
 
 @router.get("")
 def list_workflows(
+    request: Request,
     document_type: Optional[str] = Query(None),
     active_only:   bool          = Query(False),
+    tenant_id: str = Depends(require_tenant_id),
 ):
-    return db_list_workflows(document_type=document_type, active_only=active_only)
+    return db_list_workflows(document_type=document_type, active_only=active_only, tenant_id=tenant_id)
 
 
 @router.post("")
-def create_workflow(body: WorkflowCreate):
+def create_workflow(
+    request: Request,
+    body: WorkflowCreate,
+    tenant_id: str = Depends(require_tenant_id),
+):
     wf_id = db_insert_workflow(
         name=body.name,
         document_type=body.document_type,
         definition=body.definition,
         is_active=body.is_active,
+        tenant_id=tenant_id,
     )
-    wf = db_get_workflow(wf_id)
+    wf = db_get_workflow(wf_id, tenant_id)
     return wf
 
 
 @router.get("/{workflow_id}")
-def get_workflow(workflow_id: str):
-    wf = db_get_workflow(workflow_id)
+def get_workflow(
+    request: Request,
+    workflow_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    wf = db_get_workflow(workflow_id, tenant_id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
     return wf
 
 
 @router.put("/{workflow_id}")
-def update_workflow(workflow_id: str, body: WorkflowUpdate):
-    wf = db_get_workflow(workflow_id)
+def update_workflow(
+    request: Request,
+    workflow_id: str,
+    body: WorkflowUpdate,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    wf = db_get_workflow(workflow_id, tenant_id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
     changes = body.model_dump(exclude_none=True)
     if changes:
-        db_update_workflow(workflow_id, **changes)
-    return db_get_workflow(workflow_id)
+        db_update_workflow(workflow_id, tenant_id, **changes)
+    return db_get_workflow(workflow_id, tenant_id)
 
 
 @router.delete("/{workflow_id}")
-def delete_workflow(workflow_id: str):
-    if not db_delete_workflow(workflow_id):
+def delete_workflow(
+    request: Request,
+    workflow_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    if not db_delete_workflow(workflow_id, tenant_id):
         raise HTTPException(status_code=404, detail="Workflow not found")
     return {"deleted": True}
 
 
 @router.post("/execute")
-def run_workflow(body: ExecuteRequest):
+def run_workflow(
+    request: Request,
+    body: ExecuteRequest,
+    tenant_id: str = Depends(require_tenant_id),
+):
     if body.workflow_id:
         try:
             result = execute_workflow(body.workflow_id, body.data)
@@ -113,11 +152,13 @@ def run_workflow(body: ExecuteRequest):
         except RuntimeError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         # Persist notification if caller supplied username
+        wf = db_get_workflow(body.workflow_id, tenant_id)
+        wf_name = wf["name"] if wf else body.workflow_id
+        verdict = result.get("final_result") or result.get("status") or "completed"
+        exec_status = "completed" if verdict in ("approved", "completed") else "failed"
+        _record_wf_execution(wf_name, exec_status)
         if body.username:
-            wf = db_get_workflow(body.workflow_id)
-            wf_name = wf["name"] if wf else body.workflow_id
-            verdict = result.get("final_result") or result.get("status") or "completed"
-            notif_type = "success" if verdict in ("approved", "completed") else ("error" if verdict in ("declined", "failed") else "warning")
+            notif_type = "success" if exec_status == "completed" else "error"
             ex_id = result.get("execution_id") or result.get("id")
             try:
                 db_insert_notification(
@@ -127,6 +168,7 @@ def run_workflow(body: ExecuteRequest):
                     notif_type=notif_type,
                     link_type="workflow_execution",
                     link_id=f"{body.workflow_id}:{ex_id}" if ex_id else body.workflow_id,
+                    tenant_id=tenant_id,
                 )
             except Exception:
                 pass
@@ -150,15 +192,22 @@ def run_workflow(body: ExecuteRequest):
             result = _run(fake_wf, body.data, ex_id)
         except Exception as exc:
             db_update_execution(ex_id, status="failed", error=str(exc))
+            _record_wf_execution("inline", "failed")
             raise HTTPException(status_code=400, detail=str(exc))
+        _record_wf_execution("inline", "completed")
         return result
 
     raise HTTPException(status_code=422, detail="Provide either workflow_id or definition")
 
 
 @router.post("/executions/{execution_id}/resume")
-def resume_wf_execution(execution_id: str, body: ResumeRequest):
-    ex = db_get_execution(execution_id)
+def resume_wf_execution(
+    request: Request,
+    execution_id: str,
+    body: ResumeRequest,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    ex = db_get_execution(execution_id, tenant_id)
     if not ex:
         raise HTTPException(status_code=404, detail="Execution not found")
     try:
@@ -171,23 +220,34 @@ def resume_wf_execution(execution_id: str, body: ResumeRequest):
 
 
 @router.get("/{workflow_id}/executions")
-def list_wf_executions(workflow_id: str):
-    wf = db_get_workflow(workflow_id)
+def list_wf_executions(
+    request: Request,
+    workflow_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    wf = db_get_workflow(workflow_id, tenant_id)
     if not wf:
         raise HTTPException(status_code=404, detail="Workflow not found")
-    return db_list_executions(workflow_id)
+    return db_list_executions(workflow_id, tenant_id)
 
 
 @router.get("/executions/{execution_id}")
-def get_wf_execution(execution_id: str):
-    ex = db_get_execution(execution_id)
+def get_wf_execution(
+    request: Request,
+    execution_id: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
+    ex = db_get_execution(execution_id, tenant_id)
     if not ex:
         raise HTTPException(status_code=404, detail="Execution not found")
     return ex
 
 
 @router.post("/seed/freddie-mac", status_code=201)
-def seed_freddie_mac_workflow():
+def seed_freddie_mac_workflow(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """
     Seed the Freddie Mac / FHLMC Underwriting Pipeline workflow.
 
@@ -198,7 +258,7 @@ def seed_freddie_mac_workflow():
 
     Idempotent — returns the existing workflow if already seeded.
     """
-    existing = db_list_workflows()
+    existing = db_list_workflows(tenant_id=tenant_id)
     if any(w["name"] == "Freddie Mac Underwriting Pipeline" for w in existing):
         wf = next(w for w in existing if w["name"] == "Freddie Mac Underwriting Pipeline")
         return {"created": False, "workflow": wf}
@@ -302,20 +362,24 @@ def seed_freddie_mac_workflow():
         document_type="1003",
         definition=definition,
         is_active=True,
+        tenant_id=tenant_id,
     )
-    wf = db_get_workflow(wf_id)
+    wf = db_get_workflow(wf_id, tenant_id)
     return {"created": True, "workflow": wf}
 
 
 @router.post("/seed/fannie-mae", status_code=201)
-def seed_fannie_mae_workflow():
+def seed_fannie_mae_workflow(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """
     Seed the Fannie Mae / FNMA Underwriting Pipeline workflow.
 
     Identical 10-stage pipeline to Freddie Mac, branded for FNMA / DU.
     Uses ALL active rules for each document type.  Idempotent.
     """
-    existing = db_list_workflows()
+    existing = db_list_workflows(tenant_id=tenant_id)
     if any(w["name"] == "Fannie Mae Underwriting Pipeline" for w in existing):
         wf = next(w for w in existing if w["name"] == "Fannie Mae Underwriting Pipeline")
         return {"created": False, "workflow": wf}
@@ -394,25 +458,29 @@ def seed_fannie_mae_workflow():
         document_type="1003",
         definition=definition,
         is_active=True,
+        tenant_id=tenant_id,
     )
-    wf = db_get_workflow(wf_id)
+    wf = db_get_workflow(wf_id, tenant_id)
     return {"created": True, "workflow": wf}
 
 
 @router.post("/seed/demo", status_code=201)
-def seed_demo_workflow():
+def seed_demo_workflow(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """
     Create a sample multi-step document evaluation workflow using active rules.
     Idempotent — skips creation if a workflow named 'Demo Document Evaluation' exists.
     """
     from ..database import db_get_rules
 
-    existing = db_list_workflows()
+    existing = db_list_workflows(tenant_id=tenant_id)
     if any(w["name"] == "Demo Document Evaluation" for w in existing):
         wf = next(w for w in existing if w["name"] == "Demo Document Evaluation")
         return {"created": False, "workflow": wf}
 
-    active_rules = db_get_rules(active_only=True)
+    active_rules = db_get_rules(active_only=True, tenant_id=tenant_id)
 
     nodes = []
     edges = []
@@ -520,8 +588,9 @@ def seed_demo_workflow():
         document_type=doc_type,
         definition=definition,
         is_active=True,
+        tenant_id=tenant_id,
     )
-    wf = db_get_workflow(wf_id)
+    wf = db_get_workflow(wf_id, tenant_id)
     return {"created": True, "workflow": wf}
 
 
@@ -580,7 +649,10 @@ _HAS_CERTS = {
 
 
 @router.post("/seed/resume", status_code=201)
-def seed_resume_workflow():
+def seed_resume_workflow(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """
     Seed the Resume Evaluation Pipeline and upsert the 'resume' schema.
 
@@ -597,9 +669,9 @@ def seed_resume_workflow():
     from ..routes.postprocess import _RESUME_SCHEMA
     from ..database import db_upsert_schema
 
-    db_upsert_schema("resume", _json.dumps(_RESUME_SCHEMA, indent=2, ensure_ascii=False))
+    db_upsert_schema("resume", _json.dumps(_RESUME_SCHEMA, indent=2, ensure_ascii=False), tenant_id)
 
-    existing = db_list_workflows()
+    existing = db_list_workflows(tenant_id=tenant_id)
     if any(w["name"] == "Resume Evaluation Pipeline" for w in existing):
         wf = next(w for w in existing if w["name"] == "Resume Evaluation Pipeline")
         return {"created": False, "workflow": wf}
@@ -770,6 +842,7 @@ def seed_resume_workflow():
         document_type="resume",
         definition=definition,
         is_active=True,
+        tenant_id=tenant_id,
     )
-    wf = db_get_workflow(wf_id)
+    wf = db_get_workflow(wf_id, tenant_id)
     return {"created": True, "workflow": wf}

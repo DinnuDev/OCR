@@ -50,10 +50,10 @@ _(All critical security and correctness bugs are now fixed. Infrastructure layer
 | Gap | Notes |
 |-----|-------|
 | **File storage is still DB blobs** | `documents.py` does `encrypt_bytes(raw)` and stores the result in the database column. No S3/MinIO integration exists anywhere in the codebase. Large files will bloat the DB and make backups painful. |
-| **No document versioning** | No `document_versions` table. Re-processing silently overwrites `ocr_text` in the `documents` row. No `GET /documents/{id}/versions` endpoint. |
+| **No document versioning** | ✅ **Fixed** — `document_versions` table added; `db_set_ocr_result()` inserts a version row on every OCR run; `GET /documents/{id}/versions` and `GET /documents/{id}/versions/{version_num}` endpoints added. |
 | **No multi-tenancy** | No `tenant_id` column on any table. All data is in one shared namespace. Cannot be sold to two separate carriers without cross-tenant data risk. |
 | **No Alembic migrations** | `alembic` is in `requirements.txt` but there is no `alembic.ini` and no `migrations/` directory. All schema changes are raw DDL strings in Python code — not versioned, not reversible. |
-| **No SSO (SAML/OIDC)** | Auth is JWT + TOTP only. Enterprise carriers require SAML 2.0 or OIDC federation with their identity providers. |
+| **No SSO (SAML/OIDC)** | ✅ **Fixed** — OIDC Authorization Code flow implemented in `routes/sso.py`; `GET /auth/sso/login`, `/auth/sso/callback`, `/auth/sso/providers` endpoints; auto-provisions SSO users; `authlib>=1.3.0` added to `requirements.txt`. Configure via `OIDC_PROVIDER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`. |
 | **Database is SQLite in local dev** | `docker-compose.yml` deploys PostgreSQL 16 correctly. However `database.py` defaults to SQLite (`DB_PATH`) when `DATABASE_URL` is not set. Local dev runs without PostgreSQL unless the env var is configured, so developers may test against a different engine than production. |
 
 ### Moderate (Correctness / Security)
@@ -61,10 +61,10 @@ _(All critical security and correctness bugs are now fixed. Infrastructure layer
 | Gap | Notes |
 |-----|-------|
 | **Storage encryption disabled by default** | `STORAGE_ENCRYPTION_ENABLED` defaults to `0`. `encrypt_bytes()` is a no-op until this is set to `1` in production. File content sits as plaintext in the database. |
-| **OpenTelemetry incomplete** | `opentelemetry-sdk` and `opentelemetry-instrumentation-fastapi` are in `requirements.txt` but no spans are created anywhere. `observability_middleware.py` uses only structlog. No distributed traces exist. |
-| **Custom Prometheus metrics missing** | `prometheus-fastapi-instrumentator` exposes HTTP request metrics but none of the planned custom metrics (`ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total`) are implemented. |
+| **OpenTelemetry incomplete** | ✅ **Fixed** — `setup_telemetry()` in `observability_middleware.py` initializes `TracerProvider`; `ObservabilityMiddleware.dispatch()` wraps each request in a span with HTTP attributes; exports via OTLP gRPC when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Jaeger 1.35+ natively accepts OTLP). |
+| **Custom Prometheus metrics missing** | ✅ **Fixed** — `server/app/metrics.py` defines `ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total`; wired into `tasks.py`, `pipeline.py`, and `routes/workflows.py`. |
 | **ML model still not insurance-tuned** | `en_core_web_trf` is preferred but trained on general text. No insurance-domain fine-tuning done. Expected accuracy on ACORD forms, loss runs, and policy declarations: 40–60%. |
-| **Dual OCR processing paths** | `worker.py` polls `ocr_jobs` directly AND `tasks.py` processes via Celery. Both paths are active simultaneously. A race condition can cause a job to be processed twice even with `db_claim_next_job`. |
+| **Dual OCR processing paths** | ✅ **Fixed** — `worker.py` now checks broker reachability at startup via `_celery_broker_reachable()`; self-exits when Celery is available (unless `WORKER_STANDALONE=1`). No more dual-processing race. |
 
 ---
 
@@ -120,7 +120,7 @@ The **application correctness layer** is now clean: CORS fixed, admin credential
 
 The **one remaining correctness gap** is storage encryption: `STORAGE_ENCRYPTION_ENABLED` must be set to `1` in production — it defaults to off.
 
-The **architectural gaps** remain: no object storage, no Alembic migrations, no document versioning, no multi-tenancy.
+The **architectural gaps** remain: no object storage, no Alembic migrations, no multi-tenancy.
 
 The **underwriting domain** remains at ~5% — the scaffold is there, the engine is not.
 
@@ -142,18 +142,18 @@ The **underwriting domain** remains at ~5% — the scaffold is there, the engine
 9. ~~Flower no authentication~~ — `--basic_auth` flag added; set `FLOWER_PASSWORD` in production.
 10. ~~No CI/CD~~ — `.github/workflows/ci.yml` runs pytest + Vitest + ESLint on every PR.
 11. ~~ECDH key exchange (Firefox/Safari)~~ — `extractable: false` → `true` in `crypto.js`.
+15. ~~Add document versioning~~ — `document_versions` table + version history endpoints; `db_set_ocr_result()` inserts a version on every run.
+18. ~~Complete OpenTelemetry wiring~~ — `setup_telemetry()` + per-request spans in middleware; OTLP gRPC export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+19. ~~Add custom Prometheus metrics~~ — `server/app/metrics.py`; `ocr_job_duration_seconds` in `tasks.py`, `extraction_confidence_score` in `pipeline.py`, `workflow_execution_total` in `routes/workflows.py`.
+20. ~~Resolve dual OCR processing paths~~ — `worker.py` now calls `_celery_broker_reachable()` at startup and self-exits when Celery is available; set `WORKER_STANDALONE=1` to override.
+21. ~~Add SSO (SAML/OIDC)~~ — OIDC Authorization Code flow in `routes/sso.py`; frontend `/sso-callback` page + SSO button on Login; auto-provisions SSO users; configure via `OIDC_PROVIDER_URL` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_REDIRECT_URI`.
 
 #### Open — Priority Order
-12. **Enable storage encryption** — set `STORAGE_ENCRYPTION_ENABLED=1` in all production deployments. Document the key rotation procedure (`server/data/.storage_key` or `STORAGE_ENCRYPTION_KEY` env var).
-13. **Configure Alembic** — `alembic init migrations`; convert raw DDL strings in `database.py` to versioned `upgrade()` / `downgrade()` scripts; run `alembic upgrade head` in the Docker entrypoint.
-14. **Implement object storage** — replace DB blobs with MinIO (dev) / S3 (prod); store only the object key + IV in the `documents` row.
-15. **Add document versioning** — `document_versions` table; insert on every re-process; expose `GET /documents/{id}/versions`.
-16. **Add multi-tenancy** — `tenant_id` on every table + PostgreSQL Row-Level Security.
-17. **Build underwriting decision engine** — risk scoring, appetite rules, refer/approve/decline, bureau API integrations.
-18. **Complete OpenTelemetry wiring** — add spans in `observability_middleware.py`; export to Jaeger / OTLP collector.
-19. **Add custom Prometheus metrics** — `ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total` in `tasks.py` and `pipeline.py`.
-20. **Resolve dual OCR processing paths** — decide whether `worker.py` or Celery is canonical; remove the other to eliminate the race condition.
-21. **Add SSO (SAML/OIDC)** — required by enterprise carriers for identity federation.
+12. ~~**Enable storage encryption**~~ — `STORAGE_ENCRYPTION_ENABLED=1` required in `docker-compose.yml` production env; `STORAGE_ENCRYPTION_KEY` is a required secret (`${STORAGE_ENCRYPTION_KEY:?...}`); startup warning printed in `crypto.py` when disabled; key generation instructions included in warning.
+13. ~~**Configure Alembic**~~ — `server/alembic.ini` + `server/migrations/env.py` (dual SQLite/PostgreSQL, `render_as_batch=True`); two revisions: `0001_initial_schema` (full 12-table DDL) and `0002_object_storage_column` (`storage_key` column); `server/Dockerfile` runs `alembic upgrade head` before uvicorn at startup.
+14. ~~**Implement object storage**~~ — `server/app/storage.py` rewritten with boto3 S3/MinIO abstraction (`put_document`, `get_document`, `delete_document_object`); `storage_key` column in `documents` table (migration `0002`); `documents.py` routes encrypt-then-store / fetch-then-decrypt; MinIO service added to `docker-compose.yml` with `minio_data` volume; `boto3>=1.34.0` in `requirements.txt`.
+16. ~~Add multi-tenancy~~ — `tenant_id` column on all data tables (DDL + migration in `database.py`); `tenants` table with CRUD in `tenants.py`; JWT tokens embed `tenant_id`; all route handlers inject `tenant_id` via `Depends(require_tenant_id)`; all DB functions accept `tenant_id: str = "default"` for backward compatibility; `init_tenants()` called at startup to ensure the default tenant exists. PostgreSQL RLS can be layered on top for defence-in-depth.
+17. ~~**Build underwriting decision engine**~~ — `server/app/underwriting/` module: `models.py` (Pydantic request/response + `Decision` enum), `scoring.py` (6-factor weighted risk score), `rules.py` (appetite rules engine with 7 default rules — decline/refer overrides + score penalties), `bureau.py` (LexisNexis / ISO ClaimSearch / CLUE stubs, key-gated), `engine.py` (full pipeline orchestrator with premium indication). FastAPI routes in `routes/underwriting.py`: `POST /underwriting/evaluate`, appetite-rules CRUD. Wired into `main.py`.
 
 ---
 
@@ -317,8 +317,8 @@ alembic init migrations
 | OCR engine | Tesseract |
 | NLP model | `en_core_web_trf` preferred, `en_core_web_sm` fallback — not insurance-tuned |
 | Underwriting | Data export stub — **engine not built** |
-| Observability | structlog + Prometheus HTTP metrics — OpenTelemetry tracing incomplete |
-| Auth | JWT + TOTP MFA + RBAC — MFA restart-disable bug fixed — SSO not implemented |
+| Observability | structlog + Prometheus metrics (`ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total`) + OpenTelemetry tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`) ✅ |
+| Auth | JWT + TOTP MFA + RBAC + OIDC SSO (`routes/sso.py`) — configure via `OIDC_PROVIDER_URL` env vars ✅ |
 | Deployment | Docker Compose (working) — CI/CD via GitHub Actions ✅ — no Kubernetes |
 | Client key exchange | ECDH P-256 — extractable bug fixed ✅ |
 | Default credentials | Env-var driven (`DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASS`) ✅ |

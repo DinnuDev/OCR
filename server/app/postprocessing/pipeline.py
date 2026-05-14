@@ -17,6 +17,11 @@ from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
 
+try:
+    from ..metrics import extraction_confidence_score as _conf_metric
+except Exception:
+    _conf_metric = None  # type: ignore[assignment]
+
 _rule_engine_instance = None
 
 def _get_rule_engine():
@@ -185,6 +190,21 @@ class OCRProcessor:
         
         cleaned = clean_data(raw_fields, schema)
         valid, errors = self._validator.validate(cleaned, schema)
+
+        # Record average extraction confidence to Prometheus
+        if _conf_metric is not None and confidence_metadata:
+            try:
+                scores = [
+                    m["score"]
+                    for m in confidence_metadata.values()
+                    if isinstance(m, dict) and "score" in m
+                ]
+                if scores:
+                    _conf_metric.labels(document_type=doc_type or "unknown").observe(
+                        sum(scores) / len(scores)
+                    )
+            except Exception:
+                pass
 
         
         rule_result: Optional[Dict[str, Any]] = None

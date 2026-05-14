@@ -22,15 +22,18 @@ from .auth import verify_token
 from .config import SUPPORTED_EXTENSIONS, UPLOAD_DIR, RESULT_DIR
 from .crypto import encrypt_for_session
 from .database import init_db
+from .tenants import init_tenants
 from .ocr import check_tesseract_installed, get_supported_languages
 from .tasks import run_ocr_task
 from .rate_limiter import limiter, rate_limit_error_handler, RateLimitExceeded
 from .logging_config import setup_logging, get_logger
-from .observability_middleware import ObservabilityMiddleware
+from .observability_middleware import ObservabilityMiddleware, setup_telemetry
 from .audit_log import AuditLogMiddleware, init_audit_log
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes, training_routes
+from .routes import sso as sso_routes
+from .routes import underwriting as underwriting_routes
 
 # Initialize structured logging
 setup_logging()
@@ -163,6 +166,9 @@ app.include_router(aus.router,         dependencies=[Depends(_require_auth)])
 app.include_router(postprocess.router, dependencies=[Depends(_require_auth)])
 app.include_router(rules_routes.router,      dependencies=[Depends(_require_auth)])
 app.include_router(workflows_routes.router,  dependencies=[Depends(_require_auth)])
+# SSO routes are public — they ARE the authentication flow, so no auth dependency
+app.include_router(sso_routes.router)
+app.include_router(underwriting_routes.router, dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():
@@ -178,6 +184,18 @@ async def startup_event():
         print("[OK] Database initialised")
     except Exception as exc:
         print(f"[WARN] Database init failed: {exc}")
+
+    try:
+        init_tenants()
+        print("[OK] Tenants initialised")
+    except Exception as exc:
+        print(f"[WARN] Tenants init failed: {exc}")
+
+    # Initialize OpenTelemetry distributed tracing
+    try:
+        setup_telemetry()
+    except Exception as exc:
+        print(f"[WARN] OpenTelemetry setup failed: {exc}")
 
     # Initialize immutable audit log table
     try:

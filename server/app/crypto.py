@@ -62,6 +62,15 @@ _STORAGE_ENCRYPTION_ENABLED: bool = os.environ.get("STORAGE_ENCRYPTION_ENABLED",
     "on",
 }
 
+if not _STORAGE_ENCRYPTION_ENABLED:
+    print(
+        "\n[WARN] Storage encryption is DISABLED (STORAGE_ENCRYPTION_ENABLED is not set).\n"
+        "       All uploaded documents are stored as plaintext in the database.\n"
+        "       Set STORAGE_ENCRYPTION_ENABLED=1 and STORAGE_ENCRYPTION_KEY=<64-hex-chars>\n"
+        "       before deploying to production.\n"
+        "       Generate a key with: python -c \"import secrets; print(secrets.token_hex(32))\"\n"
+    )
+
 _storage_key: Optional[bytes] = None
 _key_lock = threading.Lock()
 

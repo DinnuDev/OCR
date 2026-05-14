@@ -15,7 +15,7 @@ import json
 import re
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ..config import RESULT_DIR
@@ -28,6 +28,7 @@ from ..database import (
     db_upsert_schema,
 )
 from ..postprocessing import OCRProcessor
+from ..tenants import require_tenant_id
 from ..storage import get_doc_or_404, load_documents
 
 router = APIRouter(tags=["Post-processing"])
@@ -91,12 +92,20 @@ async def postprocess_document(
     return result.to_dict()
 
 @router.get("/schemas")
-async def list_schemas():
+async def list_schemas(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Return all registered schema types and their field definitions."""
-    return db_get_all_schemas()
+    return db_get_all_schemas(tenant_id)
 
 @router.put("/schemas/{doc_type}")
-async def save_schema(doc_type: str, schema: dict):
+async def save_schema(
+    request: Request,
+    doc_type: str,
+    schema: dict,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Create or replace the schema for *doc_type*."""
     if not re.match(r"^[a-z0-9_-]{1,64}$", doc_type):
         raise HTTPException(
@@ -112,7 +121,7 @@ async def save_schema(doc_type: str, schema: dict):
     schema_json = json.dumps(schema, indent=2, ensure_ascii=False)
 
     
-    db_upsert_schema(doc_type, schema_json)
+    db_upsert_schema(doc_type, schema_json, tenant_id)
 
     
     _get_processor().reload_schemas()
@@ -120,9 +129,13 @@ async def save_schema(doc_type: str, schema: dict):
     return {"saved": True, "document_type": doc_type}
 
 @router.delete("/schemas/{doc_type}")
-async def delete_schema(doc_type: str):
+async def delete_schema(
+    request: Request,
+    doc_type: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Delete the schema for *doc_type* from the database."""
-    if not db_delete_schema(doc_type):
+    if not db_delete_schema(doc_type, tenant_id):
         raise HTTPException(status_code=404, detail=f"Schema '{doc_type}' not found.")
     _get_processor().reload_schemas()
     return {"deleted": True, "document_type": doc_type}

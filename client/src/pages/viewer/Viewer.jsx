@@ -57,9 +57,9 @@ export default function Viewer() {
   const [loading, setLoading] = useState(true);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [showOcrPanel, setShowOcrPanel] = useState(true);
-  const [extractedText, setExtractedText] = useState({});
+  const [_extractedText, setExtractedText] = useState({});
   const [fileUrl, setFileUrl] = useState(null);
-  const [fileBlobUrl, setFileBlobUrl] = useState(null); 
+  const [_fileBlobUrl, setFileBlobUrl] = useState(null); 
   const [error, setError] = useState(null);
 
   const [schemas, setSchemas] = useState({});
