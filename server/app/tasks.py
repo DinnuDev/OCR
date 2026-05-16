@@ -28,7 +28,6 @@ from .database import (
     db_get_file_data,
     db_set_document_failed,
     db_set_ocr_result,
-    db_update_document,
 )
 from .ocr import run_ocr
 from .metrics import ocr_job_duration_seconds

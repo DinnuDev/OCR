@@ -24,13 +24,11 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
-from typing import Optional
 
 from fastapi import HTTPException
 
-from .config import DATA_DIR, RESULT_DIR
+from .config import RESULT_DIR
 from .database import (
-    db_delete_document,
     db_get_document,
     db_list_documents,
     db_update_document,

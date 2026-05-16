@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # ── optional dependencies ────────────────────────────────────────────────────
 try:
-    from PIL import Image, ImageFilter, ImageOps
+    from PIL import Image
     _PIL_AVAILABLE = True
 except ImportError:
     Image = None  # type: ignore

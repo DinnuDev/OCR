@@ -10,7 +10,7 @@ SchemaLoader.reload()             -> None
 """
 
 from threading import Lock
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 class SchemaLoader:
     """

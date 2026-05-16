@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, field_validator
@@ -17,7 +17,6 @@ from ..database import (
     db_insert_execution,
     db_update_execution,
     db_insert_notification,
-    db_list_notifications,
 )
 from ..workflows import execute_workflow, resume_execution
 from ..tenants import require_tenant_id
@@ -176,7 +175,6 @@ def run_workflow(
 
     if body.definition:
         import uuid as _uuid
-        from ..database import _now
         inline_id = "_inline_" + _uuid.uuid4().hex
         ex_id = db_insert_execution(inline_id, body.data)
         db_update_execution(ex_id, status="running")

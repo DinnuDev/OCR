@@ -9,7 +9,6 @@ Provides distributed rate limiting that works across multiple API instances:
 """
 
 import os
-from typing import Callable
 
 from fastapi import Request
 from starlette.responses import JSONResponse

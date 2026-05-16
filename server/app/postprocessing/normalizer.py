@@ -9,7 +9,6 @@ normalize_text(raw_text: str) -> str
 import re
 import unicodedata
 from collections import Counter
-from typing import List
 
 def normalize_text(raw_text: str) -> str:
     """

@@ -8,7 +8,7 @@ validate_rule(rule_dict)        -> None
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Set
+from typing import Any, Dict
 
 from .engine import SUPPORTED_OPERATORS
 

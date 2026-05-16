@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from .classifier import classify_document, register_keywords
 from .cleaner import clean_data
-from .extractor import extract_fields, extract_fields_with_candidates
+from .extractor import extract_fields_with_candidates
 from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
@@ -209,7 +209,7 @@ class OCRProcessor:
         
         rule_result: Optional[Dict[str, Any]] = None
         try:
-            from ..rules import RuleEngine, resolve_conflicts
+            from ..rules import resolve_conflicts
             from ..database import db_get_rules
             raw_rules = db_get_rules(document_type=doc_type, active_only=True)
             if raw_rules:

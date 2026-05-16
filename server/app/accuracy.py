@@ -35,13 +35,11 @@ accuracy_metrics: Aggregated accuracy by document_type and field
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import uuid
 from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 _ACCURACY_DB_READY = False
@@ -426,7 +424,7 @@ def generate_training_data(document_type: Optional[str] = None, min_confidence: 
         AND ground_truth IS NOT NULL
     """
     
-    params = [min_confidence]
+    params: List[Any] = [min_confidence]
     if document_type:
         query += " AND document_type = ?"
         params.append(document_type)
@@ -463,7 +461,7 @@ def generate_training_data(document_type: Optional[str] = None, min_confidence: 
 
 
 # Utility functions
-def _normalize_for_comparison(value: str) -> str:
+def _normalize_for_comparison(value: Optional[str]) -> str:
     """Normalize value for comparison (lowercase, strip whitespace)."""
     if value is None:
         return ""

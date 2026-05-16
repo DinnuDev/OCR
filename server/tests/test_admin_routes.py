@@ -23,7 +23,7 @@ class TestAdminUserManagement:
         assert response.status_code == 403
 
     def test_list_users_returns_all_users(self, client, admin_user):
-        setup_response = client.post("/auth/setup", json={
+        client.post("/auth/setup", json={
             "username": admin_user["username"],
             "password": admin_user["password"]
         })

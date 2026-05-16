@@ -18,10 +18,9 @@ from __future__ import annotations
 import json
 import logging
 import threading
-import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile, Query
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from ..accuracy import (

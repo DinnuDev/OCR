@@ -22,7 +22,6 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from .ml_extractor import ml_extract_field, is_available as ml_is_available
-from ..accuracy import track_extraction, get_accuracy_report
 
 
 class ExtractionResult:
@@ -325,10 +324,6 @@ def _get_method_weights(document_type: str, field_name: str) -> Dict[str, float]
     
     try:
         # Get historical accuracy from database
-        from ..accuracy import calculate_confidence_weighted_accuracy
-        
-        # For now, use default weights
-        # In production, you'd query per-method accuracy from database
         return default_weights
         
     except Exception:

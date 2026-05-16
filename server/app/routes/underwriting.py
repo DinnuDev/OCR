@@ -12,9 +12,7 @@ GET  /underwriting/decisions/{doc_id}  Retrieve a stored decision
 from __future__ import annotations
 
 import json
-import uuid
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -23,7 +21,6 @@ from ..tenants import require_tenant_id
 from ..underwriting.engine import run_underwriting
 from ..underwriting.models import (
     AppetiteRule,
-    Decision,
     UnderwritingRequest,
     UnderwritingResponse,
 )

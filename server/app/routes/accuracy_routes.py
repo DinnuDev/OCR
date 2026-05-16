@@ -32,7 +32,6 @@ from ..accuracy import (
     get_low_accuracy_fields,
     calculate_confidence_weighted_accuracy,
     generate_training_data,
-    track_extraction,
 )
 
 router = APIRouter(prefix="/accuracy", tags=["accuracy"])

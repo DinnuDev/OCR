@@ -30,7 +30,7 @@ from ..database import (
     db_list_documents,
     db_update_document,
 )
-from ..storage import format_file_size, put_document, get_document as get_document_object, delete_document_object, is_object_storage_enabled
+from ..storage import format_file_size, put_document, get_document as get_document_object, delete_document_object
 from ..tasks import run_ocr_task
 from ..rate_limiter import limiter
 from ..tenants import require_tenant_id

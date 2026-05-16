@@ -7,7 +7,6 @@ the startup lifecycle event.
 """
 import json as _json
 import os
-from pathlib import Path
 from typing import cast
 
 from fastapi import FastAPI

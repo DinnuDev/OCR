@@ -37,7 +37,7 @@ from ..database import (
     db_soft_delete_by_doctype,
     db_update_rule,
 )
-from ..rules import RuleEngine, evaluate_rules, compile_rules, resolve_conflicts
+from ..rules import RuleEngine, resolve_conflicts
 from ..rules.validator import validate_conditions, validate_rule
 from ..tenants import require_tenant_id
 
@@ -343,10 +343,7 @@ async def seed_guidelines(
     Idempotent: rules and schemas with existing names are skipped.
     Returns a breakdown by document type.
     """
-    from ..database import get_db, db_upsert_schema
-    from datetime import datetime, timezone
-
-    now = datetime.now(timezone.utc).isoformat()
+    from ..database import db_upsert_schema
 
     guidelines_schemas = _load_guidelines_schemas()
     guidelines_rules   = _load_guidelines_rules()

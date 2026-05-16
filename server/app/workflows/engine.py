@@ -171,7 +171,7 @@ def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
         condition = node.get("condition")
         if not condition:
             raise ValueError(f"Decision node {node['id']} missing condition")
-        from ..rules.engine import compile_rules as _compile, _compile_condition, _eval_condition
+        from ..rules.engine import _compile_condition, _eval_condition
         compiled_cond = _compile_condition(condition)
         trace_buf: list = []
         result = _eval_condition(compiled_cond, data, trace_buf)
@@ -191,7 +191,6 @@ def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
             return "done", extra
         
         elif action_type == "classify_all":
-            from ..postprocessing.classifier import classify_document
             from ..database import db_get_all_schemas
             
             text = data.get("normalized_text", data.get("ocr_text", ""))

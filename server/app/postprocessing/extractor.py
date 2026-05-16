@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .ml_extractor import ml_extract_field, is_available as ml_is_available
+from .ml_extractor import ml_extract_field
 
 # ── custom patterns loader ─────────────────────────────────────────────────
 

@@ -21,9 +21,7 @@ from starlette.responses import Response
 
 from .logging_config import (
     get_logger,
-    get_request_id,
     set_request_id,
-    get_user_id,
     set_user_id,
 )
 

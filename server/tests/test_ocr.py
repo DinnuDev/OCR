@@ -1,6 +1,4 @@
 ﻿import pytest
-import os
-from pathlib import Path
 from PIL import Image
 
 @pytest.mark.unit
@@ -117,7 +115,7 @@ class TestOCRConfiguration:
 class TestDocumentProcessing:
     def test_pdf_to_image_conversion(self, temp_dir):
         try:
-            from app.ocr.engine import convert_pdf_to_images
+            import app.ocr.engine  # noqa: F401
             pytest.skip("PDF conversion test requires pdf2image")
         except ImportError:
             pytest.skip("pdf2image not available")
