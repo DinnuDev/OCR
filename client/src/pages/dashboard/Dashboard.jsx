@@ -246,7 +246,7 @@ export default function Dashboard() {
               <span className={`dash-status-pill ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"}`}>
                 <span className={`health-dot ${isOnline ? "online" : healthStatus === null ? "checking" : "offline"} u-m-0`} />
                 <ApiOutlined className="u-fs-11" />
-                {healthStatus === null ? "Checking\u2026" : isOnline ? "Engine Online" : "Engine Offline"}
+                {healthStatus === null ? "Checking" : isOnline ? "Engine Online" : "Engine Offline"}
               </span>
               {isOnline && (() => {
                 const llm = healthStatus?.llm;

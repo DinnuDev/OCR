@@ -74,6 +74,8 @@ export default function Documents() {
   const [selectedSchema, setSelectedSchema] = useState(null);
   const [wfRunModal, setWfRunModal] = useState({ open: false, doc: null });
 
+  const [modal, contextHolder] = Modal.useModal();
+
   const loadDocuments = useCallback(async () => {
     setLoading(true);
     try {
@@ -111,7 +113,7 @@ export default function Documents() {
       return;
     }
 
-    Modal.confirm({
+    modal.confirm({
       title: "Extract All Documents",
       content: `Extract data from ${completedDocs.length} completed document(s)?`,
       okText: "Extract All",
@@ -163,7 +165,7 @@ export default function Documents() {
   }, [documents, searchText, typeFilter, statusFilter]);
 
   const handleDelete = (id) => {
-    Modal.confirm({
+    modal.confirm({
       title: "Delete Document",
       content:
         "Are you sure you want to delete this document? This action cannot be undone.",
@@ -182,7 +184,7 @@ export default function Documents() {
   };
 
   const handleBulkDelete = () => {
-    Modal.confirm({
+    modal.confirm({
       title: "Delete Selected Documents",
       content: `Are you sure you want to delete ${selectedRows.length} documents?`,
       okText: "Delete",
@@ -347,6 +349,7 @@ export default function Documents() {
   if (documents.length === 0 && !loading) {
     return (
       <div>
+        {contextHolder}
         <div className="page-header-row">
           <Title level={3} className="u-m-0">
             Documents
@@ -379,6 +382,7 @@ export default function Documents() {
 
   return (
     <div>
+      {contextHolder}
       <div className="page-header-row">
         <Title level={3} className="u-m-0">
           Documents

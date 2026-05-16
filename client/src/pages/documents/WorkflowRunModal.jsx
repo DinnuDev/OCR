@@ -1,14 +1,16 @@
-import { ApartmentOutlined, PlayCircleOutlined } from "@ant-design/icons";
+import {
+  ApartmentOutlined,
+  FileTextOutlined,
+  PlayCircleOutlined,
+} from "@ant-design/icons";
 import {
   Alert,
   Button,
   Empty,
-  Input,
   message,
   Modal,
   Select,
   Space,
-  Spin,
   Tag,
   Typography,
 } from "antd";
@@ -21,66 +23,134 @@ import {
   postProcessDocument,
 } from "../../services/documentService";
 
+/* Stable line widths — avoid random values that change on re-render */
+const LINE_WIDTHS = [88, 72, 95, 64, 80, 90, 68];
+
+function ProcessingAnimation({ phase }) {
+  const isRunning = phase === "running";
+  return (
+    <div className="wfrun-processing">
+      <div className={`wfrun-doc-body${isRunning ? " is-running" : ""}`}>
+        <div className="wfrun-doc-corner" />
+        {LINE_WIDTHS.map((w, i) => (
+          <div
+            key={i}
+            className="wfrun-doc-line"
+            style={{ width: `${w}%`, animationDelay: `${i * 220}ms` }}
+          />
+        ))}
+      </div>
+
+      <div className="wfrun-phase-label">
+        {phase === "extracting" && (
+          <Space direction="vertical" align="center" size={2}>
+            <Typography.Text strong style={{ fontSize: 14 }}>
+              Extracting document fields
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Reading and parsing document content
+            </Typography.Text>
+          </Space>
+        )}
+        {phase === "running" && (
+          <Space direction="vertical" align="center" size={2}>
+            <Typography.Text strong style={{ fontSize: 14 }}>
+              Executing workflow
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Running workflow steps and rules
+            </Typography.Text>
+          </Space>
+        )}
+      </div>
+
+      <div className="wfrun-steps-row">
+        <div
+          className={`wfrun-step ${
+            phase === "extracting" ? "wfrun-step-active" : "wfrun-step-done"
+          }`}
+        >
+          <FileTextOutlined />
+          <span>Extract</span>
+        </div>
+        <div
+          className={`wfrun-step-connector${phase === "running" ? " is-done" : ""}`}
+        />
+        <div
+          className={`wfrun-step ${
+            phase === "running" ? "wfrun-step-active-purple" : "wfrun-step-pending"
+          }`}
+        >
+          <ApartmentOutlined />
+          <span>Execute</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WorkflowRunModal({ open, doc, onClose }) {
+  const [traceModal, traceContextHolder] = Modal.useModal();
   const [workflows, setWorkflows] = useState([]);
   const [wfLoading, setWfLoading] = useState(false);
   const [workflowId, setWorkflowId] = useState(null);
-  const [input, setInput] = useState("{}");
-  const [running, setRunning] = useState(false);
+  const [phase, setPhase] = useState(null); // null | 'extracting' | 'running'
   const [result, setResult] = useState(null);
-  const [docLoading, setDocLoading] = useState(false);
 
   useEffect(() => {
     if (!open || !doc) return;
     setWorkflowId(null);
-    setInput("{}");
     setResult(null);
+    setPhase(null);
 
     setWfLoading(true);
     getWorkflows()
       .then((wfs) => setWorkflows(wfs.filter((w) => w.is_active)))
       .catch(() => message.error("Failed to load workflows"))
       .finally(() => setWfLoading(false));
-
-    setDocLoading(true);
-    postProcessDocument(doc.id)
-      .then((pp) => {
-        const fields = pp.extracted_fields || pp.fields || {};
-        setInput(JSON.stringify(Object.keys(fields).length ? fields : pp, null, 2));
-      })
-      .catch(() =>
-        getOCR(doc.id)
-          .then((ocr) => setInput(JSON.stringify({ text: ocr.data?.text || "" }, null, 2)))
-          .catch(() => message.error("Failed to load document data"))
-      )
-      .finally(() => setDocLoading(false));
   }, [open, doc]);
 
   const handleRun = async () => {
     if (!workflowId || !doc) return;
+    setResult(null);
+
+    /* Phase 1 — Extract document fields */
+    setPhase("extracting");
     let data = {};
     try {
-      data = JSON.parse(input);
+      const pp = await postProcessDocument(doc.id);
+      const fields = pp.extracted_fields || pp.fields || {};
+      data = Object.keys(fields).length ? fields : pp;
     } catch {
-      message.error("Invalid JSON in input data");
-      return;
+      try {
+        const ocr = await getOCR(doc.id);
+        data = { text: ocr.data?.text || "" };
+      } catch {
+        message.error("Failed to extract document data");
+        setPhase(null);
+        return;
+      }
     }
-    setRunning(true);
-    setResult(null);
+
+    /* Phase 2 — Execute workflow with extracted data */
+    setPhase("running");
     try {
       const res = await executeWorkflow({ workflow_id: workflowId, data });
       setResult(res);
     } catch (err) {
       message.error("Execution failed: " + err.message);
     } finally {
-      setRunning(false);
+      setPhase(null);
     }
   };
 
   const handleClose = () => {
+    if (phase) return; // block close while processing
     setResult(null);
     onClose();
   };
+
+  const isProcessing = phase !== null;
 
   const resultColor =
     result?.final_result === "approved" || result?.final_result === "approved_after_review"
@@ -122,125 +192,105 @@ export default function WorkflowRunModal({ open, doc, onClose }) {
             )}
           </div>
           <Space>
-            <Button onClick={handleClose}>Close</Button>
+            <Button onClick={handleClose} disabled={isProcessing}>
+              Close
+            </Button>
             <Button
               type="primary"
               icon={<PlayCircleOutlined />}
-              loading={running}
-              disabled={!workflowId || docLoading}
+              loading={isProcessing}
+              disabled={!workflowId || isProcessing}
               onClick={handleRun}
             >
-              Run Workflow
+              {isProcessing ? "Processing" : "Run Workflow"}
             </Button>
           </Space>
         </Space>
       }
-      width={640}
+      width={580}
       destroyOnClose
     >
-      <div className="u-mb-14">
-        <Typography.Text type="secondary" className="u-ui-56">Workflow</Typography.Text>
-        <Select
-          loading={wfLoading}
-          showSearch
-          allowClear
-          placeholder={
-            wfLoading
-              ? "Loading workflows\u2026"
-              : workflows.length === 0 && !wfLoading
-              ? "No active workflows found"
-              : "Select a workflow\u2026"
-          }
-          value={workflowId || undefined}
-          onChange={(id) => { setWorkflowId(id || null); setResult(null); }}
-          options={workflows.map((w) => ({ value: w.id, label: w.name, docType: w.document_type }))}
-          className="u-w-100pct"
-          optionFilterProp="label"
-          optionRender={(opt) => (
-            <Space>
-              <ApartmentOutlined />
-              <span>{opt.data.label}</span>
-              {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
-            </Space>
-          )}
-        />
-      </div>
-
-      <div className="u-mb-14">
-        <Typography.Text type="secondary" className="u-ui-56">
-          Input Data (extracted from document \u2014 editable)
-        </Typography.Text>
-        {docLoading ? (
-          <div className="u-ui-53">
-            <Spin size="small" />
-            <Typography.Text type="secondary" className="u-ml-8">
-              Extracting fields from document\u2026
+      {traceContextHolder}
+      {isProcessing ? (
+        <ProcessingAnimation phase={phase} />
+      ) : (
+        <>
+          <div className="u-mb-14">
+            <Typography.Text type="secondary" className="u-ui-56">
+              Workflow
             </Typography.Text>
+            <Select
+              loading={wfLoading}
+              showSearch
+              allowClear
+              placeholder={
+                wfLoading
+                  ? "Loading workflows"
+                  : workflows.length === 0 && !wfLoading
+                  ? "No active workflows found"
+                  : "Select a workflow"
+              }
+              value={workflowId || undefined}
+              onChange={(id) => { setWorkflowId(id || null); setResult(null); }}
+              options={workflows.map((w) => ({ value: w.id, label: w.name, docType: w.document_type }))}
+              className="u-w-100pct"
+              optionFilterProp="label"
+              optionRender={(opt) => (
+                <Space>
+                  <ApartmentOutlined />
+                  <span>{opt.data.label}</span>
+                  {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
+                </Space>
+              )}
+            />
           </div>
-        ) : (
-          <Input.TextArea
-            rows={7}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder='{"field": "value"}'
-            style={{ fontFamily: "monospace", fontSize: 12 }}
-          />
-        )}
-      </div>
 
-      {result && (
-        <div>
-          <Alert
-            type={resultColor === "processing" ? "info" : resultColor}
-            message={
-              <Space>
-                <Typography.Text strong>
-                  {result.final_result
-                    ? result.final_result.replace(/_/g, " ").toUpperCase()
-                    : (result.status || "Completed").toUpperCase()}
-                </Typography.Text>
-                <Tag>{result.status}</Tag>
-              </Space>
-            }
-            showIcon
-            className="u-mb-8"
-          />
-          <Button
-            size="small"
-            type="link"
-            style={{ padding: 0 }}
-            onClick={() =>
-              Modal.info({
-                title: "Execution Trace",
-                width: 700,
-                content: (
-                  <pre style={{ fontSize: 12, maxHeight: 420, overflow: "auto" }}>
-                    {JSON.stringify(result.trace, null, 2)}
-                  </pre>
-                ),
-              })
-            }
-          >
-            View full trace
-          </Button>
-        </div>
-      )}
+          {result && (
+            <div>
+              <Alert
+                type={resultColor === "processing" ? "info" : resultColor}
+                message={
+                  <Space>
+                    <Typography.Text strong>
+                      {result.final_result
+                        ? result.final_result.replace(/_/g, " ").toUpperCase()
+                        : (result.status || "Completed").toUpperCase()}
+                    </Typography.Text>
+                    <Tag>{result.status}</Tag>
+                  </Space>
+                }
+                showIcon
+                className="u-mb-8"
+              />
+              <Button
+                size="small"
+                type="link"
+                style={{ padding: 0 }}
+                onClick={() =>
+                  traceModal.info({
+                    title: "Execution Trace",
+                    width: 700,
+                    content: (
+                      <pre className="wfrun-trace-pre">
+                        {JSON.stringify(result.trace, null, 2)}
+                      </pre>
+                    ),
+                  })
+                }
+              >
+                View full trace
+              </Button>
+            </div>
+          )}
 
-      {!result && !running && !docLoading && (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Select a workflow and click Run Workflow"
-          className="u-m-24px-0"
-        />
-      )}
-
-      {running && (
-        <div className="u-ui-53">
-          <Space direction="vertical" align="center">
-            <ApartmentOutlined className="u-ui-52" />
-            <Typography.Text type="secondary">Running workflow\u2026</Typography.Text>
-          </Space>
-        </div>
+          {!result && (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Select a workflow and click Run Workflow to extract and execute"
+              className="u-m-24px-0"
+            />
+          )}
+        </>
       )}
     </Modal>
   );

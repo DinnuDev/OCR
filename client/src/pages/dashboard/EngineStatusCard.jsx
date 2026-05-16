@@ -52,7 +52,7 @@ export default function EngineStatusCard({ healthStatus, loading }) {
             <span className="engine-row-label">Server</span>
             <span className={`engine-row-val engine-row-${isOnline ? "ok" : "err"}`}>
               <span className={`health-dot ${isOnline ? "online" : "offline"} u-mr-5`} />
-              {healthStatus === null ? "Checking\u2026" : isOnline ? "Online" : "Offline"}
+              {healthStatus === null ? "Checking" : isOnline ? "Online" : "Offline"}
             </span>
           </div>
 

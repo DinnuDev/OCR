@@ -25,7 +25,6 @@ import {
   Card,
   Col,
   Empty,
-  Progress,
   Row,
   Space,
   Tag,
@@ -256,7 +255,7 @@ export default function UploadPage() {
               <div className="upload-queue-list">
                 {queue.map((file, i) => {
                   const { icon, color, bg } = getFileIcon(file.name);
-                  const { tag, barStatus } = getStatusConfig(file.status);
+                  const { tag } = getStatusConfig(file.status);
                   const isActive = file.status === "uploading" || file.status === "processing";
                   return (
                     <div key={file.uid} className={`upload-queue-item${i === queue.length - 1 ? " last" : ""}`}>
@@ -300,14 +299,26 @@ export default function UploadPage() {
                           )}
                         </div>
                         {isActive && (
-                          <Progress
-                            percent={file.percent}
-                            size="small"
-                            status={barStatus}
-                            showInfo={file.percent > 0}
-                            strokeColor={file.status === "processing" ? "#722ed1" : "#1677ff"}
-                            className="u-mt-6"
-                          />
+                          <div className="upload-progress-wrap">
+                            <div className="upload-progress-track">
+                              <div
+                                className={`upload-progress-fill ${file.status}`}
+                                style={{ width: `${file.percent > 0 ? file.percent : 8}%` }}
+                              >
+                                <span className="upload-shimmer" />
+                              </div>
+                            </div>
+                            <div className="upload-progress-meta">
+                              <span className="upload-phase-label">
+                                {file.status === "processing" ? "Running OCR" : "Uploading"}
+                              </span>
+                              {file.percent > 0 && (
+                                <span className={`upload-pct-badge ${file.status}`}>
+                                  {file.percent}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>

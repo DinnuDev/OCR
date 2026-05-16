@@ -107,7 +107,7 @@ export const DASHBOARD = {
   ENGINE_STORAGE_LABEL: "Storage",
   ENGINE_ONLINE: "Online",
   ENGINE_OFFLINE: "Offline",
-  ENGINE_CHECKING: "Checking\u2026",
+  ENGINE_CHECKING: "Checking",
   UPLOAD_MODAL_TITLE: "Upload Documents",
   UPLOAD_DROP_HINT: "Click or drag files here to upload",
   GREETING: {

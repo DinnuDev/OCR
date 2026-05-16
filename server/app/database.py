@@ -934,6 +934,8 @@ def db_update_document(doc_id: str, tenant_id: str = "default", **fields) -> Non
 
 def db_delete_document(doc_id: str, tenant_id: str = "default") -> None:
     with get_db() as conn:
+        # extraction_history has no ON DELETE CASCADE, so remove manually first.
+        conn.execute("DELETE FROM extraction_history WHERE document_id=?", [doc_id])
         conn.execute("DELETE FROM documents WHERE id=? AND tenant_id=?", [doc_id, tenant_id])
 
 def db_get_file_data(doc_id: str, tenant_id: str = "default") -> Optional[bytes]:

@@ -99,10 +99,10 @@ export default function SchemaTestPanel({ schemaType, panelOpen, onToggle, isMob
               showSearch
               placeholder={
                 docsLoading
-                  ? "Loading documents\u2026"
+                  ? "Loading documents"
                   : documents.length === 0
                   ? "No completed documents"
-                  : "Select a document\u2026"
+                  : "Select a document"
               }
               options={documents.map((d) => ({ value: d.id, label: d.name }))}
               value={selectedDoc}

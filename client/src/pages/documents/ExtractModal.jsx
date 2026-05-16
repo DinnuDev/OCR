@@ -105,7 +105,7 @@ export default function ExtractModal({ open, doc, schemas, selectedSchema, onSch
         <Select
           showSearch
           allowClear
-          placeholder="Auto-detect schema\u2026"
+          placeholder="Auto-detect schema"
           value={selectedSchema}
           onChange={onSchemaChange}
           options={Object.keys(schemas).sort().map((t) => ({ value: t, label: fmtSchema(t) }))}
@@ -160,7 +160,7 @@ export default function ExtractModal({ open, doc, schemas, selectedSchema, onSch
         <div className="u-ui-53">
           <Space direction="vertical">
             <ExperimentOutlined className="u-ui-52" />
-            <Text type="secondary">Running extraction\u2026</Text>
+            <Text type="secondary">Running extraction</Text>
           </Space>
         </div>
       )}

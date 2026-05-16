@@ -576,3 +576,93 @@ html[data-theme="dark"] .upload-limit-divider {
 .u-w-100pct {
   width: 100%;
 }
+
+/* ── Upload queue animated progress bar ──────────────────────────────────── */
+.upload-progress-wrap {
+  margin-top: 8px;
+}
+
+.upload-progress-track {
+  height: 6px;
+  background: #f0f0f0;
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.upload-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 6px;
+}
+
+.upload-progress-fill.uploading {
+  background: linear-gradient(90deg, #1677ff 0%, #4096ff 100%);
+  box-shadow: 3px 0 10px rgba(22, 119, 255, 0.55);
+}
+
+.upload-progress-fill.processing {
+  background: linear-gradient(90deg, #722ed1 0%, #9254de 100%);
+  box-shadow: 3px 0 10px rgba(114, 46, 209, 0.55);
+}
+
+/* Shimmer sweep — clipped to fill width by overflow: hidden on parent */
+.upload-shimmer {
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.5) 50%,
+    transparent 100%
+  );
+  animation: upload-shimmer-sweep 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes upload-shimmer-sweep {
+  0%   { left: -80%; }
+  100% { left: 160%; }
+}
+
+/* Meta row: phase label + percentage */
+.upload-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.upload-phase-label {
+  font-size: 11px;
+  color: #8c8c8c;
+  letter-spacing: 0.01em;
+}
+
+.upload-pct-badge {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.upload-pct-badge.uploading  { color: #1677ff; }
+.upload-pct-badge.processing { color: #722ed1; }
+
+/* Dark mode */
+html[data-theme="dark"] .upload-progress-track    { background: #2a2a2a; }
+html[data-theme="dark"] .upload-phase-label        { color: #4a4a4a; }
+html[data-theme="dark"] .upload-progress-fill.uploading  {
+  background: linear-gradient(90deg, #2b5de8 0%, #4472f5 100%);
+  box-shadow: 3px 0 10px rgba(68, 114, 245, 0.6);
+}
+html[data-theme="dark"] .upload-progress-fill.processing {
+  background: linear-gradient(90deg, #6418c3 0%, #8641d4 100%);
+  box-shadow: 3px 0 10px rgba(130, 65, 212, 0.6);
+}
+html[data-theme="dark"] .upload-pct-badge.uploading  { color: #4472f5; }
+html[data-theme="dark"] .upload-pct-badge.processing { color: #9254de; }
