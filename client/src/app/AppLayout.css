@@ -369,12 +369,17 @@ div:hover > .profile-avatar-overlay { opacity: 1 !important; }
   .fab-group {
     bottom: 16px;
     right: 14px;
-    gap: 8px;
   }
 
-  .fab-btn {
-    width: 42px !important;
-    height: 42px !important;
+  .fab-trigger {
+    width: 46px;
+    height: 46px;
+  }
+
+  .fab-btn,
+  .fab-amy-btn {
+    width: 40px !important;
+    height: 40px !important;
   }
 }
 
@@ -408,29 +413,166 @@ div:hover > .profile-avatar-overlay { opacity: 1 !important; }
   50% { opacity: 0.4; }
 }
 
-/* ===== Floating Action Buttons ===== */
+/* ===== Speed-Dial FAB Group ===== */
 .fab-group {
   position: fixed;
   bottom: clamp(16px, 3vw, 28px);
   right: clamp(16px, 3vw, 28px);
-  z-index: 1000;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+/* ── Main trigger button ── */
+.fab-trigger {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #2F54EB 0%, #722ed1 100%);
+  box-shadow: 0 4px 20px rgba(47,84,235,0.45), 0 1px 4px rgba(0,0,0,0.14);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1),
+              box-shadow 0.2s ease,
+              background 0.3s ease;
+  position: relative;
+  z-index: 2;
+  outline: none;
+  margin-top: 0;
+}
+
+.fab-trigger:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 28px rgba(47,84,235,0.55), 0 2px 8px rgba(0,0,0,0.18);
+}
+
+.fab-trigger.fab-trigger-open {
+  background: linear-gradient(135deg, #722ed1 0%, #2F54EB 100%);
+  transform: rotate(45deg);
+}
+
+.fab-trigger.fab-trigger-open:hover {
+  transform: rotate(45deg) scale(1.08);
+}
+
+/* ── Sub-actions container ── */
+.fab-sub-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  padding-bottom: 12px;
+  /* Hidden by default */
+  pointer-events: none;
+  overflow: visible;
 }
 
+/* Each sub-action wrapper (holds label + button) */
+.fab-sub-item {
+  display: flex;
+  align-items: center;
+  position: relative;
+  opacity: 0;
+  transform: translateY(24px) scale(0.7);
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.34,1.56,0.64,1);
+  pointer-events: none;
+}
+
+/* Staggered reveal (items closest to trigger animate last) */
+.fab-sub-actions.fab-expanded {
+  pointer-events: all;
+}
+
+.fab-sub-actions.fab-expanded .fab-sub-item {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: all;
+}
+
+/* Activity item is index 0 (top), Amy is index 2 (closest to trigger) */
+.fab-sub-actions.fab-expanded .fab-sub-item:nth-child(1) { transition-delay: 80ms; }
+.fab-sub-actions.fab-expanded .fab-sub-item:nth-child(2) { transition-delay: 40ms; }
+.fab-sub-actions.fab-expanded .fab-sub-item:nth-child(3) { transition-delay: 0ms; }
+
+/* Label that appears to the left of each sub-button */
+.fab-sub-label {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0,0,0,0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.fab-sub-item:hover .fab-sub-label {
+  opacity: 1;
+}
+
+/* ── Shared sub-button style ── */
 .fab-btn {
-  width: 46px !important;
-  height: 46px !important;
+  width: 44px !important;
+  height: 44px !important;
   border-radius: 50% !important;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.2) !important;
-  transition: all 0.2s !important;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.18) !important;
+  transition: transform 0.2s, box-shadow 0.2s !important;
 }
 
 .fab-btn:hover {
-  transform: scale(1.08);
-  box-shadow: 0 6px 24px rgba(0,0,0,0.3) !important;
+  transform: scale(1.1) !important;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.26) !important;
+}
+
+/* ── Amy button ── */
+.fab-amy-btn {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: linear-gradient(135deg, #2F54EB 0%, #722ed1 100%) !important;
+  box-shadow: 0 3px 14px rgba(47,84,235,0.4) !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  transition: transform 0.2s, box-shadow 0.2s !important;
+  outline: none !important;
+}
+
+.fab-amy-btn:hover {
+  transform: scale(1.1) !important;
+  box-shadow: 0 5px 22px rgba(47,84,235,0.55) !important;
+}
+
+.fab-amy-btn.fab-amy-open {
+  background: linear-gradient(135deg, #722ed1 0%, #2F54EB 100%) !important;
+  box-shadow: 0 3px 14px rgba(114,46,209,0.5) !important;
+}
+
+/* Notification dot on Amy button */
+.fab-amy-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  border: 2px solid #fff;
+  pointer-events: none;
 }
 
 .fab-progress-item {
@@ -722,12 +864,17 @@ html[data-theme="light"] .app-header {
   .fab-group {
     bottom: 12px;
     right: 10px;
-    gap: 6px;
   }
 
-  .fab-btn {
-    width: 38px !important;
-    height: 38px !important;
+  .fab-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .fab-btn,
+  .fab-amy-btn {
+    width: 36px !important;
+    height: 36px !important;
   }
 }
 

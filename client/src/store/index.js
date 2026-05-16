@@ -12,16 +12,18 @@ import {
 } from "redux-persist";
 import storage from "redux-persist/lib/storage"; 
 import uploadReducer from "./uploadSlice";
+import assistantReducer from "./assistantSlice";
 
 const persistConfig = {
   key: "ocr-engine-v1",
   version: 1,
   storage,
-  whitelist: ["upload"], 
+  whitelist: ["upload", "assistant"],
 };
 
 const rootReducer = combineReducers({
   upload: uploadReducer,
+  assistant: assistantReducer,
 });
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);

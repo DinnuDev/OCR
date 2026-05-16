@@ -34,6 +34,7 @@ from .routes import admin_routes, accuracy_routes, training_routes
 from .routes import sso as sso_routes
 from .routes import underwriting as underwriting_routes
 from .routes import llm as llm_routes
+from .routes import assistant as assistant_routes
 
 # Initialize structured logging
 setup_logging()
@@ -170,6 +171,7 @@ app.include_router(workflows_routes.router,  dependencies=[Depends(_require_auth
 app.include_router(sso_routes.router)
 app.include_router(underwriting_routes.router, dependencies=[Depends(_require_auth)])
 app.include_router(llm_routes.router, dependencies=[Depends(_require_auth)])
+app.include_router(assistant_routes.router, dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():

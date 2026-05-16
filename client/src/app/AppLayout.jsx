@@ -25,8 +25,10 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PlusOutlined,
   QuestionCircleOutlined,
   ReloadOutlined,
+  RobotOutlined,
   SettingOutlined,
   SyncOutlined,
   TeamOutlined,
@@ -44,6 +46,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useRBAC } from "../contexts/RBACContext.jsx";
+import { AssistantProvider, useAssistant } from "../contexts/AssistantContext.jsx";
+import AssistantPanel from "../components/assistant/AssistantPanel.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
 import { clearFinished, removeFile } from "../store/uploadSlice";
 import {
@@ -313,6 +317,8 @@ function FloatingActions() {
   const { token, user: _user } = useAuth();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { isOpen: amyOpen, toggle: toggleAmy, messages: amyMessages } = useAssistant();
+  const [fabExpanded, setFabExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -439,30 +445,65 @@ function FloatingActions() {
   const badgeCount  = totalActive > 0 ? totalActive : (unreadCount > 0 ? unreadCount : 0);
   const isSpinning  = totalActive > 0;
 
+  // Show dot on Amy button when new messages arrived while panel was closed
+  const amyHasNew = !amyOpen && amyMessages.length > 1;
+
   return (
     <>
       <div className="fab-group">
-        <Tooltip title="Activity &amp; Notifications" placement="left">
-          <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
+        {/* Sub-actions: visible when speed-dial is expanded */}
+        <div className={`fab-sub-actions${fabExpanded ? " fab-expanded" : ""}`}>
+
+          {/* Activity & Notifications */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">Activity &amp; Notifications</span>
+            <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
+              <Button
+                className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+                shape="circle"
+                size="large"
+                type={isSpinning ? "primary" : "default"}
+                icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
+                onClick={() => { setDrawerOpen(true); setFabExpanded(false); }}
+              />
+            </Badge>
+          </div>
+
+          {/* Theme toggle */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">{isDark ? "Light Mode" : "Dark Mode"}</span>
             <Button
-              className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+              className="fab-btn fab-theme-btn"
               shape="circle"
               size="large"
-              type={isSpinning ? "primary" : "default"}
-              icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
-              onClick={() => setDrawerOpen(true)}
+              icon={isDark ? <BulbFilled /> : <BulbOutlined />}
+              onClick={() => { handleToggleTheme(); setFabExpanded(false); }}
             />
-          </Badge>
-        </Tooltip>
-        <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
-          <Button
-            className="fab-btn fab-theme-btn"
-            shape="circle"
-            size="large"
-            icon={isDark ? <BulbFilled /> : <BulbOutlined />}
-            onClick={handleToggleTheme}
-          />
-        </Tooltip>
+          </div>
+
+          {/* Ask Amy */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">Ask Amy</span>
+            <button
+              className={`fab-btn fab-amy-btn${amyOpen ? " fab-amy-open" : ""}${amyHasNew ? " fab-amy-new" : ""}`}
+              onClick={() => { toggleAmy(); setFabExpanded(false); }}
+              aria-label={amyOpen ? "Close Ask Amy" : "Ask Amy"}
+            >
+              <RobotOutlined style={{ fontSize: 17, color: "#fff" }} />
+              {amyHasNew && <span className="fab-amy-dot" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Main trigger */}
+        <button
+          className={`fab-trigger${fabExpanded ? " fab-trigger-open" : ""}`}
+          onClick={() => setFabExpanded((p) => !p)}
+          aria-label={fabExpanded ? "Close actions" : "Open actions"}
+          aria-expanded={fabExpanded}
+        >
+          <PlusOutlined style={{ fontSize: 18, color: "#fff" }} />
+        </button>
       </div>
 
       <Drawer
@@ -748,6 +789,7 @@ export default function AppLayout() {
       : `/${location.pathname.split("/")[1]}`;
 
   return (
+    <AssistantProvider>
     <>
     <div
       className={`sider-overlay${isMobile && !collapsed ? ' visible' : ''}`}
@@ -951,6 +993,7 @@ export default function AppLayout() {
       </Layout>
     </Layout>
     <FloatingActions />
+    <AssistantPanel />
     <ProfileModal
       open={profileOpen}
       onClose={() => setProfileOpen(false)}
@@ -959,5 +1002,6 @@ export default function AppLayout() {
       refreshUser={refreshUser}
     />
   </>
+  </AssistantProvider>
   );
 }
