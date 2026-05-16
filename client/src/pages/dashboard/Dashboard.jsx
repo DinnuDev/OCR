@@ -208,6 +208,15 @@ export default function Dashboard() {
       ),
     },
     {
+      title: "Model", dataIndex: "extractionModel", key: "extractionModel", width: 150,
+      render: (model) =>
+        model ? (
+          <Tag icon={<RobotOutlined />} color="purple" style={{ fontSize: 11 }}>{model}</Tag>
+        ) : (
+          <Text type="secondary" className="u-fs-12">-</Text>
+        ),
+    },
+    {
       title: "Uploaded", dataIndex: "uploadedAt", key: "uploadedAt", width: 130,
       render: (date) => (
         <Tooltip title={dayjs(date).format("YYYY-MM-DD HH:mm")}>
@@ -425,7 +434,7 @@ export default function Dashboard() {
                             title={<Text ellipsis style={{ maxWidth: '100%' }}>{doc.name}</Text>}
                             description={
                               <Text type="secondary" className="u-fs-11">
-                                {doc.status === 'completed' ? 'Processed' : doc.status === 'failed' ? 'Failed' : 'Processing'} Â· {dayjs(doc.uploadedAt).fromNow()}
+                                {doc.status === 'completed' ? 'Processed' : doc.status === 'failed' ? 'Failed' : 'Processing'} · {dayjs(doc.uploadedAt).fromNow()}
                               </Text>
                             }
                           />

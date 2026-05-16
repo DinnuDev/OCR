@@ -362,7 +362,7 @@ function xmlToDefinition(xmlStr) {
     const em  = el.getAttribute("eval_mode");         if (em)  n.eval_mode         = em;
     const cs  = el.getAttribute("conflict_strategy"); if (cs)  n.conflict_strategy = cs;
     const condEl = el.querySelector("condition");
-    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch { /* invalid JSON â€” skip condition */ } }
+    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch { /* invalid JSON ” skip condition */ } }
     const actEl  = el.querySelector("action");
     if (actEl) {
       n.action = { type: actEl.getAttribute("type") || "log" };

@@ -11,8 +11,8 @@
   cursor: pointer;
 }
 
-.document-table .ant-table-row:hover {
-  background-color: #e6f7ff;
+.document-table .ant-table-row:hover > td {
+  background-color: #e6f7ff !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -134,8 +134,14 @@
   letter-spacing: 0.06em;
   backdrop-filter: blur(4px);
   border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  /* default (unknown type) */
+  background: rgba(0,0,0,0.07);
+  color: #595959;
 }
 
+/* type-specific overrides come AFTER the base rule so they win */
 .doc-card__type-pill--pdf  { background: rgba(207,19,34,0.14); color: #cf1322; border-color: rgba(207,19,34,0.25); }
 .doc-card__type-pill--docx,
 .doc-card__type-pill--doc  { background: rgba(24,144,255,0.14); color: #1677ff; border-color: rgba(24,144,255,0.25); }
@@ -147,12 +153,6 @@
 .doc-card__type-pill--jpeg,
 .doc-card__type-pill--gif,
 .doc-card__type-pill--webp { background: rgba(19,194,194,0.14); color: #08979c; border-color: rgba(19,194,194,0.25); }
-
-/* default type pill */
-.doc-card__type-pill {
-  background: rgba(0,0,0,0.07);
-  color: #595959;
-}
 
 /* ── Hover overlay ── */
 .doc-card__overlay {
@@ -359,7 +359,7 @@ html[data-theme="dark"] .document-list .ant-card-small .ant-card-body > div > di
 }
 
 html[data-theme="dark"] .document-table .ant-table-row:hover > td {
-  background-color: rgba(47, 84, 235, 0.08) !important;
+  background-color: rgba(22, 119, 255, 0.12) !important;
 }
 
 html[data-theme="dark"] .file-tag-pdf {
@@ -386,12 +386,71 @@ html[data-theme="dark"] .file-tag-excel {
   border-color: rgba(183, 235, 143, 0.3);
 }
 
+/* ── Dark mode: type pill colors (brighter for legibility on dark covers) ── */
+html[data-theme="dark"] .doc-card__type-pill { background: rgba(255,255,255,0.09); color: #aaa; }
+html[data-theme="dark"] .doc-card__type-pill--pdf  { background: rgba(207,19,34,0.18); color: #ff7875; border-color: rgba(255,77,79,0.3); }
+html[data-theme="dark"] .doc-card__type-pill--docx,
+html[data-theme="dark"] .doc-card__type-pill--doc  { background: rgba(24,144,255,0.18); color: #69b1ff; border-color: rgba(22,119,255,0.3); }
+html[data-theme="dark"] .doc-card__type-pill--xlsx,
+html[data-theme="dark"] .doc-card__type-pill--xls  { background: rgba(56,158,13,0.18); color: #95de64; border-color: rgba(82,196,26,0.3); }
+html[data-theme="dark"] .doc-card__type-pill--tiff { background: rgba(114,46,209,0.18); color: #b37feb; border-color: rgba(114,46,209,0.3); }
+html[data-theme="dark"] .doc-card__type-pill--png,
+html[data-theme="dark"] .doc-card__type-pill--jpg,
+html[data-theme="dark"] .doc-card__type-pill--jpeg,
+html[data-theme="dark"] .doc-card__type-pill--gif,
+html[data-theme="dark"] .doc-card__type-pill--webp { background: rgba(19,194,194,0.18); color: #5cdbd3; border-color: rgba(19,194,194,0.3); }
+
+/* ── Dark mode: list-view thumbnail container ── */
+html[data-theme="dark"] .u-ui-63 {
+  background: #1e1e1e;
+}
+
+/* ── Dark mode: card preview placeholder (image/cover in list items) ── */
+html[data-theme="dark"] .u-ui-67 {
+  background: linear-gradient(135deg, #1a1f2e 0%, #111827 100%);
+}
+
 
 /* ===== Generated utility classes ===== */
 .u-app-header {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+/* ── List-view card: layout fixes ── */
+
+/* Info column: stack name above metadata as a proper flex column */
+.document-list .u-ui-61 {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* Name row: drop the hardcoded bottom margin — flex gap handles it */
+.document-list .u-ui-60 {
+  margin-bottom: 0;
+}
+
+/* Metadata row: wrap so tags don't overflow narrow cards;
+   vertically center the mixed Text + Tag height items */
+.document-list .u-ui-61 .ant-space {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  align-items: center;
+}
+
+.document-list .u-ui-61 .ant-space-item {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+/* Action buttons: never shrink so info column always gets the space it needs */
+.document-list .u-app-header > .ant-space:last-of-type {
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .u-c-13c2c2 {

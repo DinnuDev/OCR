@@ -54,3 +54,39 @@
   align-items: center;
   margin-top: 8px;
 }
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .llm-settings-page {
+    padding: 12px;
+  }
+
+  .llm-settings-page .slider-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .llm-settings-page .slider-row .ant-input-number {
+    width: 100%;
+  }
+
+  .llm-settings-page .footer-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .llm-settings-page .provider-radio-group {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .llm-settings-page {
+    padding: 8px;
+  }
+
+  .llm-settings-page .section-card {
+    margin-bottom: 12px;
+  }
+}

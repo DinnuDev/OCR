@@ -94,3 +94,8 @@
     font-size: 20px;
   }
 }
+/* ===== Dark Mode ===== */
+html[data-theme="dark"] .performer-item {
+  background: #1e1e1e;
+  border-left-color: #1677ff;
+}

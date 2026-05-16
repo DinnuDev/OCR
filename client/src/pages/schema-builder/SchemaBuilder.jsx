@@ -87,10 +87,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   const isDirty = useRef(false);
 
   useEffect(() => {
-
-  }, []);
-
-  useEffect(() => {
     const el = tableWrapRef.current;
     if (!el) return;
     const compute = () => {
@@ -201,7 +197,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
               <Tag className="u-ui-99">+{aliases.length - 2}</Tag>
             </Tooltip>
           )}
-          {!aliases.length && <Text type="secondary" className="u-fs-11">&mdash;</Text>}
+          {!aliases.length && <Text type="secondary" className="u-fs-11">-</Text>}
         </Space>
       ),
     },
@@ -213,11 +209,11 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
         v ? (
           <Tooltip title={v}>
             <Text code className="u-fs-11">
-              {v.length > 14 ? v.slice(0, 14) + "â€¦" : v}
+              {v.length > 14 ? v.slice(0, 14) + "..." : v}
             </Text>
           </Tooltip>
         ) : (
-          <Text type="secondary" className="u-fs-11">&mdash;</Text>
+          <Text type="secondary" className="u-fs-11">-</Text>
         ),
     },
     {
@@ -331,7 +327,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No fields yet â€” click Add Field to get started"
+                description="No fields yet - click Add Field to get started"
                 className="u-m-32px-0"
               />
             ),
@@ -447,9 +443,7 @@ export default function SchemaBuilderPage() {
 
   const handleRefresh = async () => {
     setLoading(true);
-    try { await reloadSchemas(); } catch {
-      // Ignore reload errors
-    }
+    try { await reloadSchemas(); } catch {}
     await fetchSchemas();
   };
 
@@ -514,7 +508,7 @@ export default function SchemaBuilderPage() {
             <div className="sb-mobile-search">
               <Input
                 prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                placeholder="Search schemasâ€¦"
+                  placeholder="Search schemas..."
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
                 allowClear
@@ -711,7 +705,7 @@ export default function SchemaBuilderPage() {
               <div className="schema-sidebar-search">
                 <Input
                   prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                  placeholder="Search schemasâ€¦"
+                  placeholder="Search schemas..."
                   size="small"
                   value={sidebarSearch}
                   onChange={(e) => setSidebarSearch(e.target.value)}
@@ -722,7 +716,7 @@ export default function SchemaBuilderPage() {
               {loading ? (
                 <div className="schema-sidebar-loading">
                   <Spin size="small" />
-                  <Text type="secondary" className="u-schema-sidebar-loadi">Loading&hellip;</Text>
+                  <Text type="secondary" className="u-schema-sidebar-loadi">Loading...</Text>
                 </div>
               ) : filteredTypes.length === 0 ? (
                 <div className="schema-sidebar-empty">

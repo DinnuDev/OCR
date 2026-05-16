@@ -26,6 +26,7 @@ from ..database import (
     db_get_document,
     db_get_ocr_blob,
     db_upsert_schema,
+    db_update_document,
 )
 from ..postprocessing import OCRProcessor
 from ..tenants import require_tenant_id
@@ -39,6 +40,36 @@ def _get_processor() -> OCRProcessor:
     if _processor is None:
         _processor = OCRProcessor()
     return _processor
+
+
+def _resolve_extraction_model(confidence: dict) -> str:
+    """Return a short human-readable label for the extraction engine used.
+
+    Priority:
+    1. If any field was extracted by the LLM, use the configured provider + model.
+    2. If confidence metadata is present (ML extraction ran), use 'ML + Regex'.
+    3. Otherwise 'Regex'.
+    """
+    if confidence:
+        # Check if any field used the LLM path
+        llm_used = any(
+            meta.get("method") == "llm"
+            for meta in confidence.values()
+            if isinstance(meta, dict)
+        )
+        if llm_used:
+            try:
+                from ..postprocessing.llm_extractor import get_config as _llm_cfg, provider_name as _pname
+                cfg = _llm_cfg()
+                provider = cfg.get("provider", "")
+                if provider == "ollama":
+                    return f"Ollama · {cfg.get('ollama_model', '')}"
+                if provider == "claude":
+                    return f"Claude · {cfg.get('anthropic_model', '')}"
+            except Exception:
+                return "LLM"
+        return "ML + Regex"
+    return "Regex"
 
 class ProcessTextRequest(BaseModel):
     text: str
@@ -88,6 +119,14 @@ async def postprocess_document(
     processor = _get_processor()
     # Pass document_id for accuracy tracking
     result = processor.process(raw_text, document_type=document_type, document_id=document_id)
+
+    # Determine which extraction engine was used and persist it on the document.
+    extraction_model = _resolve_extraction_model(result.confidence)
+    try:
+        db_update_document(document_id, extraction_model=extraction_model)
+    except Exception:
+        pass  # Non-critical — don't fail the whole request
+
     return result.to_dict()
 
 @router.get("/schemas")

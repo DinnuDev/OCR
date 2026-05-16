@@ -128,7 +128,7 @@ export const getDocuments = async () => {
       status: doc.status,
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
-
+      extractionModel: doc.extraction_model || "",
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);

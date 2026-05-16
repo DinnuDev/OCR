@@ -553,6 +553,9 @@ def init_db() -> None:
     # Object storage — add storage_key column to documents (idempotent).
     _safe_add_column("ALTER TABLE documents ADD COLUMN storage_key TEXT NOT NULL DEFAULT ''")
 
+    # Extraction model tracking — which engine produced the last extraction.
+    _safe_add_column("ALTER TABLE documents ADD COLUMN extraction_model TEXT NOT NULL DEFAULT ''")
+
     # Migrate schemas table to composite PK (tenant_id, doc_type).
     _migrate_schemas_to_tenant()
 
@@ -1334,6 +1337,7 @@ def _row_to_doc(row) -> dict:
         "file_path": "",
         "error": row["error"],
         "storage_key": storage_key,
+        "extraction_model": row["extraction_model"] if "extraction_model" in row.keys() else "",
     }
 
 

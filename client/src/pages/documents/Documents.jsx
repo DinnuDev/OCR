@@ -17,6 +17,7 @@
   MoreOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
+  RobotOutlined,
   SearchOutlined,
   TableOutlined,
   UnorderedListOutlined,
@@ -297,6 +298,20 @@ export default function Documents() {
           {status.charAt(0).toUpperCase() + status.slice(1)}
         </Tag>
       ),
+    },
+    {
+      title: "Model",
+      dataIndex: "extractionModel",
+      key: "extractionModel",
+      width: 160,
+      render: (model) =>
+        model ? (
+          <Tag icon={<RobotOutlined />} color="purple">
+            {model}
+          </Tag>
+        ) : (
+          <Text type="secondary" style={{ fontSize: 12 }}>—</Text>
+        ),
     },
     {
       title: "Uploaded",
@@ -599,6 +614,13 @@ export default function Documents() {
                             {new Date(doc.uploadedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                           </span>
                         </div>
+                        {doc.extractionModel && (
+                          <div style={{ marginTop: 4 }}>
+                            <Tag icon={<RobotOutlined />} color="purple" style={{ fontSize: 11 }}>
+                              {doc.extractionModel}
+                            </Tag>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </Col>
@@ -672,6 +694,11 @@ export default function Documents() {
                         >
                           {doc.status}
                         </Tag>
+                        {doc.extractionModel && (
+                          <Tag icon={<RobotOutlined />} color="purple" className="u-m-0">
+                            {doc.extractionModel}
+                          </Tag>
+                        )}
                       </Space>
                     </div>
 
