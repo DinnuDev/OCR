@@ -46,12 +46,13 @@ export default function MessageBubble({ msg }) {
 
   // Custom markdown renderers for interactive results
   const mdComponents = {
-    // Internal links → React Router (no page reload); external → new tab
+    // Internal links → nav chip (React Router); external → new tab
     a({ href, children }) {
       const isInternal = href && (href.startsWith("/") || href.startsWith("#"));
       if (isInternal) {
         return (
-          <button className="asst-md-link" onClick={() => navigate(href)}>
+          <button className="asst-nav-chip" onClick={() => navigate(href)}>
+            <span className="asst-nav-chip-arrow" aria-hidden="true">↗</span>
             {children}
           </button>
         );

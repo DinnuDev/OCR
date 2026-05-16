@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import { openAssistant, closeAssistant, toggleAssistant } from "../store/assistantSlice";
 import { streamChat } from "../services/assistantService";
@@ -27,6 +27,19 @@ const STUB_REPLIES = [
   "Great question! Once the backend is connected, I'll be able to give you a detailed answer with live data.",
 ];
 let stubIndex = 0;
+
+// Navigation intent patterns — caught before the LLM so we can route directly
+const NAV_TRIGGER = /\b(go to|take me to|navigate to|switch to|bring me to|head to)\b/i;
+const NAV_INTENTS = [
+  { patterns: [/\b(dashboard|home|main\s*page)\b/i], route: "/" },
+  { patterns: [/\bdocuments?\b/i],                   route: "/documents" },
+  { patterns: [/\bupload\b/i],                       route: "/upload" },
+  { patterns: [/\bschemas?\b/i],                     route: "/schemas" },
+  { patterns: [/\bworkflows?\b/i],                   route: "/workflows" },
+  { patterns: [/\baccuracy\b/i],                     route: "/accuracy" },
+  { patterns: [/\btraining\b/i],                     route: "/training" },
+  { patterns: [/\badmin\b/i],                        route: "/admin" },
+];
 
 // ---------------------------------------------------------------------------
 // Document intent handler — runs before the LLM call for known patterns
@@ -218,6 +231,7 @@ export function AssistantProvider({ children }) {
   const { isOpen } = useSelector((s) => s.assistant);
   const { token, user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [messages, setMessages] = useState([
     {
@@ -276,6 +290,18 @@ export function AssistantProvider({ children }) {
     async (text) => {
       if (!text.trim() || isTyping) return;
       setError(null);
+
+      // Navigation intent — "take me to X" / "go to X" / etc.
+      if (NAV_TRIGGER.test(text)) {
+        for (const intent of NAV_INTENTS) {
+          if (intent.patterns.some((p) => p.test(text))) {
+            navigate(intent.route);
+            if (abortRef.current) abortRef.current.abort();
+            dispatch(closeAssistant());
+            return;
+          }
+        }
+      }
 
       // Handle slash commands client-side
       if (text.startsWith("/")) {
@@ -370,6 +396,23 @@ export function AssistantProvider({ children }) {
   );
 
   function handleSlashCommand(cmd) {
+    // Commands that navigate directly
+    const navCmds = {
+      "/docs":      "/documents",
+      "/upload":    "/upload",
+      "/schemas":   "/schemas",
+      "/workflows": "/workflows",
+      "/accuracy":  "/accuracy",
+      "/admin":     "/admin",
+      "/training":  "/training",
+    };
+    if (navCmds[cmd]) {
+      navigate(navCmds[cmd]);
+      if (abortRef.current) abortRef.current.abort();
+      dispatch(closeAssistant());
+      return;
+    }
+
     const responses = {
       "/clear": () => clearHistory(),
       "/help": () =>
@@ -389,8 +432,8 @@ export function AssistantProvider({ children }) {
     if (responses[cmd]) {
       responses[cmd]();
     } else {
-      // Treat other slash commands as navigation hints
-      send(cmd.slice(1) + " page");
+      // Unknown slash command — send as natural text to LLM
+      send(cmd.slice(1));
     }
   }
 

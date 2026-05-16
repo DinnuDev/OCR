@@ -430,6 +430,7 @@ html[data-theme="dark"] .asst-bubble-avatar--user {
 .asst-bubble--ai {
   background: linear-gradient(145deg, var(--asst-bubble-ai-bg) 0%, rgba(238,234,255,0.7) 100%);
   border: 1px solid var(--asst-bubble-ai-border);
+  border-left: 3px solid rgba(99,102,241,0.4);
   border-bottom-left-radius: 5px;
   color: var(--asst-bubble-ai-text);
   box-shadow: 0 2px 12px rgba(99,102,241,0.1), 0 1px 3px rgba(0,0,0,0.04);
@@ -551,29 +552,51 @@ html[data-theme="dark"] .asst-bubble--ai.asst-bubble--streaming::after {
 }
 .asst-bubble--user .asst-md a { color: rgba(255,255,255,0.9); }
 
-/* Internal navigation link (rendered as <button> by custom mdComponents) */
-.asst-md-link {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  font-size: inherit;
-  font-weight: 600;
-  color: #6366F1;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  transition: color 0.15s, text-decoration-style 0.15s;
-  line-height: inherit;
-}
-.asst-md-link:hover {
+/* Internal navigation chip (rendered as <button> by custom mdComponents) */
+.asst-nav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px 2px 6px;
+  background: rgba(99,102,241,0.1);
+  border: 1px solid rgba(99,102,241,0.22);
+  border-radius: 20px;
   color: #4F46E5;
-  text-decoration-style: solid;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+  vertical-align: middle;
+  margin: 0 1px;
+  line-height: 1.6;
+  white-space: nowrap;
+  font-family: inherit;
 }
-html[data-theme="dark"] .asst-md-link { color: #A78BFA; }
-html[data-theme="dark"] .asst-md-link:hover { color: #C4B5FD; }
-.asst-bubble--user .asst-md .asst-md-link { color: rgba(255,255,255,0.88); }
+.asst-nav-chip:hover {
+  background: rgba(99,102,241,0.18);
+  box-shadow: 0 2px 8px rgba(99,102,241,0.22);
+  transform: translateY(-1px);
+}
+.asst-nav-chip-arrow {
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1;
+}
+html[data-theme="dark"] .asst-nav-chip {
+  background: rgba(139,92,246,0.18);
+  border-color: rgba(139,92,246,0.3);
+  color: #A78BFA;
+}
+html[data-theme="dark"] .asst-nav-chip:hover {
+  background: rgba(139,92,246,0.28);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+.asst-bubble--user .asst-md .asst-nav-chip {
+  background: rgba(255,255,255,0.18);
+  border-color: rgba(255,255,255,0.3);
+  color: #fff;
+}
 
 /* Code block with copy button */
 .asst-md-table-wrap {
