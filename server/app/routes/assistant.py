@@ -152,27 +152,40 @@ async def _stream_ollama(messages: list, cfg: dict):
     """Yield text deltas from Ollama's streaming chat API."""
     import httpx
     url = cfg["ollama_base_url"] + "/api/chat"
+    model = cfg["ollama_model"]
     payload = {
-        "model": cfg["ollama_model"],
+        "model": model,
         "stream": True,
         "options": {"temperature": 0.7, "num_predict": cfg["max_tokens"]},
         "messages": messages,
     }
-    async with httpx.AsyncClient(timeout=cfg["timeout_seconds"]) as client:
-        async with client.stream("POST", url, json=payload) as response:
-            response.raise_for_status()
-            async for line in response.aiter_lines():
-                if not line:
-                    continue
-                try:
-                    chunk = json.loads(line)
-                    delta = chunk.get("message", {}).get("content", "")
-                    if delta:
-                        yield delta
-                    if chunk.get("done"):
-                        break
-                except json.JSONDecodeError:
-                    continue
+    try:
+        async with httpx.AsyncClient(timeout=cfg["timeout_seconds"]) as client:
+            async with client.stream("POST", url, json=payload) as response:
+                if response.status_code == 404:
+                    raise RuntimeError(
+                        f"Model **{model}** is not available in Ollama.\n\n"
+                        f"To download it, run:\n```\nollama pull {model}\n```\n\n"
+                        f"Or go to **Admin Panel → LLM Settings** to pick a different model."
+                    )
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                        delta = chunk.get("message", {}).get("content", "")
+                        if delta:
+                            yield delta
+                        if chunk.get("done"):
+                            break
+                    except json.JSONDecodeError:
+                        continue
+    except httpx.ConnectError:
+        raise RuntimeError(
+            f"Cannot connect to Ollama at **{cfg['ollama_base_url']}**.\n\n"
+            "Make sure Ollama is running:\n```\nollama serve\n```"
+        )
 
 
 async def _stream_claude(messages: list, system_prompt: str, cfg: dict):
@@ -371,10 +384,9 @@ async def assistant_chat(
         except Exception as exc:
             logger.exception("Assistant LLM error: %s", exc)
             err_msg = str(exc)
-            if "ConnectError" in type(exc).__name__ or "connect" in err_msg.lower():
-                err_msg = "Cannot reach the LLM. Is Ollama running? (`ollama serve`)"
-            elif "401" in err_msg or "authentication" in err_msg.lower():
-                err_msg = "LLM authentication failed. Check your API key in Admin → LLM Settings."
+            # ConnectError is already handled inside _stream_ollama with a nice message
+            if "401" in err_msg or "authentication" in err_msg.lower():
+                err_msg = "LLM authentication failed. Check your API key in **Admin → LLM Settings**."
             yield f"data: {json.dumps({'type': 'error', 'message': err_msg})}\n\n"
         finally:
             yield f"data: {json.dumps({'type': 'done'})}\n\n"

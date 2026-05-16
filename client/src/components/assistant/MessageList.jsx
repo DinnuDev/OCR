@@ -6,7 +6,7 @@ import TypingIndicator from "./TypingIndicator.jsx";
 import "./assistant.css";
 
 export default function MessageList() {
-  const { messages, isTyping, send } = useAssistant();
+  const { messages, isTyping } = useAssistant();
   const bottomRef = useRef(null);
 
   // Auto-scroll to bottom on new messages
@@ -15,6 +15,9 @@ export default function MessageList() {
   }, [messages.length, isTyping]);
 
   const pinned = messages.filter((m) => m.pinned && m.role === "assistant");
+  // Only show the standalone TypingIndicator while waiting for the first token.
+  // Once a streaming message exists in the list, the bubble itself shows the dots.
+  const hasStreamingMsg = messages.some((m) => m.streaming);
 
   return (
     <>
@@ -51,7 +54,7 @@ export default function MessageList() {
           </div>
         ))}
 
-        {isTyping && <TypingIndicator />}
+        {isTyping && !hasStreamingMsg && <TypingIndicator />}
 
         <div ref={bottomRef} style={{ height: 1 }} />
       </div>

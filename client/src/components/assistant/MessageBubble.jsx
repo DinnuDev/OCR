@@ -3,32 +3,32 @@ import {
   DislikeOutlined,
   LikeOutlined,
   PushpinOutlined,
+  RetweetOutlined,
 } from "@ant-design/icons";
-import { Button, message as antMessage } from "antd";
+import { message as antMessage } from "antd";
 import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useNavigate } from "react-router-dom";
 import { useAssistant } from "../../contexts/AssistantContext.jsx";
 import InlineConfirm from "./InlineConfirm.jsx";
 import ToolCard from "./ToolCard.jsx";
 import "./assistant.css";
 
-// Follow-up suggestions that appear after AI messages (demo — Phase 2+ derives these from LLM)
-const FOLLOWUPS = [
-  ["Tell me more", "How do I do that?", "Show me an example"],
-  ["What else can you do?", "Navigate to documents", "Check accuracy"],
-  ["Show failed documents", "Run a workflow", "Export a report"],
-];
-let followupIndex = 0;
+dayjs.extend(relativeTime);
 
-export default function MessageBubble({ msg, isLast }) {
-  const { pinMessage, reactMessage } = useAssistant();
+export default function MessageBubble({ msg }) {
+  const { pinMessage, reactMessage, messages, send, isTyping } = useAssistant();
+  const navigate = useNavigate();
   const isUser = msg.role === "user";
   const isAI = msg.role === "assistant";
 
-  const timeStr = msg.timestamp
-    ? dayjs(msg.timestamp).format("HH:mm")
-    : "";
+  // Relative time — "just now", "2 minutes", etc.
+  const timeStr = msg.timestamp ? dayjs(msg.timestamp).fromNow(true) : "";
+
+  // Streaming but no content yet — show dots inside the bubble
+  const isEmptyStreaming = msg.streaming && !msg.content;
 
   function copyContent() {
     navigator.clipboard.writeText(msg.content).then(() =>
@@ -36,16 +36,59 @@ export default function MessageBubble({ msg, isLast }) {
     );
   }
 
-  // Show follow-up chips only on the last AI message (not streaming)
-  const showFollowups = isAI && isLast && !msg.streaming && msg.content?.length > 20;
-  const followups = showFollowups
-    ? FOLLOWUPS[followupIndex % FOLLOWUPS.length]
-    : [];
+  function handleRetry() {
+    const idx = messages.findIndex((m) => m.id === msg.id);
+    if (idx > 0) {
+      const prev = messages.slice(0, idx).reverse().find((m) => m.role === "user");
+      if (prev) send(prev.content);
+    }
+  }
+
+  // Custom markdown renderers for interactive results
+  const mdComponents = {
+    // Internal links → React Router (no page reload); external → new tab
+    a({ href, children }) {
+      const isInternal = href && (href.startsWith("/") || href.startsWith("#"));
+      if (isInternal) {
+        return (
+          <button className="asst-md-link" onClick={() => navigate(href)}>
+            {children}
+          </button>
+        );
+      }
+      return (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          {children}
+        </a>
+      );
+    },
+    // Wrap tables for horizontal scroll
+    table({ children }) {
+      return <div className="asst-md-table-wrap"><table>{children}</table></div>;
+    },
+    // Code blocks — add copy button on multi-line code
+    code({ node, inline, className, children, ...props }) {
+      if (inline) return <code className={className} {...props}>{children}</code>;
+      const codeStr = String(children).replace(/\n$/, "");
+      return (
+        <div className="asst-md-code-block">
+          <button
+            className="asst-md-code-copy"
+            onClick={() => { navigator.clipboard.writeText(codeStr); antMessage.success("Copied", 1.5); }}
+            aria-label="Copy code"
+          >
+            <CopyOutlined style={{ fontSize: 10 }} />
+          </button>
+          <pre {...props}><code className={className}>{children}</code></pre>
+        </div>
+      );
+    },
+  };
 
   return (
     <div className={`asst-bubble-row${isUser ? " asst-bubble-row--user" : ""}`}>
       {/* Avatar */}
-      {!isUser && (
+      {isAI && (
         <div className="asst-bubble-avatar asst-bubble-avatar--ai" aria-hidden="true">
           🤖
         </div>
@@ -63,31 +106,40 @@ export default function MessageBubble({ msg, isLast }) {
           className={[
             "asst-bubble",
             isUser ? "asst-bubble--user" : "asst-bubble--ai",
-            msg.streaming ? "asst-bubble--streaming" : "",
+            msg.streaming && msg.content ? "asst-bubble--streaming" : "",
+            isEmptyStreaming ? "asst-bubble--waiting" : "",
           ]
             .filter(Boolean)
             .join(" ")}
         >
-          {msg.pinned && !isUser && (
+          {msg.pinned && isAI && (
             <PushpinOutlined className="asst-pin-badge" aria-label="Pinned" />
           )}
 
-          {/* Content */}
-          {msg.content && (
-            <div className="asst-md">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {msg.content}
-              </ReactMarkdown>
+          {/* Typing dots when no content yet */}
+          {isEmptyStreaming ? (
+            <div className="asst-inline-dots" role="status" aria-label="Thinking">
+              <span className="asst-typing-dot" />
+              <span className="asst-typing-dot" />
+              <span className="asst-typing-dot" />
             </div>
+          ) : (
+            msg.content && (
+              <div className="asst-md">
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                  {msg.content}
+                </ReactMarkdown>
+              </div>
+            )
           )}
 
-          {/* Tool result cards */}
-          {msg.toolResults?.map((tr, i) => (
+          {/* Tool result cards (non-streaming only) */}
+          {!isEmptyStreaming && msg.toolResults?.map((tr, i) => (
             <ToolCard key={i} event={tr} />
           ))}
 
           {/* Inline confirm */}
-          {msg.inlineConfirm && (
+          {!isEmptyStreaming && msg.inlineConfirm && (
             <InlineConfirm
               question={msg.inlineConfirm.question}
               yesLabel={msg.inlineConfirm.yes_label}
@@ -98,74 +150,62 @@ export default function MessageBubble({ msg, isLast }) {
           )}
         </div>
 
-        {/* Timestamp + actions */}
-        <div
-          className="asst-bubble-actions"
-          style={{ justifyContent: isUser ? "flex-end" : "flex-start" }}
-        >
-          <span className="asst-bubble-time">{timeStr}</span>
+        {/* Timestamp + hover-revealed actions */}
+        {!isEmptyStreaming && (
+          <div
+            className="asst-bubble-actions"
+            style={{ justifyContent: isUser ? "flex-end" : "flex-start" }}
+          >
+            <span className="asst-bubble-time">{timeStr}</span>
 
-          {isAI && !msg.streaming && (
-            <>
-              <Button
-                className={`asst-bubble-action-btn${msg.reaction === 1 ? " asst-bubble-action-btn--active" : ""}`}
-                onClick={() => reactMessage(msg.id, 1)}
-                title="Good response"
-                aria-label="Thumbs up"
-              >
-                <LikeOutlined style={{ fontSize: 11 }} />
-              </Button>
-              <Button
-                className={`asst-bubble-action-btn${msg.reaction === -1 ? " asst-bubble-action-btn--active" : ""}`}
-                onClick={() => reactMessage(msg.id, -1)}
-                title="Poor response"
-                aria-label="Thumbs down"
-              >
-                <DislikeOutlined style={{ fontSize: 11 }} />
-              </Button>
-              <Button
-                className="asst-bubble-action-btn"
-                onClick={copyContent}
-                title="Copy message"
-                aria-label="Copy message"
-              >
-                <CopyOutlined style={{ fontSize: 11 }} />
-              </Button>
-              <Button
-                className={`asst-bubble-action-btn${msg.pinned ? " asst-bubble-action-btn--active" : ""}`}
-                onClick={() => pinMessage(msg.id)}
-                title={msg.pinned ? "Unpin" : "Pin message"}
-                aria-label={msg.pinned ? "Unpin" : "Pin"}
-              >
-                <PushpinOutlined style={{ fontSize: 11 }} />
-              </Button>
-            </>
-          )}
-        </div>
-
-        {/* Follow-up suggestion chips */}
-        {showFollowups && (
-          <FollowupChips chips={followups} />
+            {isAI && !msg.streaming && (
+              <>
+                <button
+                  className={`asst-bubble-action-btn${msg.reaction === 1 ? " asst-bubble-action-btn--active" : ""}`}
+                  onClick={() => reactMessage(msg.id, 1)}
+                  title="Good response"
+                  aria-label="Thumbs up"
+                >
+                  <LikeOutlined style={{ fontSize: 11 }} />
+                </button>
+                <button
+                  className={`asst-bubble-action-btn${msg.reaction === -1 ? " asst-bubble-action-btn--active" : ""}`}
+                  onClick={() => reactMessage(msg.id, -1)}
+                  title="Poor response"
+                  aria-label="Thumbs down"
+                >
+                  <DislikeOutlined style={{ fontSize: 11 }} />
+                </button>
+                <button
+                  className="asst-bubble-action-btn"
+                  onClick={copyContent}
+                  title="Copy"
+                  aria-label="Copy message"
+                >
+                  <CopyOutlined style={{ fontSize: 11 }} />
+                </button>
+                <button
+                  className="asst-bubble-action-btn"
+                  onClick={handleRetry}
+                  title="Retry"
+                  aria-label="Retry"
+                  disabled={isTyping}
+                >
+                  <RetweetOutlined style={{ fontSize: 11 }} />
+                </button>
+                <button
+                  className={`asst-bubble-action-btn${msg.pinned ? " asst-bubble-action-btn--active" : ""}`}
+                  onClick={() => pinMessage(msg.id)}
+                  title={msg.pinned ? "Unpin" : "Pin"}
+                  aria-label={msg.pinned ? "Unpin" : "Pin"}
+                >
+                  <PushpinOutlined style={{ fontSize: 11 }} />
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function FollowupChips({ chips }) {
-  const { send } = useAssistant();
-
-  return (
-    <div className="asst-followup-chips">
-      {chips.map((chip) => (
-        <button
-          key={chip}
-          className="asst-followup-chip"
-          onClick={() => { send(chip); followupIndex++; }}
-        >
-          {chip}
-        </button>
-      ))}
     </div>
   );
 }

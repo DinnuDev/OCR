@@ -11,6 +11,11 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import { openAssistant, closeAssistant, toggleAssistant } from "../store/assistantSlice";
 import { streamChat } from "../services/assistantService";
+import {
+  getDocuments,
+  getDocumentStats,
+  reprocessOCR,
+} from "../services/documentService";
 
 const AssistantContext = createContext(null);
 
@@ -22,6 +27,191 @@ const STUB_REPLIES = [
   "Great question! Once the backend is connected, I'll be able to give you a detailed answer with live data.",
 ];
 let stubIndex = 0;
+
+// ---------------------------------------------------------------------------
+// Document intent handler — runs before the LLM call for known patterns
+// Returns { content, toolResults } or null if not a doc intent
+// ---------------------------------------------------------------------------
+async function handleDocumentIntent(text) {
+  const t = text.toLowerCase();
+
+  // ── Document statistics ────────────────────────────────────────────
+  if (
+    /\b(doc(ument)?\s+stats?|how many docs?|document count|total docs?)\b/i.test(t) ||
+    (t.includes("document") && /\bstat(istic)?s?\b/.test(t))
+  ) {
+    const stats = await getDocumentStats();
+    return {
+      content:
+        `Here are your **document statistics**:\n\n` +
+        `- 📄 Total: **${stats.total}**\n` +
+        `- ✅ Completed: **${stats.processed ?? stats.completed ?? 0}**\n` +
+        `- ⏳ Processing / pending: **${stats.processing ?? stats.pending ?? 0}**\n` +
+        `- ❌ Failed: **${stats.failed ?? 0}**`,
+      toolResults: [],
+    };
+  }
+
+  // ── Failed documents ───────────────────────────────────────────────
+  if (/\bfailed\b.*\bdocs?\b|\bdocs?\b.*\bfailed\b|\bfailed documents?\b|\bshow failed\b/i.test(t)) {
+    const docs = await getDocuments();
+    const failed = docs.filter((d) => d.status === "failed");
+    if (failed.length === 0) {
+      return { content: "✅ Great news — there are **no failed documents** right now!", toolResults: [] };
+    }
+    const list = failed
+      .slice(0, 10)
+      .map((d) => `- **${d.name}** (\`${d.id?.slice(0, 8)}\`) — ${d.error || "unknown error"}`)
+      .join("\n");
+    const more = failed.length > 10 ? `\n\n_…and ${failed.length - 10} more. Visit [Documents](/documents) to see all._` : "";
+    return {
+      content:
+        `Found **${failed.length}** failed document${failed.length > 1 ? "s" : ""}:\n\n${list}${more}\n\n` +
+        `You can reprocess them by saying **"Reprocess all failed"** or visit the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  }
+
+  // ── List all documents ─────────────────────────────────────────────
+  if (
+    /\b(list|show|get|display)\b.*\bdocs?\b|\bdocs?\b.*\b(list|all|show)\b|\ball documents?\b/i.test(t)
+  ) {
+    const docs = await getDocuments();
+    if (docs.length === 0) {
+      return { content: "No documents found. [Upload one now](/upload) to get started.", toolResults: [] };
+    }
+    const byStatus = { completed: 0, failed: 0, processing: 0, pending: 0, other: 0 };
+    docs.forEach((d) => {
+      const s = d.status || "other";
+      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    });
+    const recent = docs
+      .slice(0, 5)
+      .map((d) => {
+        const icon = d.status === "completed" ? "✅" : d.status === "failed" ? "❌" : "⏳";
+        return `- ${icon} **${d.name}** — ${d.status}`;
+      })
+      .join("\n");
+    return {
+      content:
+        `**${docs.length} documents** in the system:\n\n` +
+        `| Status | Count |\n|--------|-------|\n` +
+        `| ✅ Completed | ${byStatus.completed} |\n` +
+        `| ❌ Failed | ${byStatus.failed} |\n` +
+        `| ⏳ In progress | ${(byStatus.processing ?? 0) + (byStatus.pending ?? 0)} |\n\n` +
+        `**5 most recent:**\n${recent}\n\n` +
+        `View all on the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  }
+
+  // ── Reprocess failed ───────────────────────────────────────────────
+  if (/\breprocess\b.*\bfailed\b|\bretry\b.*\bfailed\b|\bfailed\b.*\breprocess\b/i.test(t)) {
+    const docs = await getDocuments();
+    const failed = docs.filter((d) => d.status === "failed");
+    if (failed.length === 0) {
+      return { content: "✅ No failed documents to reprocess.", toolResults: [] };
+    }
+    // Fire off reprocess for each (best-effort, no await for all)
+    const results = await Promise.allSettled(failed.map((d) => reprocessOCR(d.id)));
+    const ok = results.filter((r) => r.status === "fulfilled").length;
+    const bad = results.filter((r) => r.status === "rejected").length;
+    return {
+      content:
+        `Reprocess triggered for **${failed.length}** failed document${failed.length > 1 ? "s" : ""}.\n\n` +
+        `- ✅ Queued: **${ok}**\n` +
+        (bad > 0 ? `- ❌ Errors: **${bad}** (may already be processing)\n\n` : "\n") +
+        `Check progress on the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  }
+
+  return null; // no quick intent matched
+}
+
+// Keyed action table — used by executeAction() in the context
+handleDocumentIntent._actions = {
+  async doc_stats() {
+    const stats = await getDocumentStats();
+    return {
+      content:
+        `Here are your **document statistics**:\n\n` +
+        `- 📄 Total: **${stats.total}**\n` +
+        `- ✅ Completed: **${stats.processed ?? stats.completed ?? 0}**\n` +
+        `- ⏳ Processing / pending: **${stats.processing ?? stats.pending ?? 0}**\n` +
+        `- ❌ Failed: **${stats.failed ?? 0}**`,
+      toolResults: [],
+    };
+  },
+  async failed_docs() {
+    const docs = await getDocuments();
+    const failed = docs.filter((d) => d.status === "failed");
+    if (failed.length === 0) {
+      return { content: "✅ Great news — there are **no failed documents** right now!", toolResults: [] };
+    }
+    const list = failed
+      .slice(0, 10)
+      .map((d) => `- **${d.name}** — ${d.error || "unknown error"} · [↗ View](/viewer/${d.id})`)
+      .join("\n");
+    const more =
+      failed.length > 10
+        ? `\n\n_…and ${failed.length - 10} more. Visit [Documents](/documents) to see all._`
+        : "";
+    return {
+      content:
+        `Found **${failed.length}** failed document${failed.length > 1 ? "s" : ""}:\n\n${list}${more}\n\n` +
+        `Say **"Reprocess all failed"** or visit the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  },
+  async list_docs() {
+    const docs = await getDocuments();
+    if (docs.length === 0) {
+      return { content: "No documents found. [Upload one now](/upload) to get started.", toolResults: [] };
+    }
+    const byStatus = { completed: 0, failed: 0, processing: 0, pending: 0 };
+    docs.forEach((d) => {
+      const s = d.status || "other";
+      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    });
+    const recent = docs
+      .slice(0, 5)
+      .map((d) => {
+        const icon = d.status === "completed" ? "✅" : d.status === "failed" ? "❌" : "⏳";
+        return `- ${icon} **${d.name}** — ${d.status} · [↗ View](/viewer/${d.id})`;
+      })
+      .join("\n");
+    return {
+      content:
+        `**${docs.length} documents** in the system:\n\n` +
+        `| Status | Count |\n|--------|-------|\n` +
+        `| ✅ Completed | ${byStatus.completed} |\n` +
+        `| ❌ Failed | ${byStatus.failed} |\n` +
+        `| ⏳ In progress | ${(byStatus.processing ?? 0) + (byStatus.pending ?? 0)} |\n\n` +
+        `**5 most recent:**\n${recent}\n\n` +
+        `View all on the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  },
+  async reprocess_failed() {
+    const docs = await getDocuments();
+    const failed = docs.filter((d) => d.status === "failed");
+    if (failed.length === 0) {
+      return { content: "✅ No failed documents to reprocess.", toolResults: [] };
+    }
+    const results = await Promise.allSettled(failed.map((d) => reprocessOCR(d.id)));
+    const ok = results.filter((r) => r.status === "fulfilled").length;
+    const bad = results.filter((r) => r.status === "rejected").length;
+    return {
+      content:
+        `Reprocess triggered for **${failed.length}** failed document${failed.length > 1 ? "s" : ""}.\n\n` +
+        `- ✅ Queued: **${ok}**\n` +
+        (bad > 0 ? `- ❌ Errors: **${bad}** (may already be processing)\n\n` : "\n") +
+        `Check progress on the [Documents page](/documents).`,
+      toolResults: [],
+    };
+  },
+};
 
 export function AssistantProvider({ children }) {
   const dispatch = useDispatch();
@@ -217,6 +407,50 @@ export function AssistantProvider({ children }) {
     ]);
   }
 
+  // ── Direct action shortcuts (used by toolbar buttons) ─────────────────
+  // These bypass the LLM entirely and call the API directly.
+  const ACTION_LABELS = {
+    list_docs: "📋 List all documents",
+    failed_docs: "❌ Show failed documents",
+    reprocess_failed: "🔄 Reprocess all failed documents",
+    doc_stats: "📊 Document statistics",
+  };
+
+  const executeAction = useCallback(
+    async (actionType) => {
+      if (isTyping) return;
+      setError(null);
+
+      const label = ACTION_LABELS[actionType] ?? actionType;
+      const userMsg = { id: crypto.randomUUID(), role: "user", content: label, timestamp: new Date(), pinned: false };
+      setMessages((prev) => [...prev, userMsg]);
+      setIsTyping(true);
+
+      const assistantId = crypto.randomUUID();
+      setMessages((prev) => [
+        ...prev,
+        { id: assistantId, role: "assistant", content: "", timestamp: new Date(), pinned: false, streaming: true },
+      ]);
+
+      try {
+        const result = await handleDocumentIntent._actions[actionType]();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, content: result.content, toolResults: result.toolResults || [], streaming: false }
+              : m
+          )
+        );
+      } catch (err) {
+        setError(err.message || "Action failed.");
+        setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+      } finally {
+        setIsTyping(false);
+      }
+    },
+    [isTyping]
+  );
+
   // Keyboard shortcut: Ctrl+/ to toggle panel
   useEffect(() => {
     const handler = (e) => {
@@ -237,6 +471,7 @@ export function AssistantProvider({ children }) {
         isTyping,
         error,
         send,
+        executeAction,
         open,
         close,
         toggle,
