@@ -523,91 +523,160 @@ html[data-theme="dark"] .fab-btn:hover {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65) !important;
 }
 
-/* ===== Light mode — sidebar overrides ===================================
-   All the custom sidebar elements use rgba(255,255,255,…) which only works
-   against a dark background. Override every one for the light Ant Design
-   Sider (white bg).
+/* ===== Light mode — clean white sidebar ==================================
+   Menu uses AntD light theme; sidebar is white with primary-blue accents
+   so it stays in sync with the light content canvas.
    ======================================================================== */
+
+html[data-theme="light"] .app-sider {
+  background: #ffffff !important;
+  border-right: 1px solid #e8ecf4 !important;
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Menu background transparent so white sider shows through */
+html[data-theme="light"] .app-sider .ant-menu {
+  background: transparent !important;
+}
+
+/* Collapse trigger */
 html[data-theme="light"] .app-sider .ant-layout-sider-trigger {
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: #f5f7ff !important;
+  border-top: 1px solid #e8ecf4 !important;
+  color: rgba(0, 0, 0, 0.45) !important;
 }
-
 html[data-theme="light"] .app-sider .ant-layout-sider-trigger:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
+  background: #eef2ff !important;
+  color: var(--color-primary) !important;
 }
 
+/* Scrollbar */
 html[data-theme="light"] .sider-menu-wrapper::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
+  background: rgba(0, 0, 0, 0.1);
 }
 
-/* Branding block */
+/* Logo area */
 html[data-theme="light"] .app-logo-enhanced {
-  background: linear-gradient(180deg, rgba(47, 84, 235, 0.12) 0%, rgba(47, 84, 235, 0.02) 100%);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: linear-gradient(135deg, #eef2ff 0%, #f5f7ff 100%);
+  border-bottom: 1px solid #e8ecf4;
 }
-
 html[data-theme="light"] .app-logo-text {
-  color: rgba(0, 0, 0, 0.85);
+  color: #1a2b4a;
 }
-
 html[data-theme="light"] .app-version-badge {
-  color: rgba(0, 0, 0, 0.45);
-  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.05);
 }
 
-/* Footer area */
+/* Footer section — dark text on white */
 html[data-theme="light"] .sider-footer {
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-top-color: #e8ecf4;
 }
-
-html[data-theme="light"] .sider-footer-inner {
-  color: rgba(0, 0, 0, 0.45);
-}
-
-/* User row */
+html[data-theme="light"] .sider-footer-inner,
 html[data-theme="light"] .sider-user-row {
   color: rgba(0, 0, 0, 0.45);
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
-
+html[data-theme="light"] .sider-user-row {
+  border-top-color: #f0f2f5;
+}
 html[data-theme="light"] .sider-avatar,
 html[data-theme="light"] .sider-avatar-icon {
   background: rgba(0, 0, 0, 0.06);
   color: rgba(0, 0, 0, 0.65);
 }
 
-html[data-theme="light"] .sider-username {
-  color: rgba(0, 0, 0, 0.65);
-}
-
-/* Logout / collapse icon buttons inside the sider */
-html[data-theme="light"] .sider-user-row .ant-btn-text,
-html[data-theme="light"] .app-logo-enhanced .ant-btn-text {
-  color: rgba(0, 0, 0, 0.45) !important;
-}
-
-html[data-theme="light"] .sider-user-row .ant-btn-text:hover,
-html[data-theme="light"] .app-logo-enhanced .ant-btn-text:hover {
-  color: rgba(0, 0, 0, 0.85) !important;
-  background: rgba(0, 0, 0, 0.06) !important;
-}
-
-/* Role switcher pills */
+/* Role switcher pills — light mode */
 html[data-theme="light"] .sider-role-pill {
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 0, 0, 0.1);
   color: rgba(0, 0, 0, 0.45);
 }
-
 html[data-theme="light"] .sider-role-pill:hover:not(:disabled):not(.active) {
-  border-color: rgba(0, 0, 0, 0.25);
-  color: rgba(0, 0, 0, 0.85);
-  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(47, 84, 235, 0.4);
+  color: rgba(47, 84, 235, 0.8);
+  background: rgba(47, 84, 235, 0.05);
+}
+html[data-theme="light"] .sider-role-pill--admin.active {
+  border-color: rgba(255, 77, 79, 0.5);
+  background: rgba(255, 77, 79, 0.07);
+  color: #cf1322;
+}
+html[data-theme="light"] .sider-role-pill--user.active {
+  border-color: rgba(47, 84, 235, 0.5);
+  background: rgba(47, 84, 235, 0.07);
+  color: #2F54EB;
 }
 
-/* Collapsed state — icon next to health dot */
-html[data-theme="light"] .u-sider-footer,
-html[data-theme="light"] .sider-footer-inner .anticon {
-  color: rgba(0, 0, 0, 0.45);
+/* ===== Sidebar menu icon colors =========================================
+   Unselected items get a distinct pastel color per section.
+   Selected items inherit AntD's white (#fff) so the active blue pill
+   stays clean.
+   ======================================================================== */
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-dashboard       { color: #69b1ff !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-upload          { color: #95de64 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-file-text       { color: #ffc069 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-apartment       { color: #b37feb !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-thunderbolt     { color: #ff85c2 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-deployment-unit { color: #5cdbd3 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-experiment      { color: #85a5ff !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-setting         { color: #ffd666 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-crown           { color: #ff9c6e !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-robot           { color: #5cdbd3 !important; }
+.app-sider .ant-menu-dark .ant-menu-item:not(.ant-menu-item-selected) .anticon-bar-chart       { color: #69b1ff !important; }
+
+/* Active item: left accent bar */
+.app-sider .ant-menu-dark .ant-menu-item-selected {
+  position: relative;
+}
+
+.app-sider .ant-menu-dark .ant-menu-item-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 0 3px 3px 0;
+}
+
+/* Active item accent bar — light mode (primary blue) */
+html[data-theme="light"] .app-sider .ant-menu-item-selected {
+  position: relative;
+}
+html[data-theme="light"] .app-sider .ant-menu-item-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background: var(--color-primary);
+  border-radius: 0 3px 3px 0;
+}
+
+/* Light mode icon colors — branded hues on white background */
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-dashboard       { color: #2F54EB !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-upload          { color: #389e0d !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-file-text       { color: #d46b08 !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-apartment       { color: #531dab !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-thunderbolt     { color: #c41d7f !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-deployment-unit { color: #08979c !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-experiment      { color: #2F54EB !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-setting         { color: #ad6800 !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-crown           { color: #ad2102 !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-robot           { color: #08979c !important; }
+html[data-theme="light"] .app-sider .ant-menu-item:not(.ant-menu-item-selected) .anticon-bar-chart       { color: #2F54EB !important; }
+
+/* ===== Light mode — header enhancement ==================================
+   Subtle brand-tinted shadow to visually connect the header with the
+   blue sidebar accent.
+   ======================================================================== */
+html[data-theme="light"] .app-header {
+  background: linear-gradient(90deg, #fff 0%, #f7f9ff 100%) !important;
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  border-bottom: 1px solid rgba(22, 119, 255, 0.1) !important;
 }
 
 /* ===== Typography — use CSS vars ===== */
@@ -629,18 +698,6 @@ html[data-theme="light"] .sider-footer-inner .anticon {
 }
 
 @media (max-width: 768px) {
-  body {
-    font-size: 14px;
-  }
-  .ant-typography h1 { font-size: clamp(20px, 5vw, 24px) !important; }
-  .ant-typography h2 { font-size: clamp(18px, 4vw, 20px) !important; }
-  .ant-typography h3 { font-size: clamp(16px, 3.5vw, 18px) !important; }
-  .ant-typography h4 { font-size: clamp(14px, 3vw, 16px) !important; }
-
-  .ant-breadcrumb {
-    display: none;
-  }
-
   /* Activity drawer full-width on mobile */
   .ant-drawer-content-wrapper {
     width: 100% !important;
