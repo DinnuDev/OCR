@@ -50,7 +50,7 @@ from .crypto import (
 _sqlite_impl = _std_sqlite
 _SQLCIPHER = False
 
-DB_PATH: Path = DATA_DIR / "ocr_engine.db"
+DB_PATH: Path = Path(os.environ["OCR_DB_PATH"]) if os.environ.get("OCR_DB_PATH") else DATA_DIR / "ocr_engine.db"
 
 # ── PostgreSQL connection pool (activated via DATABASE_URL env var) ───────────
 

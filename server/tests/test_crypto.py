@@ -20,6 +20,9 @@ class TestCryptography:
         assert decrypted == plaintext
 
     def test_encrypt_bytes_different_outputs(self):
+        import app.crypto
+        if not app.crypto._STORAGE_ENCRYPTION_ENABLED:
+            pytest.skip("Encryption disabled; nonce-based uniqueness not applicable")
         plaintext = b"test data"
         
         ct1 = encrypt_bytes(plaintext)
@@ -55,6 +58,9 @@ class TestCryptography:
         assert key1 == key2
 
     def test_decrypt_bytes_fails_with_corrupted_data(self):
+        import app.crypto
+        if not app.crypto._STORAGE_ENCRYPTION_ENABLED:
+            pytest.skip("Encryption disabled; corruption test not applicable")
         plaintext = b"secret"
         ciphertext = encrypt_bytes(plaintext)
         

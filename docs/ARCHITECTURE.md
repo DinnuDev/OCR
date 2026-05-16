@@ -50,7 +50,8 @@ The **OCR Engine** is a full-stack document processing platform built for enterp
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                     CLIENT LAYER                              │
-│  ┌────────────────────────────────────────────────────────┐  │
+│  
+  │
 │  │  React Application (Vite)                              │  │
 │  │  - Redux Store (State Management)                      │  │
 │  │  - React Router (SPA Navigation)                       │  │

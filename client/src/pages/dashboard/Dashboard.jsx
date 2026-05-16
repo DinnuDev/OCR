@@ -1,4 +1,4 @@
-import {
+﻿import {
   ApartmentOutlined,
   ApiOutlined,
   BarChartOutlined,
@@ -10,9 +10,7 @@ import {
   EyeOutlined,
   FileSearchOutlined,
   FileTextOutlined,
-  InboxOutlined,
   LineChartOutlined,
-  LoadingOutlined,
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
@@ -24,12 +22,10 @@ import {
   Alert,
   Button,
   Card,
-  Checkbox,
   Col,
   Divider,
   Empty,
   List,
-  message,
   Modal,
   Progress,
   Row,
@@ -41,7 +37,6 @@ import {
   Tag,
   Tooltip,
   Typography,
-  Upload,
 } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -52,12 +47,13 @@ import {
   checkHealth,
   getDocumentStats,
   getRecentDocuments,
-  uploadDocument,
 } from "../../services/documentService";
-import { getUserPreferences, setUserPreferences } from "../../services/authService";
+import { getUserPreferences } from "../../services/authService";
 import { FILE_TYPE_CONFIG, STAT_CARDS } from "../../constants/ui";
 import EngineStatusCard from "./EngineStatusCard";
 import OnboardingEmpty from "./OnboardingEmpty";
+import UploadModal from "./UploadModal";
+import CustomizeModal from "./CustomizeModal";
 import "./Dashboard.css";
 
 dayjs.extend(relativeTime);
@@ -94,12 +90,10 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [healthStatus, setHealthStatus] = useState(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [uploadFiles, setUploadFiles] = useState([]);
   const [lastRefreshed, setLastRefreshed] = useState(null);
   const [customizeModalOpen, setCustomizeModalOpen] = useState(false);
   const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
   const [_widgetsLoaded, setWidgetsLoaded] = useState(false);
-  const [tempWidgets, setTempWidgets] = useState(DEFAULT_WIDGETS);
 
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768);
@@ -116,11 +110,8 @@ export default function Dashboard() {
           return;
         }
         const prefs = await getUserPreferences(token);
-        console.log('Loaded preferences:', prefs);
         if (prefs.dashboard_widgets) {
-          console.log('Setting widgets from DB:', prefs.dashboard_widgets);
           setWidgets(prefs.dashboard_widgets);
-          setTempWidgets(prefs.dashboard_widgets);
         }
       } catch (error) {
         console.error('Failed to load widget preferences:', error);
@@ -155,66 +146,6 @@ export default function Dashboard() {
     const interval = setInterval(loadData, 30000);
     return () => clearInterval(interval);
   }, [loadData]);
-
-  const toggleWidget = useCallback((widgetId) => {
-    setTempWidgets((prev) => ({
-      ...prev,
-      [widgetId]: { ...prev[widgetId], enabled: !prev[widgetId].enabled },
-    }));
-  }, []);
-
-  const resetWidgets = useCallback(() => {
-    setTempWidgets(DEFAULT_WIDGETS);
-  }, []);
-
-  const saveWidgetPreferences = useCallback(async () => {
-    if (!token) {
-      message.error('Not authenticated. Please login again.');
-      return;
-    }
-    
-    setWidgets(tempWidgets);
-    
-    // Save to database
-    try {
-      console.log('Saving widget preferences:', tempWidgets);
-      const result = await setUserPreferences(token, { dashboard_widgets: tempWidgets });
-      console.log('Save result:', result);
-      message.success('Widget preferences saved');
-      setCustomizeModalOpen(false);
-    } catch (error) {
-      console.error('Failed to save widget preferences:', error);
-      message.error(`Failed to save widget preferences: ${error.message}`);
-    }
-  }, [tempWidgets, token]);
-
-  const openCustomizeModal = useCallback(() => {
-    setTempWidgets(widgets);
-    setCustomizeModalOpen(true);
-  }, [widgets]);
-
-  const processFile = useCallback(
-    async (file) => {
-      const uid = file.uid || `${Date.now()}-${Math.random()}`;
-      setUploadFiles((prev) => [...prev, { uid, name: file.name, size: file.size, status: "uploading", percent: 0 }]);
-      try {
-        const result = await uploadDocument(file, (percent) => {
-          setUploadFiles((prev) => prev.map((f) => (f.uid === uid ? { ...f, percent } : f)));
-        });
-        setUploadFiles((prev) =>
-          prev.map((f) => (f.uid === uid ? { ...f, status: "done", percent: 100, docId: result.id } : f))
-        );
-        message.success(`${file.name} uploaded successfully`);
-        loadData();
-      } catch (error) {
-        setUploadFiles((prev) =>
-          prev.map((f) => (f.uid === uid ? { ...f, status: "error", percent: 0 } : f))
-        );
-        message.error(`${file.name} failed: ${error.message}`);
-      }
-    },
-    [loadData]
-  );
 
   const isOnline = healthStatus?.status === "healthy";
   const isEmpty = !loading && stats.total === 0;
@@ -330,7 +261,7 @@ export default function Dashboard() {
             <Button type="primary" size="large" icon={<UploadOutlined />} className="dash-hero-btn-primary" onClick={() => setUploadModalOpen(true)}>Upload</Button>
             <Button size="large" icon={<FileTextOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/documents")}>Library</Button>
             <Button size="large" icon={<ApartmentOutlined />} className="dash-hero-btn-ghost" onClick={() => navigate("/schemas")}>Schemas</Button>
-            <Button size="large" icon={<SettingOutlined />} className="dash-hero-btn-ghost" onClick={openCustomizeModal} title="Customize Dashboard">Customize</Button>
+            <Button size="large" icon={<SettingOutlined />} className="dash-hero-btn-ghost" onClick={() => setCustomizeModalOpen(true)} title="Customize Dashboard">Customize</Button>
             <Button size="large" icon={<ReloadOutlined />} className="dash-hero-btn-ghost" onClick={loadData} loading={loading} title="Refresh" />
           </div>
         </div>
@@ -469,7 +400,7 @@ export default function Dashboard() {
                             title={<Text ellipsis style={{ maxWidth: '100%' }}>{doc.name}</Text>}
                             description={
                               <Text type="secondary" className="u-fs-11">
-                                {doc.status === 'completed' ? 'Processed' : doc.status === 'failed' ? 'Failed' : 'Processing'} · {dayjs(doc.uploadedAt).fromNow()}
+                                {doc.status === 'completed' ? 'Processed' : doc.status === 'failed' ? 'Failed' : 'Processing'} Â· {dayjs(doc.uploadedAt).fromNow()}
                               </Text>
                             }
                           />
@@ -663,124 +594,17 @@ export default function Dashboard() {
         </>
       )}
 
-      <Modal
-        title="Upload Documents"
+      <UploadModal
         open={uploadModalOpen}
-        onCancel={() => { setUploadModalOpen(false); setUploadFiles([]); }}
-        footer={uploadFiles.some((f) => f.status === "done") ? (
-          <Space>
-            <Button onClick={() => { setUploadModalOpen(false); setUploadFiles([]); }}>Close</Button>
-            <Button type="primary" onClick={() => {
-              const lastDone = uploadFiles.findLast((f) => f.status === "done");
-              if (lastDone?.docId) navigate(`/viewer/${lastDone.docId}`);
-              setUploadModalOpen(false); setUploadFiles([]);
-            }}>View Last Upload</Button>
-          </Space>
-        ) : null}
-        width={560}
-        destroyOnHidden
-      >
-        <Upload.Dragger
-          name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif,.docx,.doc,.xlsx,.xls"
-          fileList={[]} showUploadList={false}
-          beforeUpload={(file) => {
-            if (!/\.(pdf|png|jpg|jpeg|tiff?|docx?|xlsx?)$/i.test(file.name)) { message.error(`${file.name} is not a supported file type`); return Upload.LIST_IGNORE; }
-            if (file.size / 1024 / 1024 > 50) { message.error("File must be smaller than 50MB"); return Upload.LIST_IGNORE; }
-            return false;
-          }}
-          onChange={(info) => { if (info.file.status === undefined) processFile(info.file); }}
-          style={{ marginBottom: uploadFiles.length > 0 ? 16 : 0 }}
-        >
-          <p className="u-ui-41"><InboxOutlined /></p>
-          <p className="u-ui-40">Click or drag files here to upload</p>
-          <p className="u-ui-39">PDF, Images, Word, Excel &mdash; Max 50 MB per file</p>
-        </Upload.Dragger>
-        {uploadFiles.length > 0 && (
-          <List size="small" dataSource={uploadFiles} renderItem={(file) => (
-            <List.Item extra={file.status === "done" ? (
-              <Button type="link" size="small" icon={<EyeOutlined />}
-                onClick={() => { navigate(`/viewer/${file.docId}`); setUploadModalOpen(false); setUploadFiles([]); }}>View</Button>
-            ) : null}>
-              <List.Item.Meta
-                avatar={file.status === "uploading" ? <LoadingOutlined spin className="u-ui-38" />
-                  : file.status === "done" ? <CheckCircleOutlined className="u-ui-37" />
-                  : <CloseCircleOutlined className="u-ui-36" />}
-                title={<Text ellipsis className="u-maxw-300">{file.name}</Text>}
-                description={file.status === "uploading" ? <Progress percent={file.percent} size="small" />
-                  : file.status === "done" ? <Text type="success" className="u-fs-12">Completed</Text>
-                  : <Text type="danger" className="u-fs-12">Failed</Text>}
-              />
-            </List.Item>
-          )} />
-        )}
-      </Modal>
-
-      {/* Widget Customization Modal */}
-      <Modal
-        title={<Space><DashboardOutlined />Customize Dashboard</Space>}
+        onClose={() => setUploadModalOpen(false)}
+        onUploaded={loadData}
+      />
+      <CustomizeModal
         open={customizeModalOpen}
-        onCancel={() => setCustomizeModalOpen(false)}
-        footer={[
-          <Button key="reset" onClick={resetWidgets}>Reset to Default</Button>,
-          <Button key="cancel" onClick={() => setCustomizeModalOpen(false)}>Cancel</Button>,
-          <Button key="save" type="primary" onClick={saveWidgetPreferences}>Done</Button>,
-        ]}
-        width={600}
-      >
-        <Alert
-          message="Select which widgets to display on your dashboard. Click Done to save changes."
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-        />
-        <div className="dash-widget-selection">
-          <div className="dash-widget-toolbar">
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {Object.values(tempWidgets).filter(w => w.enabled).length} / {Object.values(tempWidgets).length} widgets selected
-            </Text>
-            <button
-              type="button"
-              className="dash-widget-selectall"
-              onClick={() => {
-                const allEnabled = Object.values(tempWidgets).every(w => w.enabled);
-                setTempWidgets(prev => {
-                  const updated = {};
-                  Object.keys(prev).forEach(key => {
-                    updated[key] = { ...prev[key], enabled: !allEnabled };
-                  });
-                  return updated;
-                });
-              }}
-            >
-              {Object.values(tempWidgets).every(w => w.enabled) ? 'Deselect all' : 'Select all'}
-            </button>
-          </div>
-          <div className="dash-widget-grid">
-            {Object.values(tempWidgets).sort((a, b) => a.order - b.order).map((widget) => (
-              <button
-                key={widget.id}
-                type="button"
-                className={`dash-widget-card${widget.enabled ? ' checked' : ''}`}
-                onClick={() => toggleWidget(widget.id)}
-                aria-pressed={widget.enabled}
-              >
-                <span className="dash-widget-card-icon">
-                  {widget.id === 'stats' && <DashboardOutlined />}
-                  {widget.id === 'recentDocs' && <FileTextOutlined />}
-                  {widget.id === 'engineStatus' && <ApiOutlined />}
-                  {widget.id === 'processingOverview' && <ThunderboltOutlined />}
-                  {widget.id === 'activityTimeline' && <ClockCircleOutlined />}
-                  {widget.id === 'documentTypes' && <BarChartOutlined />}
-                  {widget.id === 'weeklyTrend' && <LineChartOutlined />}
-                  {widget.id === 'quickActions' && <ThunderboltOutlined />}
-                </span>
-                <span className="dash-widget-card-label">{widget.name}</span>
-                {widget.enabled && <CheckCircleOutlined className="dash-widget-card-check" />}
-              </button>
-            ))}
-          </div>
-        </div>
-      </Modal>
+        widgets={widgets}
+        onClose={() => setCustomizeModalOpen(false)}
+        onWidgetsSaved={(w) => setWidgets(w)}
+      />
     </div>
   );
 }

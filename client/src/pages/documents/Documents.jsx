@@ -1,6 +1,5 @@
-import {
+﻿import {
   AppstoreOutlined,
-  ApartmentOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
@@ -22,12 +21,9 @@ import {
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import {
-  Alert,
-  Badge,
   Button,
   Card,
   Col,
-  Descriptions,
   Dropdown,
   Empty,
   Input,
@@ -48,21 +44,18 @@ import { useNavigate } from "react-router-dom";
 import {
   bulkDeleteDocuments,
   deleteDocument,
-  executeWorkflow,
   fetchDocumentFile,
   getDocuments,
-  getOCR,
   getSchemas,
-  getWorkflows,
   postProcessDocument,
 } from "../../services/documentService";
 import "./Documents.css";
-
-const { Title, Text } = Typography;
-
-const fmtSchema = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+import ExtractModal from "./ExtractModal";
+import WorkflowRunModal from "./WorkflowRunModal";
 
 import { DOC_STATUS, getFileTypeConfig } from "../../constants/ui";
+
+const { Title, Text } = Typography;
 
 export default function Documents() {
   const navigate = useNavigate();
@@ -77,19 +70,7 @@ export default function Documents() {
 
   const [extractModal, setExtractModal] = useState({ open: false, doc: null });
   const [selectedSchema, setSelectedSchema] = useState(null);
-  const [extracting, setExtracting] = useState(false);
-  const [extractResult, setExtractResult] = useState(null);
-  const [extractError, setExtractError] = useState(null);
-
-  // ── Workflow execution on document ────────────────────────────────────────
-  const [wfRunModal, setWfRunModal]           = useState({ open: false, doc: null });
-  const [wfRunWorkflows, setWfRunWorkflows]   = useState([]);
-  const [wfRunWfLoading, setWfRunWfLoading]   = useState(false);
-  const [wfRunWorkflowId, setWfRunWorkflowId] = useState(null);
-  const [wfRunInput, setWfRunInput]           = useState("{}");
-  const [wfRunRunning, setWfRunRunning]       = useState(false);
-  const [wfRunResult, setWfRunResult]         = useState(null);
-  const [wfRunDocLoading, setWfRunDocLoading] = useState(false);
+  const [wfRunModal, setWfRunModal] = useState({ open: false, doc: null });
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -117,28 +98,8 @@ export default function Documents() {
       message.warning("OCR must complete before extraction");
       return;
     }
-    setExtractModal({ open: true, doc });
     setSelectedSchema(null);
-    setExtractResult(null);
-    setExtractError(null);
-  };
-
-  const handleRunExtract = async () => {
-    if (!extractModal.doc) return;
-    setExtracting(true);
-    setExtractResult(null);
-    setExtractError(null);
-    try {
-      const result = await postProcessDocument(
-        extractModal.doc.id,
-        selectedSchema || undefined
-      );
-      setExtractResult(result);
-    } catch (e) {
-      setExtractError(e.message);
-    } finally {
-      setExtracting(false);
-    }
+    setExtractModal({ open: true, doc });
   };
 
   const handleExtractAll = async () => {
@@ -178,53 +139,13 @@ export default function Documents() {
     });
   };
 
-  const handleOpenRunWorkflow = async (doc, e) => {
+  const handleOpenRunWorkflow = (doc, e) => {
     if (e) e.stopPropagation();
     if (doc.status !== "completed") {
       message.warning("OCR must complete before running a workflow");
       return;
     }
     setWfRunModal({ open: true, doc });
-    setWfRunWorkflowId(null);
-    setWfRunInput("{}");
-    setWfRunResult(null);
-    // Load active workflows
-    setWfRunWfLoading(true);
-    try {
-      const wfs = await getWorkflows();
-      setWfRunWorkflows(wfs.filter((w) => w.is_active));
-    } catch { message.error("Failed to load workflows"); }
-    finally { setWfRunWfLoading(false); }
-    // Auto-load extracted fields from document
-    setWfRunDocLoading(true);
-    try {
-      try {
-        const pp = await postProcessDocument(doc.id);
-        const fields = pp.extracted_fields || pp.fields || {};
-        setWfRunInput(JSON.stringify(Object.keys(fields).length ? fields : pp, null, 2));
-      } catch {
-        const ocr = await getOCR(doc.id);
-        setWfRunInput(JSON.stringify({ text: ocr.data?.text || "" }, null, 2));
-      }
-    } catch { message.error("Failed to load document data"); }
-    finally { setWfRunDocLoading(false); }
-  };
-
-  const handleRunWorkflow = async () => {
-    if (!wfRunWorkflowId || !wfRunModal.doc) return;
-    let data = {};
-    try { data = JSON.parse(wfRunInput); }
-    catch { message.error("Invalid JSON in input data"); return; }
-    setWfRunRunning(true);
-    setWfRunResult(null);
-    try {
-      const result = await executeWorkflow({ workflow_id: wfRunWorkflowId, data });
-      setWfRunResult(result);
-    } catch (err) {
-      message.error("Execution failed: " + err.message);
-    } finally {
-      setWfRunRunning(false);
-    }
   };
 
   const filteredDocuments = useMemo(() => {
@@ -808,333 +729,19 @@ export default function Documents() {
         )}
       </Card>
 
-      <Modal
-        title={
-          <div className="modal-title-wrapper">
-            <span className="modal-title-icon cyan">
-              <ExperimentOutlined />
-            </span>
-            <span className="modal-title-text">
-              Extract Data
-              {extractModal.doc && (
-                <Text type="secondary" style={{ fontSize: 13, fontWeight: 400, marginLeft: 8 }}>
-                  — {extractModal.doc.name}
-                </Text>
-              )}
-            </span>
-          </div>
-        }
+      <ExtractModal
         open={extractModal.open}
-        onCancel={() => setExtractModal({ open: false, doc: null })}
-        footer={
-          <Space className="u-ui-58">
-            <div>
-              {extractResult && (
-                <Space size={6}>
-                  <Tag
-                    color={extractResult.valid ? "success" : "warning"}
-                    icon={
-                      extractResult.valid ? (
-                        <CheckCircleOutlined />
-                      ) : (
-                        <CloseCircleOutlined />
-                      )
-                    }
-                  >
-                    {extractResult.valid ? "Valid" : "Invalid"}
-                  </Tag>
-                  <Badge
-                    count={`${
-                      Object.values(extractResult.data || {}).filter(
-                        (v) => v !== null && v !== undefined
-                      ).length
-                    }/${
-                      Object.keys(extractResult.data || {}).length
-                    } fields`}
-                    className="u-ui-57"
-                  />
-                </Space>
-              )}
-            </div>
-            <Space>
-              <Button onClick={() => setExtractModal({ open: false, doc: null })}>
-                Close
-              </Button>
-              <Button
-                type="primary"
-                icon={<ExperimentOutlined />}
-                loading={extracting}
-                onClick={handleRunExtract}
-              >
-                Run Extraction
-              </Button>
-            </Space>
-          </Space>
-        }
-        width={620}
-        destroyOnClose
-      >
-        <div className="u-mb-12">
-          <Text type="secondary" className="u-ui-56">
-            Schema (leave blank for auto-detect)
-          </Text>
-          <Select
-            showSearch
-            allowClear
-            placeholder="Auto-detect schema…"
-            value={selectedSchema}
-            onChange={setSelectedSchema}
-            options={Object.keys(schemas)
-              .sort()
-              .map((t) => ({ value: t, label: fmtSchema(t) }))}
-            className="u-w-100pct"
-            filterOption={(input, opt) =>
-              opt.label.toLowerCase().includes(input.toLowerCase())
-            }
-          />
-        </div>
-
-        {extractError && (
-          <Alert
-            type="error"
-            message={extractError}
-            showIcon
-            className="u-mb-12"
-          />
-        )}
-
-        {extractResult && (
-          <div>
-            <div className="u-mb-10">
-              <Space size={6}>
-                <Text type="secondary" className="u-fs-12">Detected type:</Text>
-                <Tag color="blue">{fmtSchema(extractResult.document_type)}</Tag>
-              </Space>
-            </div>
-
-            {extractResult.errors?.length > 0 && (
-              <Alert
-                type="warning"
-                message={extractResult.errors.join(" \u00b7 ")}
-                className="u-ui-55"
-              />
-            )}
-
-            <Descriptions
-              bordered
-              size="small"
-              column={1}
-              className="u-ui-54"
-              items={Object.entries(extractResult.data || {}).map(([k, v]) => ({
-                key: k,
-                label: (
-                  <Text code className="u-fs-12">
-                    {k}
-                  </Text>
-                ),
-                children:
-                  v !== null && v !== undefined ? (
-                    <Text className="u-fs-13">{String(v)}</Text>
-                  ) : (
-                    <Text type="secondary" className="u-fs-12">
-                      &mdash;
-                    </Text>
-                  ),
-              }))}
-            />
-          </div>
-        )}
-
-        {!extractResult && !extractError && !extracting && (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Select a schema and click Run Extraction"
-            className="u-m-24px-0"
-          />
-        )}
-
-        {extracting && (
-          <div className="u-ui-53">
-            <Space direction="vertical">
-              <ExperimentOutlined className="u-ui-52" />
-              <Text type="secondary">Running extraction…</Text>
-            </Space>
-          </div>
-        )}
-      </Modal>
-
-      {/* ── Run Workflow on Document ─────────────────────────────── */}
-      <Modal
-        title={
-          <div className="modal-title-wrapper">
-            <span className="modal-title-icon purple">
-              <ApartmentOutlined />
-            </span>
-            <span className="modal-title-text">
-              Run Workflow
-              {wfRunModal.doc && (
-                <Typography.Text type="secondary" style={{ fontSize: 13, fontWeight: 400, marginLeft: 8 }}>
-                  — {wfRunModal.doc.name}
-                </Typography.Text>
-              )}
-            </span>
-          </div>
-        }
+        doc={extractModal.doc}
+        schemas={schemas}
+        selectedSchema={selectedSchema}
+        onSchemaChange={setSelectedSchema}
+        onClose={() => setExtractModal({ open: false, doc: null })}
+      />
+      <WorkflowRunModal
         open={wfRunModal.open}
-        onCancel={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}
-        footer={
-          <Space className="u-ui-58">
-            <div>
-              {wfRunResult && (
-                <Space size={6}>
-                  <Tag
-                    color={
-                      wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
-                        ? "success"
-                        : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
-                        ? "error"
-                        : wfRunResult.final_result
-                        ? "warning"
-                        : "processing"
-                    }
-                  >
-                    {wfRunResult.final_result
-                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
-                      : (wfRunResult.status || "completed").toUpperCase()}
-                  </Tag>
-                  {wfRunResult.trace?.length > 0 && (
-                    <Typography.Text type="secondary" className="u-fs-11">
-                      {wfRunResult.trace.length} step{wfRunResult.trace.length !== 1 ? "s" : ""}
-                    </Typography.Text>
-                  )}
-                </Space>
-              )}
-            </div>
-            <Space>
-              <Button onClick={() => { setWfRunModal({ open: false, doc: null }); setWfRunResult(null); }}>
-                Close
-              </Button>
-              <Button
-                type="primary"
-                icon={<PlayCircleOutlined />}
-                loading={wfRunRunning}
-                disabled={!wfRunWorkflowId || wfRunDocLoading}
-                onClick={handleRunWorkflow}
-              >
-                Run Workflow
-              </Button>
-            </Space>
-          </Space>
-        }
-        width={640}
-        destroyOnClose
-      >
-        {/* Workflow selector */}
-        <div className="u-mb-14">
-          <Typography.Text type="secondary" className="u-ui-56">Workflow</Typography.Text>
-          <Select
-            loading={wfRunWfLoading}
-            showSearch
-            allowClear
-            placeholder={wfRunWfLoading ? "Loading workflows…" : wfRunWorkflows.length === 0 && !wfRunWfLoading ? "No active workflows found" : "Select a workflow…"}
-            value={wfRunWorkflowId || undefined}
-            onChange={(id) => { setWfRunWorkflowId(id || null); setWfRunResult(null); }}
-            options={wfRunWorkflows.map((w) => ({ value: w.id, label: w.name, docType: w.document_type }))}
-            className="u-w-100pct"
-            optionFilterProp="label"
-            optionRender={(opt) => (
-              <Space>
-                <ApartmentOutlined />
-                <span>{opt.data.label}</span>
-                {opt.data.docType && <Tag className="u-fs-10">{opt.data.docType}</Tag>}
-              </Space>
-            )}
-          />
-        </div>
-
-        {/* Input data */}
-        <div className="u-mb-14">
-          <Typography.Text type="secondary" className="u-ui-56">
-            Input Data (extracted from document — editable)
-          </Typography.Text>
-          {wfRunDocLoading ? (
-            <div className="u-ui-53">
-              <Spin size="small" />
-              <Typography.Text type="secondary" className="u-ml-8">Extracting fields from document…</Typography.Text>
-            </div>
-          ) : (
-            <Input.TextArea
-              rows={7}
-              value={wfRunInput}
-              onChange={(e) => setWfRunInput(e.target.value)}
-              placeholder='{"field": "value"}'
-              style={{ fontFamily: "monospace", fontSize: 12 }}
-            />
-          )}
-        </div>
-
-        {/* Result */}
-        {wfRunResult && (
-          <div>
-            <Alert
-              type={
-                wfRunResult.final_result === "approved" || wfRunResult.final_result === "approved_after_review"
-                  ? "success"
-                  : wfRunResult.final_result === "declined" || wfRunResult.final_result === "declined_after_review"
-                  ? "error"
-                  : "warning"
-              }
-              message={
-                <Space>
-                  <Typography.Text strong>
-                    {wfRunResult.final_result
-                      ? wfRunResult.final_result.replace(/_/g, " ").toUpperCase()
-                      : (wfRunResult.status || "Completed").toUpperCase()}
-                  </Typography.Text>
-                  <Tag>{wfRunResult.status}</Tag>
-                </Space>
-              }
-              showIcon
-              className="u-mb-8"
-            />
-            <Button
-              size="small"
-              type="link"
-              style={{ padding: 0 }}
-              onClick={() =>
-                Modal.info({
-                  title: "Execution Trace",
-                  width: 700,
-                  content: (
-                    <pre style={{ fontSize: 12, maxHeight: 420, overflow: "auto" }}>
-                      {JSON.stringify(wfRunResult.trace, null, 2)}
-                    </pre>
-                  ),
-                })
-              }
-            >
-              View full trace
-            </Button>
-          </div>
-        )}
-
-        {!wfRunResult && !wfRunRunning && !wfRunDocLoading && (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Select a workflow and click Run Workflow"
-            className="u-m-24px-0"
-          />
-        )}
-
-        {wfRunRunning && (
-          <div className="u-ui-53">
-            <Space direction="vertical" align="center">
-              <ApartmentOutlined className="u-ui-52" />
-              <Typography.Text type="secondary">Running workflow…</Typography.Text>
-            </Space>
-          </div>
-        )}
-      </Modal>
+        doc={wfRunModal.doc}
+        onClose={() => setWfRunModal({ open: false, doc: null })}
+      />
     </div>
   );
 }

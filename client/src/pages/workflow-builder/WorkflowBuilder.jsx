@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import ReactFlow, {
   addEdge,
   Background,
@@ -77,6 +77,8 @@ import {
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import { WORKFLOWS } from "../../constants/labels.js";
 import "./WorkflowBuilder.css";
+import NodeDrawer from "./NodeDrawer";
+import WorkflowFormModal from "./WorkflowFormModal";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -360,7 +362,7 @@ function xmlToDefinition(xmlStr) {
     const em  = el.getAttribute("eval_mode");         if (em)  n.eval_mode         = em;
     const cs  = el.getAttribute("conflict_strategy"); if (cs)  n.conflict_strategy = cs;
     const condEl = el.querySelector("condition");
-    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch { /* invalid JSON — skip condition */ } }
+    if (condEl) { try { n.condition = JSON.parse(condEl.textContent); } catch { /* invalid JSON â€” skip condition */ } }
     const actEl  = el.querySelector("action");
     if (actEl) {
       n.action = { type: actEl.getAttribute("type") || "log" };
@@ -1362,167 +1364,22 @@ export default function WorkflowBuilder() {
       </div>
 
       {}
-      <Drawer
-        title={`${nodeDrawerReadonly ? "View" : "Edit"} Node  ${editingNode?.id || ""}`}
-        open={drawerOpen} onClose={() => setDrawerOpen(false)} width={420}
-        footer={
-          <Space className="u-fl-right">
-            <Button onClick={() => setDrawerOpen(false)}>{nodeDrawerReadonly ? "Close" : "Cancel"}</Button>
-            {!nodeDrawerReadonly && <Button type="primary" onClick={saveNodeEdit}>Apply</Button>}
-          </Space>
-        }
-      >
-        <Form form={nodeForm} layout="vertical" disabled={nodeDrawerReadonly}>
-          <Form.Item label="Label" name="label"><Input /></Form.Item>
-          <Form.Item label="Type" name="nodeType">
-            <Select disabled>
-              {Object.entries(NODE_TYPES_META).map(([k, v]) => <Option key={k} value={k}>{v.label}</Option>)}
-            </Select>
-          </Form.Item>
-
-          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.nodeType !== cur.nodeType}>
-            {({ getFieldValue }) => {
-              const t = getFieldValue("nodeType");
-              return (
-                <>
-                  {t === "rule" && (
-                    <Form.Item label="Rule" name="rule_id" rules={[{ required: true, message: "Select a rule" }]}>
-                      <Select showSearch optionFilterProp="children" placeholder="Select rule">
-                        {rules.map((r) => <Option key={r.id} value={r.id}>{r.name}</Option>)}
-                      </Select>
-                    </Form.Item>
-                  )}
-                  {t === "rule_set" && (
-                    <>
-                      <Form.Item
-                        label="Rules in set"
-                        name="rule_ids"
-                        rules={[{ required: true, type: "array", min: 1, message: "Select at least one rule" }]}
-                        extra="All selected rules are evaluated together as a group."
-                      >
-                        <Select
-                          mode="multiple"
-                          showSearch
-                          optionFilterProp="children"
-                          placeholder="Select one or more rules"
-                          allowClear
-                        >
-                          {rules.map((r) => (
-                            <Option key={r.id} value={r.id}>
-                              {r.name}
-                              {r.document_type && <Tag className="u-ml-4 u-fs-10">{r.document_type}</Tag>}
-                            </Option>
-                          ))}
-                        </Select>
-                      </Form.Item>
-                      <Form.Item label="Evaluation mode" name="eval_mode">
-                        <Select options={EVAL_MODES} />
-                      </Form.Item>
-                      <Form.Item label="Conflict strategy" name="conflict_strategy">
-                        <Select
-                          options={CONFLICT_STRATEGIES.map((cs) => ({
-                            label: cs.label,
-                            value: cs.value,
-                            title: cs.description,
-                          }))}
-                        />
-                      </Form.Item>
-                      <div className="wfb-ruleset-outcomes">
-                        <span className="wfb-ruleset-outcomes-label">Edge conditions to use:</span>
-                        {RULE_SET_OUTCOMES.map((o) => (
-                          <Tag
-                            key={o}
-                            color={RULE_DECISION_COLOR[o] || "default"}
-                            className="wfb-ruleset-outcome-tag"
-                          >
-                            {o}
-                          </Tag>
-                        ))}
-                        <span className="wfb-ruleset-outcomes-hint">Label outgoing edges with one of these values.</span>
-                      </div>
-                    </>
-                  )}
-                  {t === "end" && (
-                    <Form.Item label="Result value" name="result">
-                      <Input placeholder="e.g. approved" />
-                    </Form.Item>
-                  )}
-                  {t === "decision" && (
-                    <Form.Item label="Condition (JSON)" name="condition"
-                      rules={[{ validator: (_, v) => { try { JSON.parse(v); return Promise.resolve(); } catch { return Promise.reject("Invalid JSON"); } } }]}
-                    >
-                      <Input.TextArea rows={6} className="u-ui-106" />
-                    </Form.Item>
-                  )}
-                  {t === "action" && (
-                    <>
-                      <Form.Item label="Action type" name="action_type">
-                        <Select>
-                          <Option value="log">Log</Option>
-                          <Option value="set_field">Set field</Option>
-                        </Select>
-                      </Form.Item>
-                      <Form.Item noStyle shouldUpdate={(p, c) => p.action_type !== c.action_type}>
-                        {({ getFieldValue: gfv }) => gfv("action_type") === "set_field" && (
-                          <>
-                            <Form.Item label="Field name" name="action_field"><Input placeholder="field" /></Form.Item>
-                            <Form.Item label="Value" name="action_value"><Input placeholder="value" /></Form.Item>
-                          </>
-                        )}
-                      </Form.Item>
-                    </>
-                  )}
-                </>
-              );
-            }}
-          </Form.Item>
-        </Form>
-      </Drawer>
-
-      {}
-      <Modal
-        title={
-          <div className="modal-title-wrapper">
-            <span className={`modal-title-icon ${editingWf ? 'warning' : 'success'}`}>
-              {editingWf ? <EditOutlined /> : <PlusOutlined />}
-            </span>
-            <span className="modal-title-text">
-              {editingWf ? "Edit Workflow" : "New Workflow"}
-            </span>
-          </div>
-        }
+      <NodeDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        readonly={nodeDrawerReadonly}
+        form={nodeForm}
+        rules={rules}
+        editingNode={editingNode}
+        onSave={saveNodeEdit}
+      />
+      <WorkflowFormModal
         open={wfFormOpen}
+        editingWf={editingWf}
+        form={wfForm}
         onOk={submitWfForm}
         onCancel={() => setWfFormOpen(false)}
-        okText={editingWf ? "Update" : "Create"}
-        okButtonProps={{ icon: <SaveOutlined /> }}
-        width={520}
-      >
-        <Form form={wfForm} layout="vertical" className="u-mt-16">
-          <Form.Item label="Name" name="name" rules={[{ required: true, message: "Enter a name" }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item
-            label="Short code"
-            name="code"
-            extra="25 characters shown as a badge in the sidebar (e.g. INV, LN, HR). Auto-generated if blank."
-          >
-            <Input
-              maxLength={5}
-              placeholder="Auto"
-              style={{ width: 100, textTransform: "uppercase" }}
-              onChange={(e) => wfForm.setFieldValue("code", e.target.value.toUpperCase())}
-            />
-          </Form.Item>
-          <Form.Item label="Document type" name="document_type">
-            <Input placeholder="e.g. invoice, loan_application" />
-          </Form.Item>
-          <Form.Item label="Active" name="is_active" valuePropName="checked" initialValue={true}>
-            <Switch />
-          </Form.Item>
-        </Form>
-      </Modal>
-
+      />
     </div>
   );
 }

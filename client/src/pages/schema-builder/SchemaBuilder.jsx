@@ -1,4 +1,4 @@
-import {
+﻿import {
   ApartmentOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -43,31 +43,16 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   deleteSchema,
-  getDocuments,
   getSchemas,
-  postProcessDocument,
   reloadSchemas,
   saveSchema,
 } from "../../services/documentService";
 import { SCHEMAS } from "../../constants/labels.js";
 import "./SchemaBuilder.css";
+import FieldEditorModal from "./FieldEditorModal";
+import SchemaTestPanel from "./SchemaTestPanel";
 
 const { Title, Text } = Typography;
-
-const FIELD_TYPES = [
-  { value: "string", label: SCHEMAS.FIELD_TYPES.STRING },
-  { value: "number", label: SCHEMAS.FIELD_TYPES.NUMBER },
-  { value: "date", label: SCHEMAS.FIELD_TYPES.DATE },
-];
-
-const EMPTY_FIELD = {
-  name: "",
-  type: "string",
-  required: false,
-  aliases: [],
-  regex: "",
-  pattern: "",
-};
 
 const TYPE_COLOR = { number: "blue", date: "green", string: "default" };
 
@@ -89,109 +74,6 @@ const rowsToFields = (rows = []) => {
   });
   return out;
 };
-
-function FieldEditorModal({ open, initial, onOk, onCancel }) {
-  const [form] = Form.useForm();
-
-  useEffect(() => {
-    if (open) form.setFieldsValue(initial || EMPTY_FIELD);
-  }, [open, initial, form]);
-
-  const handleOk = async () => {
-    try {
-      const values = await form.validateFields();
-      onOk(values);
-    } catch {
-      // Ignore parse errors
-    }
-  };
-
-  return (
-    <Modal
-      title={
-        <div className="modal-title-wrapper">
-          <span className={`modal-title-icon ${initial?.name ? 'warning' : 'success'}`}>
-            {initial?.name ? <EditOutlined /> : <PlusOutlined />}
-          </span>
-          <span className="modal-title-text">
-            {initial?.name ? SCHEMAS.FIELD_MODAL.EDIT_TITLE(initial.name) : SCHEMAS.FIELD_MODAL.ADD_TITLE}
-          </span>
-        </div>
-      }
-      open={open}
-      onOk={handleOk}
-      onCancel={onCancel}
-      okText={SCHEMAS.FIELD_MODAL.SAVE_BTN}
-      cancelText={SCHEMAS.FIELD_MODAL.CANCEL_BTN}
-      width={560}
-      destroyOnClose
-      okButtonProps={{ icon: <SaveOutlined /> }}
-    >
-      <Form form={form} layout="vertical" initialValues={EMPTY_FIELD} className="u-pt-8">
-        <Row gutter={12}>
-          <Col span={14}>
-            <Form.Item
-              label={SCHEMAS.FIELD_MODAL.FIELD_NAME_LABEL}
-              name="name"
-              rules={[
-                { required: true, message: SCHEMAS.FIELD_MODAL.FIELD_NAME_REQUIRED },
-                { pattern: /^[a-z][a-z0-9_]*$/, message: SCHEMAS.FIELD_MODAL.FIELD_NAME_PATTERN },
-              ]}
-              tooltip={SCHEMAS.FIELD_MODAL.FIELD_NAME_TOOLTIP}
-            >
-              <Input placeholder="e.g. invoice_number" disabled={!!initial?.name} />
-            </Form.Item>
-          </Col>
-          <Col span={10}>
-            <Form.Item label={SCHEMAS.FIELD_MODAL.TYPE_LABEL} name="type" rules={[{ required: true }]}>
-              <Select options={FIELD_TYPES} />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Form.Item name="required" valuePropName="checked">
-          <Checkbox>
-            <Text strong>{SCHEMAS.FIELD_MODAL.REQUIRED_LABEL}</Text>{" "}
-            <Text type="secondary" className="u-fs-12">
-              {SCHEMAS.FIELD_MODAL.REQUIRED_HINT}
-            </Text>
-          </Checkbox>
-        </Form.Item>
-        <Form.Item
-          label={SCHEMAS.FIELD_MODAL.ALIASES_LABEL}
-          name="aliases"
-          tooltip={SCHEMAS.FIELD_MODAL.ALIASES_TOOLTIP}
-        >
-          <Select
-            mode="tags"
-            placeholder={SCHEMAS.FIELD_MODAL.ALIASES_PLACEHOLDER}
-            tokenSeparators={[","]}
-            className="u-w-100pct"
-          />
-        </Form.Item>
-        <Row gutter={12}>
-          <Col span={12}>
-            <Form.Item
-              label="Extraction regex"
-              name="regex"
-              tooltip="If set, overrides alias matching; first capture group is used"
-            >
-              <Input placeholder="e.g. [A-Z]{2,4}-?\d{3,}" />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label="Validation pattern"
-              name="pattern"
-              tooltip="Full-match regex checked during validation"
-            >
-              <Input placeholder="e.g. \d{4}-\d{2}-\d{2}" />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Form>
-    </Modal>
-  );
-}
 
 function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   const [docType, setDocType] = useState(schema?.document_type || "");
@@ -331,7 +213,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
         v ? (
           <Tooltip title={v}>
             <Text code className="u-fs-11">
-              {v.length > 14 ? v.slice(0, 14) + "…" : v}
+              {v.length > 14 ? v.slice(0, 14) + "â€¦" : v}
             </Text>
           </Tooltip>
         ) : (
@@ -449,7 +331,7 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="No fields yet — click Add Field to get started"
+                description="No fields yet â€” click Add Field to get started"
                 className="u-m-32px-0"
               />
             ),
@@ -514,164 +396,6 @@ function SchemaEditor({ schema, onSave, onDelete, saving, isMobile }) {
   );
 }
 
-function TestPanel({ schemaType, panelOpen, onToggle, isMobile }) {
-  const [documents, setDocuments] = useState([]);
-  const [docsLoading, setDocsLoading] = useState(false);
-  const [selectedDoc, setSelectedDoc] = useState(null);
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    setDocsLoading(true);
-    getDocuments()
-      .then((docs) => setDocuments(docs.filter((d) => d.status === "completed")))
-      .catch(() => {})
-      .finally(() => setDocsLoading(false));
-  }, []);
-
-  const handleRun = async () => {
-    if (!selectedDoc) { message.warning("Select a document first"); return; }
-    setRunning(true);
-    setResult(null);
-    setError(null);
-    try {
-      const res = await postProcessDocument(selectedDoc, schemaType || undefined);
-      setResult(res);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const extracted = result
-    ? Object.values(result.data || {}).filter((v) => v !== null && v !== undefined).length
-    : 0;
-  const total = result ? Object.keys(result.data || {}).length : 0;
-
-  return (
-    <div className="test-panel">
-      {!isMobile && (
-        <div className="test-panel-header" onClick={onToggle}>
-          <Space size={8} className="u-ui-61">
-            <ExperimentOutlined className="u-shrink-0" style={{ color: panelOpen ? "#1677ff" : "#8c8c8c" }} />
-            {panelOpen && <Text strong className="u-fs-13">Test Extraction</Text>}
-            {panelOpen && schemaType && (
-              <Tag color="blue" className="u-ui-97">
-                {formatSchemaName(schemaType)}
-              </Tag>
-            )}
-          </Space>
-          <Button
-            type="text"
-            size="small"
-            icon={panelOpen ? <RightOutlined className="u-fs-10" /> : <LeftOutlined className="u-fs-10" />}
-            onClick={(e) => { e.stopPropagation(); onToggle(); }}
-            className="u-shrink-0"
-          />
-        </div>
-      )}
-
-      {(panelOpen || isMobile) && <div className="test-panel-body">
-        <div className="test-panel-controls">
-          <Select
-            showSearch
-            placeholder={
-              docsLoading
-                ? "Loading documents\u2026"
-                : documents.length === 0
-                ? "No completed documents"
-                : "Select a document\u2026"
-            }
-            options={documents.map((d) => ({ value: d.id, label: d.name }))}
-            value={selectedDoc}
-            onChange={setSelectedDoc}
-            className="u-w-100pct"
-            size="small"
-            loading={docsLoading}
-            filterOption={(input, opt) =>
-              opt.label.toLowerCase().includes(input.toLowerCase())
-            }
-            notFoundContent={
-              <Text type="secondary" className="u-fs-12">No completed documents</Text>
-            }
-          />
-          <Button
-            type="primary"
-            size="small"
-            icon={<ExperimentOutlined />}
-            loading={running}
-            onClick={handleRun}
-            disabled={!selectedDoc}
-            className="u-ui-96"
-          >
-            Run Extraction
-          </Button>
-        </div>
-
-        {error && (
-          <Alert type="error" message={error} showIcon className="u-fs-12" />
-        )}
-
-        {result && (
-          <div className="test-result">
-            <div className="test-result-meta">
-              <Tag
-                color={result.valid ? "success" : "warning"}
-                icon={result.valid ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
-              >
-                {result.valid ? "Valid" : "Invalid"}
-              </Tag>
-              <Badge
-                count={`${extracted}/${total}`}
-                className="u-fs-11" style={{ backgroundColor: extracted > 0 ? "#1677ff" : "#bbb" }}
-              />
-            </div>
-            <div className="test-result-doctype">
-              <Text type="secondary" className="u-fs-11">Detected: </Text>
-              <Text code className="u-fs-11">{result.document_type}</Text>
-            </div>
-
-            {result.errors?.length > 0 && (
-              <Alert
-                type="warning"
-                className="u-fs-12"
-                message={result.errors.join(" \u00b7 ")}
-              />
-            )}
-
-            <Descriptions
-              bordered
-              size="small"
-              column={1}
-              className="test-descriptions"
-              items={Object.entries(result.data || {}).map(([k, v]) => ({
-                key: k,
-                label: <Text code className="u-fs-11">{k}</Text>,
-                children:
-                  v !== null && v !== undefined ? (
-                    <Text className="u-fs-12">{String(v)}</Text>
-                  ) : (
-                    <Text type="secondary" className="u-fs-12">&mdash;</Text>
-                  ),
-              }))}
-            />
-          </div>
-        )}
-
-        {!result && !error && !running && (
-          <div className="test-empty">
-            <ExperimentOutlined className="u-test-empty" />
-            <Text type="secondary" className="u-ui-95">
-              Select a completed document and click Run Extraction
-            </Text>
-          </div>
-        )}
-      </div>}
-    </div>
-  );
-}
 
 export default function SchemaBuilderPage() {
   const [schemas, setSchemas] = useState({});
@@ -790,7 +514,7 @@ export default function SchemaBuilderPage() {
             <div className="sb-mobile-search">
               <Input
                 prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                placeholder="Search schemas…"
+                placeholder="Search schemasâ€¦"
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
                 allowClear
@@ -906,7 +630,7 @@ export default function SchemaBuilderPage() {
             onClose={() => setTestDrawerOpen(false)}
             styles={{ body: { padding: 0 } }}
           >
-            <TestPanel
+            <SchemaTestPanel
               schemaType={selected}
               panelOpen
               onToggle={() => setTestDrawerOpen(false)}
@@ -987,7 +711,7 @@ export default function SchemaBuilderPage() {
               <div className="schema-sidebar-search">
                 <Input
                   prefix={<SearchOutlined className="u-schema-sidebar-searc" />}
-                  placeholder="Search schemas…"
+                  placeholder="Search schemasâ€¦"
                   size="small"
                   value={sidebarSearch}
                   onChange={(e) => setSidebarSearch(e.target.value)}
@@ -1100,7 +824,7 @@ export default function SchemaBuilderPage() {
               </div>
               {selected !== "__new__" && (
                 <div className={`schema-test-panel${testPanelOpen ? "" : " collapsed"}`}>
-                  <TestPanel
+                  <SchemaTestPanel
                     schemaType={selected}
                     panelOpen={testPanelOpen}
                     onToggle={() => {

@@ -219,7 +219,7 @@ async def startup_event():
 
     try:
         users = db_get_all_users()
-        if not users:
+        if not users and not os.environ.get("SKIP_DEFAULT_ADMIN"):
             default_username = os.environ.get("DEFAULT_ADMIN_USER", "").strip()
             default_password = os.environ.get("DEFAULT_ADMIN_PASS", "").strip()
 

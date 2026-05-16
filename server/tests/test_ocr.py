@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 import os
 from pathlib import Path
 from PIL import Image
@@ -45,12 +45,12 @@ class TestOCRProcessing:
         return img_path
 
     def test_ocr_on_simple_image(self, temp_dir):
-        from app.ocr.engine import process_image
+        from app.ocr.engine import run_ocr
         
         img_path = self.create_test_image(temp_dir, "Hello World")
         
         try:
-            result = process_image(str(img_path))
+            result = run_ocr(str(img_path))
             assert isinstance(result, str)
             assert len(result) > 0
         except Exception as e:
@@ -59,14 +59,14 @@ class TestOCRProcessing:
             raise
 
     def test_ocr_handles_empty_image(self, temp_dir):
-        from app.ocr.engine import process_image
+        from app.ocr.engine import run_ocr
         
         img = Image.new('RGB', (200, 50), color='white')
         img_path = temp_dir / "empty.png"
         img.save(img_path)
         
         try:
-            result = process_image(str(img_path))
+            result = run_ocr(str(img_path))
             assert isinstance(result, str)
         except Exception as e:
             if "tesseract" in str(e).lower():
@@ -74,13 +74,13 @@ class TestOCRProcessing:
             raise
 
     def test_ocr_handles_invalid_file(self):
-        from app.ocr.engine import process_image
+        from app.ocr.engine import run_ocr
         
         with pytest.raises(Exception):
-            process_image("/nonexistent/file.png")
+            run_ocr("/nonexistent/file.png")
 
     def test_ocr_with_different_languages(self, temp_dir):
-        from app.ocr.engine import process_image
+        from app.ocr.engine import run_ocr
         from app.ocr import get_supported_languages
         
         try:
@@ -89,7 +89,7 @@ class TestOCRProcessing:
                 pytest.skip("No languages available")
             
             img_path = self.create_test_image(temp_dir)
-            result = process_image(str(img_path), lang='eng')
+            result = run_ocr(str(img_path), lang='eng')
             assert isinstance(result, str)
         except Exception as e:
             if "tesseract" in str(e).lower():
@@ -100,10 +100,10 @@ class TestOCRProcessing:
 class TestOCRConfiguration:
     def test_supported_extensions_defined(self):
         from app.config import SUPPORTED_EXTENSIONS
-        assert isinstance(SUPPORTED_EXTENSIONS, set)
-        assert "pdf" in SUPPORTED_EXTENSIONS
-        assert "png" in SUPPORTED_EXTENSIONS
-        assert "jpg" in SUPPORTED_EXTENSIONS
+        assert isinstance(SUPPORTED_EXTENSIONS, (set, dict))
+        assert ".pdf" in SUPPORTED_EXTENSIONS
+        assert ".png" in SUPPORTED_EXTENSIONS
+        assert ".jpg" in SUPPORTED_EXTENSIONS
 
     def test_upload_dir_exists(self):
         from app.config import UPLOAD_DIR
@@ -147,19 +147,18 @@ class TestOCRUtilities:
         assert len(text_with_special) > len("TestText")
 
     def test_confidence_score_parsing(self):
-        from app.postprocessing.ml_extractor import MLFieldExtractor
         pytest.skip("Requires ML model")
 
 @pytest.mark.integration
 class TestOCREndpoints:
     def test_upload_endpoint_exists(self, client):
-        response = client.post("/api/ocr/upload")
+        response = client.post("/upload")
         assert response.status_code in [400, 401, 422]
 
     def test_get_ocr_result_requires_auth(self, client):
-        response = client.get("/api/ocr/result/test-id")
+        response = client.get("/ocr/test-id")
         assert response.status_code == 401
 
     def test_reprocess_ocr_requires_auth(self, client):
-        response = client.post("/api/ocr/reprocess/test-id")
+        response = client.post("/ocr/test-id/reprocess")
         assert response.status_code == 401

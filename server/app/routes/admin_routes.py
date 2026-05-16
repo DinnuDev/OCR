@@ -106,7 +106,7 @@ class UserUpdateRequest(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────────────────
 
 @router.get("/routes")
-def get_allowed_routes(role: str = Query("user"), request: Optional[Request] = None):
+def get_allowed_routes(role: str = Query("user"), request: Request = None):
     """
     Return the list of routes available for the given role.
     - If role=admin and caller is admin → ALL_ROUTES + ADMIN_ROUTES.
