@@ -47,6 +47,9 @@ export function ConfidenceBadge({ confidence, method, showLabel = false }) {
       <Tag color={color} className="confidence-badge">
         {showLabel ? `${label} (${formatConfidence(confidence)})` : formatConfidence(confidence)}
       </Tag>
+      {method === "llm" && (
+        <Tag color="purple" style={{ marginLeft: 2 }}>LLM</Tag>
+      )}
     </Tooltip>
   );
 }

@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  ApiOutlined,
   CameraOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -47,6 +48,7 @@ import {
   Upload,
 } from "antd";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import {
   createUser,
@@ -729,6 +731,8 @@ export default function AdminPanel() {
     },
   ];
 
+  const navigate = useNavigate();
+
   return (
     <div className="admin-panel">
       <div className="admin-panel-header">
@@ -758,6 +762,9 @@ export default function AdminPanel() {
           </Button>
           <Button type="primary" icon={<UserAddOutlined />} onClick={openCreate}>
             {ADMIN.ADD_USER_BTN}
+          </Button>
+          <Button icon={<ApiOutlined />} onClick={() => navigate("/settings/llm")}>
+            LLM Settings
           </Button>
         </Space>
       </div>

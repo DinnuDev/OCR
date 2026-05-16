@@ -549,6 +549,78 @@ html[data-theme="dark"] .quick-action-card {
   border-color: rgba(255, 255, 255, 0.1);
 }
 
+/* ── LLM active pill (works on dark hero by default) ── */
+.dash-status-pill.llm-active {
+  background: rgba(114,46,209,0.18);
+  border-color: rgba(179,127,235,0.55);
+  color: #c084fc;
+}
+
+/* ===== Light Theme Hero ===== */
+html[data-theme="light"] .dash-hero {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 50%, #ede9fe 100%);
+  border: 1px solid #c7d2fe;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .dash-hero-orb-1 {
+  background: radial-gradient(circle, rgba(47,84,235,0.08) 0%, transparent 70%);
+}
+html[data-theme="light"] .dash-hero-orb-2 {
+  background: radial-gradient(circle, rgba(114,46,209,0.06) 0%, transparent 70%);
+}
+html[data-theme="light"] .dash-hero-orb-3 {
+  background: radial-gradient(circle, rgba(82,196,26,0.04) 0%, transparent 70%);
+}
+
+html[data-theme="light"] .dash-hero-greeting {
+  color: #1e293b;
+}
+html[data-theme="light"] .dash-hero-subtitle {
+  color: rgba(30,41,59,0.7);
+}
+html[data-theme="light"] .dash-hero-meta {
+  color: rgba(30,41,59,0.45);
+}
+html[data-theme="light"] .dash-hero-failed-badge {
+  color: #cf1322;
+  border-color: rgba(255,77,79,0.4);
+  background: rgba(255,77,79,0.08);
+}
+
+/* Pills on light hero */
+html[data-theme="light"] .dash-status-pill.online {
+  background: rgba(82,196,26,0.1);
+  border-color: rgba(82,196,26,0.5);
+  color: #389e0d;
+}
+html[data-theme="light"] .dash-status-pill.offline {
+  background: rgba(255,77,79,0.08);
+  border-color: rgba(255,77,79,0.5);
+  color: #cf1322;
+}
+html[data-theme="light"] .dash-status-pill.checking {
+  background: rgba(250,173,20,0.1);
+  border-color: rgba(250,173,20,0.55);
+  color: #d48806;
+}
+html[data-theme="light"] .dash-status-pill.llm-active {
+  background: rgba(114,46,209,0.08);
+  border-color: rgba(114,46,209,0.35);
+  color: #531dab;
+}
+
+/* CTA ghost buttons on light hero */
+html[data-theme="light"] .dash-hero-btn-ghost {
+  background: rgba(30,41,59,0.06) !important;
+  border-color: rgba(30,41,59,0.22) !important;
+  color: #1e293b !important;
+}
+html[data-theme="light"] .dash-hero-btn-ghost:hover {
+  background: rgba(30,41,59,0.12) !important;
+  border-color: rgba(30,41,59,0.35) !important;
+}
+
 html[data-theme="dark"] .quick-action-card:hover {
   border-color: var(--color-primary);
   box-shadow: 0 4px 12px rgba(47, 84, 235, 0.2);

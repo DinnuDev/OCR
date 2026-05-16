@@ -13,6 +13,7 @@
   LineChartOutlined,
   PlusOutlined,
   ReloadOutlined,
+  RobotOutlined,
   SettingOutlined,
   ThunderboltOutlined,
   UploadOutlined,
@@ -238,11 +239,35 @@ export default function Dashboard() {
                 <ApiOutlined className="u-fs-11" />
                 {healthStatus === null ? "Checking\u2026" : isOnline ? "Engine Online" : "Engine Offline"}
               </span>
-              {isOnline && healthStatus?.tesseract?.installed && (
-                <span className="dash-status-pill online dim">
-                  <ThunderboltOutlined className="u-fs-11" />Tesseract Ready
-                </span>
-              )}
+              {isOnline && (() => {
+                const llm = healthStatus?.llm;
+                const llmProvider = llm?.provider ?? "none";
+                const llmAvailable = llm?.available ?? false;
+                if (llmProvider === "ollama" && llmAvailable) {
+                  const model = llm?.name ? llm.name.split("/")[1] ?? llm.name : "Ollama";
+                  return (
+                    <span className="dash-status-pill llm-active">
+                      <RobotOutlined className="u-fs-11" />Ollama · {model}
+                    </span>
+                  );
+                }
+                if (llmProvider === "claude" && llmAvailable) {
+                  const model = llm?.name ? llm.name.split("/")[1] ?? llm.name : "Claude";
+                  return (
+                    <span className="dash-status-pill llm-active">
+                      <RobotOutlined className="u-fs-11" />Claude · {model}
+                    </span>
+                  );
+                }
+                if (healthStatus?.tesseract?.installed) {
+                  return (
+                    <span className="dash-status-pill online dim">
+                      <ThunderboltOutlined className="u-fs-11" />Tesseract Ready
+                    </span>
+                  );
+                }
+                return null;
+              })()}
             </div>
             <h2 className="dash-hero-greeting">{getGreeting()}</h2>
             <p className="dash-hero-subtitle">

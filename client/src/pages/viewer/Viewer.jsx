@@ -9,6 +9,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   ReloadOutlined,
+  RobotOutlined,
   SaveOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
@@ -43,6 +44,8 @@ import {
   reprocessOCR,
 } from "../../services/documentService";
 import { submitFeedback } from "../../services/accuracyService";
+import { reextractWithLLM } from "../../services/llmService";
+import { useAuth } from "../../contexts/AuthContext";
 import { VIEWER } from "../../constants/labels.js";
 import "./Viewer.css";
 
@@ -50,6 +53,7 @@ const { Title, Text, Paragraph } = Typography;
 
 export default function Viewer() {
   const { id } = useParams();
+  const { token } = useAuth();
   const navigate = useNavigate();
   const [document, setDocument] = useState(null);
   const [ocrText, setOcrText] = useState("");
@@ -76,6 +80,7 @@ export default function Viewer() {
   const [editingFields, setEditingFields] = useState({});
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [savingCorrections, setSavingCorrections] = useState(false);
+  const [llmExtracting, setLlmExtracting] = useState(false);
 
   useEffect(() => {
     let revoked = false;
@@ -168,6 +173,20 @@ export default function Viewer() {
     });
     setFieldSelections(initial);
   }, [extractResult]);
+
+  const handleLlmExtract = async () => {
+    setLlmExtracting(true);
+    try {
+      const result = await reextractWithLLM(token, id);
+      message.success(`LLM re-extracted ${result.field_count} field(s).`);
+      // Re-run normal extraction to merge results into UI
+      await handleExtract();
+    } catch (e) {
+      message.error(`LLM extraction failed: ${e.message}`);
+    } finally {
+      setLlmExtracting(false);
+    }
+  };
 
   const handleExtract = async () => {
     if (ocrStatus !== "completed") {
@@ -474,6 +493,18 @@ export default function Viewer() {
                           >
                             Run
                           </Button>
+                          {extractResult && (
+                            <Button
+                              size="small"
+                              icon={<RobotOutlined />}
+                              loading={llmExtracting}
+                              onClick={handleLlmExtract}
+                              disabled={ocrStatus !== "completed"}
+                              title="Re-extract weak fields using LLM"
+                            >
+                              LLM
+                            </Button>
+                          )}
                         </div>
 
                         {ocrStatus !== "completed" && (

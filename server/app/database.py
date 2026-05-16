@@ -568,6 +568,26 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_docver_tenant ON document_versions(tenant_id);
         """)
 
+    # LLM settings table (single-row global config, idempotent).
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS llm_settings (
+                id                    INTEGER PRIMARY KEY CHECK (id = 1),
+                provider              TEXT    NOT NULL DEFAULT 'none',
+                ollama_base_url       TEXT    NOT NULL DEFAULT 'http://localhost:11434',
+                ollama_model          TEXT    NOT NULL DEFAULT 'llama3.2',
+                anthropic_model       TEXT    NOT NULL DEFAULT 'claude-3-5-haiku-20241022',
+                anthropic_api_key_enc TEXT    NOT NULL DEFAULT '',
+                fallback_threshold    REAL    NOT NULL DEFAULT 0.5,
+                confidence_score      REAL    NOT NULL DEFAULT 0.8,
+                timeout_seconds       INTEGER NOT NULL DEFAULT 30,
+                max_tokens            INTEGER NOT NULL DEFAULT 2048,
+                updated_at            TEXT    NOT NULL DEFAULT '',
+                updated_by            TEXT    NOT NULL DEFAULT ''
+            );
+            INSERT OR IGNORE INTO llm_settings (id) VALUES (1);
+        """)
+
     _migrate_legacy_data()
 
 def _migrate_legacy_data() -> None:

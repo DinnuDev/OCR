@@ -1,5 +1,6 @@
 ﻿import {
   AppstoreOutlined,
+  BarChartOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
@@ -335,9 +336,17 @@ export default function Documents() {
           <Title level={3} className="u-m-0">
             Documents
           </Title>
-          <Button type="primary" onClick={() => navigate("/upload")}>
-            Upload New
-          </Button>
+          <Space>
+            <Button
+              icon={<BarChartOutlined />}
+              onClick={() => navigate("/accuracy")}
+            >
+              ML Accuracy
+            </Button>
+            <Button type="primary" onClick={() => navigate("/upload")}>
+              Upload New
+            </Button>
+          </Space>
         </div>
         <Card>
           <Empty
@@ -360,6 +369,12 @@ export default function Documents() {
           Documents
         </Title>
         <Space>
+          <Button
+            icon={<BarChartOutlined />}
+            onClick={() => navigate("/accuracy")}
+          >
+            ML Accuracy
+          </Button>
           <Button
             icon={<ReloadOutlined />}
             onClick={loadDocuments}

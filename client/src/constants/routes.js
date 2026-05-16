@@ -18,6 +18,7 @@ export const ROUTES = {
   ACCURACY:  "/accuracy",
   TRAINING:  "/training",
   ADMIN:     "/admin",
+  LLM_SETTINGS: "/settings/llm",
   NO_ACCESS: "/no-access",
   SSO_CALLBACK: "/sso-callback",
 };

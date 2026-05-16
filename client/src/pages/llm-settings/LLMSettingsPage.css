@@ -1,0 +1,56 @@
+.llm-settings-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.llm-settings-page .section-card {
+  margin-bottom: 20px;
+}
+
+.llm-settings-page .provider-radio-group {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.llm-settings-page .provider-radio-group .ant-radio-button-wrapper {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.llm-settings-page .test-result {
+  margin-top: 12px;
+}
+
+.llm-settings-page .api-key-hint {
+  color: var(--color-text-secondary, #888);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.llm-settings-page .advanced-collapse {
+  background: transparent;
+  border: none;
+}
+
+.llm-settings-page .slider-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.llm-settings-page .slider-row .ant-slider {
+  flex: 1;
+}
+
+.llm-settings-page .slider-row .ant-input-number {
+  width: 90px;
+}
+
+.llm-settings-page .footer-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}

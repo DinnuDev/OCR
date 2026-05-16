@@ -17,6 +17,7 @@ import WorkflowBuilder from "../pages/workflow-builder/WorkflowBuilder.jsx";
 import AccuracyDashboard from "../pages/accuracy-dashboard/AccuracyDashboard.jsx";
 import TrainingStudio from "../pages/training/TrainingStudio.jsx";
 import AdminPanel from "../pages/admin-panel/AdminPanel.jsx";
+import LLMSettingsPage from "../pages/llm-settings/LLMSettingsPage.jsx";
 import NoAccess from "../pages/no-access/NoAccess.jsx";
 import SSOCallback from "../pages/sso-callback/SSOCallback.jsx";
 import AppLayout from "./AppLayout.jsx";
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
           { path: "accuracy",  element: <AccuracyDashboard /> },
           { path: "training", element: <TrainingStudio /> },
           { path: "admin",     element: <PermissionGate routeKey="admin"><AdminPanel /></PermissionGate> },
+          { path: "settings/llm", element: <PermissionGate routeKey="admin"><LLMSettingsPage /></PermissionGate> },
           { path: "no-access", element: <NoAccess /> },
         ],
       },

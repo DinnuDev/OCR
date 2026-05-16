@@ -34,7 +34,6 @@ ALL_ROUTES: List[Dict[str, Any]] = [
     {"key": "schemas",    "path": "/schemas",     "label": "Schema Builder",  "icon": "ApartmentOutlined"},
     {"key": "rules",      "path": "/rules",       "label": "Rule Engine",     "icon": "ThunderboltOutlined"},
     {"key": "workflows",  "path": "/workflows",   "label": "Workflows",       "icon": "DeploymentUnitOutlined"},
-    {"key": "accuracy",   "path": "/accuracy",    "label": "ML Accuracy",     "icon": "BarChartOutlined"},
     {"key": "training",   "path": "/training",    "label": "Training Studio", "icon": "ExperimentOutlined"},
 ]
 

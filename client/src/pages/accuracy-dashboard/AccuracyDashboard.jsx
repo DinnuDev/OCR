@@ -1,4 +1,5 @@
 import {
+  ArrowLeftOutlined,
   BarChartOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -27,6 +28,7 @@ import {
   Typography,
 } from "antd";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   formatConfidence as _formatConfidence,
   getAccuracyDashboard,
@@ -39,6 +41,7 @@ import "./AccuracyDashboard.css";
 const { Title, Text } = Typography;
 
 export default function AccuracyDashboard() {
+  const navigate = useNavigate();
   // Split loading states so each section is independently async
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [loadingReport, setLoadingReport] = useState(true);
@@ -218,9 +221,17 @@ export default function AccuracyDashboard() {
     <div className="accuracy-dashboard">
       <div className="dashboard-header">
         <Space align="center" style={{ width: "100%", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-          <Title level={2} style={{ margin: 0 }}>
-            <BarChartOutlined /> ML Accuracy Dashboard
-          </Title>
+          <Space align="center">
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate("/documents")}
+            >
+              Documents
+            </Button>
+            <Title level={2} style={{ margin: 0 }}>
+              <BarChartOutlined /> ML Accuracy Dashboard
+            </Title>
+          </Space>
           <Space size="small">
             {lastRefreshed && (
               <Text type="secondary" style={{ fontSize: 12 }}>

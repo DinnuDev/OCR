@@ -249,7 +249,6 @@ const ROUTE_ICONS = {
   ApartmentOutlined:    <ApartmentOutlined />,
   ThunderboltOutlined:  <ThunderboltOutlined />,
   DeploymentUnitOutlined: <DeploymentUnitOutlined />,
-  BarChartOutlined:     <BarChartOutlined />,
   ExperimentOutlined:   <ExperimentOutlined />,
   SettingOutlined:      <SettingOutlined />,
 };
@@ -262,7 +261,6 @@ const _staticMenuItems = [
   { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
   { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
   { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
-  { key: "/accuracy", icon: <BarChartOutlined />, label: "ML Accuracy" },
   { key: "/training", icon: <ExperimentOutlined />, label: "Training Studio" },
 ];
 

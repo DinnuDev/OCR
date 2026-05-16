@@ -33,6 +33,7 @@ from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes, training_routes
 from .routes import sso as sso_routes
 from .routes import underwriting as underwriting_routes
+from .routes import llm as llm_routes
 
 # Initialize structured logging
 setup_logging()
@@ -168,6 +169,7 @@ app.include_router(workflows_routes.router,  dependencies=[Depends(_require_auth
 # SSO routes are public — they ARE the authentication flow, so no auth dependency
 app.include_router(sso_routes.router)
 app.include_router(underwriting_routes.router, dependencies=[Depends(_require_auth)])
+app.include_router(llm_routes.router, dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():
@@ -300,14 +302,28 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Detailed health check including Tesseract and directory status."""
+    """Detailed health check including Tesseract, LLM, and directory status."""
     tesseract_ok = check_tesseract_installed()
+
+    # LLM provider status (non-fatal — never fails the health check)
+    try:
+        from .postprocessing.llm_extractor import is_available as llm_is_available, provider_name, get_config as llm_get_config
+        _llm_cfg = llm_get_config()
+        llm_info = {
+            "provider": _llm_cfg["provider"],
+            "available": llm_is_available(),
+            "name": provider_name() if llm_is_available() else None,
+        }
+    except Exception:
+        llm_info = {"provider": "none", "available": False, "name": None}
+
     return {
         "status": "healthy",
         "tesseract": {
             "installed": tesseract_ok,
             "languages": get_supported_languages() if tesseract_ok else [],
         },
+        "llm": llm_info,
         "directories": {
             "uploads": UPLOAD_DIR.exists(),
             "results": RESULT_DIR.exists(),
