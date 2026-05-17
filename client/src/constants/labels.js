@@ -833,6 +833,9 @@ export const LLM_SETTINGS = {
     NO_LANGUAGES: "No language packs found.",
     NOT_INSTALLED_MSG: "Tesseract is not installed on this server.",
     NOT_INSTALLED_DESC: "OCR processing requires Tesseract. Please install it and ensure it is in the system PATH.",
+    LANGUAGE_LABEL: "Default OCR Language",
+    LANGUAGE_PLACEHOLDER: "Select language",
+    LANGUAGE_TOOLTIP: "Language used when processing uploaded documents. Must be an installed Tesseract language pack.",
   },
 
   PROVIDER: {
@@ -855,7 +858,7 @@ export const LLM_SETTINGS = {
     CARD_TITLE: "Anthropic Claude Configuration",
     API_KEY_LABEL: "API Key",
     API_KEY_PLACEHOLDER_EXISTING: "Leave blank to keep existing key",
-    API_KEY_PLACEHOLDER_NEW: "sk-ant-…",
+    API_KEY_PLACEHOLDER_NEW: "API Key",
     MODEL_LABEL: "Model",
     KEY_SAVED_TAG: "Saved",
     KEY_SAVED_HINT: "A key is already stored — leave blank to keep it.",

@@ -121,7 +121,7 @@ export default function LLMSettingsPage() {
             <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
               {LLM_SETTINGS.TESSERACT.LANGUAGES_LABEL}
             </Text>
-            <Space wrap>
+            <Space wrap style={{ marginBottom: 16 }}>
               {(tesseractHealth.tesseract.languages || []).length > 0
                 ? tesseractHealth.tesseract.languages.map((lang) => (
                     <Tag key={lang}>{lang}</Tag>
@@ -129,6 +129,23 @@ export default function LLMSettingsPage() {
                 : <Text type="secondary">{LLM_SETTINGS.TESSERACT.NO_LANGUAGES}</Text>
               }
             </Space>
+            <Form layout="vertical">
+              <Form.Item
+                label={LLM_SETTINGS.TESSERACT.LANGUAGE_LABEL}
+                tooltip={LLM_SETTINGS.TESSERACT.LANGUAGE_TOOLTIP}
+                style={{ marginBottom: 0 }}
+              >
+                <Select
+                  style={{ width: 220 }}
+                  value={config.ocr_language || "eng"}
+                  onChange={(v) => updateConfig({ ocr_language: v })}
+                  options={(tesseractHealth.tesseract.languages || [])
+                    .filter((l) => l !== "osd")
+                    .map((l) => ({ value: l, label: l }))}
+                  placeholder={LLM_SETTINGS.TESSERACT.LANGUAGE_PLACEHOLDER}
+                />
+              </Form.Item>
+            </Form>
           </>
         ) : (
           <Alert

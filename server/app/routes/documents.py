@@ -10,7 +10,7 @@ OCR processing is handled asynchronously via Celery tasks, enabling:
   - Automatic retries with exponential backoff
 """
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
@@ -29,6 +29,7 @@ from ..database import (
     db_insert_document,
     db_list_documents,
     db_update_document,
+    get_db,
 )
 from ..storage import format_file_size, put_document, get_document as get_document_object, delete_document_object
 from ..tasks import run_ocr_task
@@ -91,7 +92,7 @@ async def upload_file(
         file_size,
         format_file_size(file_size),
         status,
-        datetime.utcnow().isoformat() + "Z",
+        datetime.now(timezone.utc).isoformat() + "Z",
         "eng",
         blob_for_db,
         tenant_id,
@@ -101,9 +102,18 @@ async def upload_file(
 
     # Enqueue OCR task with Celery if requested
     if process_ocr:
-        job_id = db_enqueue_job(file_id, "eng")
+        # Read the configured OCR language from settings (default to "eng")
+        try:
+            with get_db() as _conn:
+                _row = _conn.execute(
+                    "SELECT ocr_language FROM llm_settings WHERE id=1"
+                ).fetchone()
+            ocr_lang = (_row[0] or "eng") if _row else "eng"
+        except Exception:
+            ocr_lang = "eng"
+        job_id = db_enqueue_job(file_id, ocr_lang)
         # Send task to Celery (returns immediately)
-        run_ocr_task.delay(file_id, job_id, "eng")
+        run_ocr_task.delay(file_id, job_id, ocr_lang)
 
     return {
         "id": file_id,

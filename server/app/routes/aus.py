@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 import httpx
@@ -36,7 +36,7 @@ def _build_payload(doc_id: str, doc: dict) -> dict:
 
     return {
         "document_id":     doc_id,
-        "timestamp":       datetime.utcnow().isoformat() + "Z",
+        "timestamp":       datetime.now(timezone.utc).isoformat() + "Z",
         "filename":        doc.get("name", ""),
         "extracted_fields": doc.get("extracted_fields", {}),
         "ocr_text_preview": ocr_preview,

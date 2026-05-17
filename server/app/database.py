@@ -500,7 +500,8 @@ def init_db() -> None:
         ).fetchone()[0]
         if admin_count == 0:
             conn.execute(
-                "UPDATE users SET roles=? WHERE rowid=(SELECT MIN(rowid) FROM users)",
+                "UPDATE users SET roles=? WHERE username=("
+                "SELECT username FROM users ORDER BY created_at ASC, username ASC LIMIT 1)",
                 ['["admin","user"]'],
             )
 
@@ -555,6 +556,9 @@ def init_db() -> None:
 
     # Extraction model tracking — which engine produced the last extraction.
     _safe_add_column("ALTER TABLE documents ADD COLUMN extraction_model TEXT NOT NULL DEFAULT ''")
+
+    # OCR language setting — user-configurable Tesseract language code.
+    _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
 
     # Migrate schemas table to composite PK (tenant_id, doc_type).
     _migrate_schemas_to_tenant()

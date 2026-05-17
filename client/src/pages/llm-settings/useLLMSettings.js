@@ -17,6 +17,7 @@ const DEFAULT_CONFIG = {
   confidence_score: 0.8,
   timeout_seconds: 30,
   max_tokens: 2048,
+  ocr_language: "eng",
 };
 
 export function useLLMSettings() {
@@ -52,6 +53,7 @@ export function useLLMSettings() {
         confidence_score: data.confidence_score ?? DEFAULT_CONFIG.confidence_score,
         timeout_seconds: data.timeout_seconds ?? DEFAULT_CONFIG.timeout_seconds,
         max_tokens: data.max_tokens ?? DEFAULT_CONFIG.max_tokens,
+        ocr_language: data.ocr_language ?? DEFAULT_CONFIG.ocr_language,
       });
     } catch (err) {
       setSaveError(`Failed to load config: ${err.message}`);
