@@ -13,31 +13,35 @@ import os
 from fastapi import Request
 from starlette.responses import JSONResponse
 
+# Define fallback types unconditionally so they are always importable.
+class RateLimitExceeded(Exception):  # noqa: N818
+    """Fallback exception raised when a rate limit is exceeded (used when slowapi is unavailable)."""
+
+
+def get_remote_address(request: Request) -> str:  # type: ignore[return]  # overridden below
+    return request.client.host if request.client else "unknown"
+
+
+class Limiter:  # type: ignore[override]
+    """No-op limiter fallback used when slowapi isn't installed."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def limit(self, *_args, **_kwargs):
+        def _decorator(func):
+            return func
+
+        return _decorator
+
+
 try:
-    from slowapi import Limiter
-    from slowapi.errors import RateLimitExceeded
-    from slowapi.util import get_remote_address
+    from slowapi import Limiter  # type: ignore[assignment]  # noqa: F811
+    from slowapi.errors import RateLimitExceeded  # type: ignore[assignment]  # noqa: F811
+    from slowapi.util import get_remote_address  # type: ignore[assignment]  # noqa: F811
     _SLOWAPI_AVAILABLE = True
 except ImportError:
     _SLOWAPI_AVAILABLE = False
-
-    class RateLimitExceeded(Exception):
-        """Fallback exception type when slowapi is unavailable."""
-
-    def get_remote_address(request: Request) -> str:
-        return request.client.host if request.client else "unknown"
-
-    class Limiter:  # type: ignore[override]
-        """No-op limiter fallback used when slowapi isn't installed."""
-
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def limit(self, *_args, **_kwargs):
-            def _decorator(func):
-                return func
-
-            return _decorator
 
 
 def get_user_from_request(request: Request) -> str:

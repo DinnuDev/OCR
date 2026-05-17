@@ -147,7 +147,7 @@ app.state.limiter = limiter
 
 # Initialize Prometheus metrics
 try:
-    from prometheus_fastapi_instrumentator import Instrumentator
+    from prometheus_fastapi_instrumentator import Instrumentator  # type: ignore[import-untyped]
 
     Instrumentator().instrument(app).expose(app)
     logger.info("prometheus_metrics_enabled")
@@ -277,7 +277,7 @@ async def startup_event():
             try:
                 job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
                 # Enqueue with Celery instead of running in a thread
-                result = run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))
+                result = run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))  # type: ignore[attr-defined]
                 if isinstance(result, dict) and result.get("status") == "error":
                     err = result.get("error", "OCR recovery failed")
                     db_set_document_failed(doc_id, err)

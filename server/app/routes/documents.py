@@ -65,7 +65,7 @@ async def upload_file(
     Returns:
         JSON response with document metadata and processing status
     """
-    ext = Path(file.filename).suffix.lower()
+    ext = Path(file.filename or "").suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -89,7 +89,7 @@ async def upload_file(
 
     db_insert_document(
         file_id,
-        file.filename,
+        file.filename or "",
         ext.lstrip("."),
         SUPPORTED_EXTENSIONS[ext],
         file_size,
@@ -120,7 +120,7 @@ async def upload_file(
             ocr_lang = "eng"
         job_id = db_enqueue_job(file_id, ocr_lang)
         # Send task to Celery (returns immediately)
-        run_ocr_task.delay(file_id, job_id, ocr_lang)
+        run_ocr_task.delay(file_id, job_id, ocr_lang)  # type: ignore[attr-defined]
 
     return {
         "id": file_id,

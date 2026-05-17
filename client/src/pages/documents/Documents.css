@@ -1,5 +1,19 @@
 /* ===== Documents Page ===== */
 
+/* ── Documents page two-panel sider ── */
+.documents-page-sider {
+  background: #ffffff !important;
+  border: 1px solid #f0f0f0 !important;
+  border-radius: 8px !important;
+  padding: 12px 8px !important;
+  overflow: auto !important;
+}
+
+html[data-theme="dark"] .documents-page-sider {
+  background: #141414 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
 /* ── Folder Tree (Left Sider) ── */
 .folder-tree {
   height: 100%;
@@ -15,9 +29,15 @@
 .folder-tree .ant-tree-node-selected .ant-tree-node-content-wrapper {
   background: #e6f4ff;
 }
+html[data-theme="dark"] .folder-tree .ant-tree-node-selected .ant-tree-node-content-wrapper {
+  background: rgba(22, 119, 255, 0.15);
+}
 .folder-tree__tree .ant-tree-treenode-disabled .ant-tree-node-content-wrapper {
   cursor: default;
   color: #888;
+}
+html[data-theme="dark"] .folder-tree__tree .ant-tree-treenode-disabled .ant-tree-node-content-wrapper {
+  color: rgba(255, 255, 255, 0.25);
 }
 .folder-tree__action-btn {
   opacity: 0;
@@ -40,6 +60,10 @@
 
 .document-table .ant-table-row:hover > td {
   background-color: #e6f7ff !important;
+}
+
+html[data-theme="dark"] .document-table .ant-table-row:hover > td {
+  background-color: rgba(22, 119, 255, 0.08) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════

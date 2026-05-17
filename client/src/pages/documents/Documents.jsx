@@ -421,13 +421,7 @@ export default function Documents() {
       <Layout style={{ flex: 1, minHeight: 0, background: "transparent", gap: 12 }}>
         <Sider
           width={240}
-          style={{
-            background: "#fff",
-            border: "1px solid #f0f0f0",
-            borderRadius: 8,
-            padding: "12px 8px",
-            overflow: "auto",
-          }}
+          className="documents-page-sider"
         >
           <FolderTree
             selectedNode={selectedNode}

@@ -940,7 +940,7 @@ def db_insert_document(
     status: str,
     uploaded_at: str,
     lang: str,
-    encrypted_file_data: bytes,
+    encrypted_file_data: Optional[bytes],
     tenant_id: str = "default",
 ) -> None:
     with get_db() as conn:
