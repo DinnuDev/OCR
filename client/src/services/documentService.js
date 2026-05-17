@@ -38,7 +38,7 @@ const _pollStatus = (id, onProgress) =>
     tick();
   });
 
-export const uploadDocument = async (file, onProgress, onFileCreated) => {
+export const uploadDocument = async (file, onProgress, onFileCreated, folderId = null) => {
 
   await initSession();
 
@@ -85,7 +85,7 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
       reject(new Error("Network error during upload"));
     });
 
-    xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
+    xhr.open("POST", `${API_BASE}/upload?process_ocr=true${folderId ? `&folder_id=${encodeURIComponent(folderId)}` : ""}`);
 
     const sid = getSessionId();
     if (sid) xhr.setRequestHeader("X-Session-Id", sid);
@@ -129,6 +129,7 @@ export const getDocuments = async () => {
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
       extractionModel: doc.extraction_model || "",
+      folderId: doc.folder_id ?? null,
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);
@@ -287,6 +288,20 @@ export const getDocumentStats = async () => {
     (d) => new Date(d.uploadedAt) >= oneWeekAgo,
   ).length;
 
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const label    = d.toLocaleDateString("en-US", { weekday: "short" });
+    const dayStart = new Date(d); dayStart.setHours(0, 0, 0, 0);
+    const dayEnd   = new Date(d); dayEnd.setHours(23, 59, 59, 999);
+    const count = documents.filter((doc) => {
+      const dt = new Date(doc.uploadedAt);
+      return dt >= dayStart && dt <= dayEnd;
+    }).length;
+    last7Days.push({ day: label, count });
+  }
+
   const typeCounts = {};
   documents.forEach((doc) => {
     typeCounts[doc.type] = (typeCounts[doc.type] || 0) + 1;
@@ -308,6 +323,7 @@ export const getDocumentStats = async () => {
     pending,
     failed,
     thisWeek,
+    last7Days,
     successRate: total > 0 ? Math.round((processed / total) * 100) : 0,
     storageUsed: parseFloat(storageUsedMB),
     byType,

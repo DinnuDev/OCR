@@ -216,12 +216,15 @@ def get_db():
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS tenants (
-    id         TEXT PRIMARY KEY,
-    name       TEXT NOT NULL,
-    slug       TEXT NOT NULL UNIQUE,
-    plan       TEXT NOT NULL DEFAULT 'free',
-    is_active  INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    slug          TEXT NOT NULL UNIQUE,
+    plan          TEXT NOT NULL DEFAULT 'free',
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL,
+    logo_data     TEXT NOT NULL DEFAULT '',
+    primary_color TEXT NOT NULL DEFAULT '',
+    app_name      TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS documents (
@@ -239,7 +242,9 @@ CREATE TABLE IF NOT EXISTS documents (
     file_data    BLOB,
     ocr_text     BLOB,
     extract_data TEXT,
-    error        TEXT
+    error        TEXT,
+    folder_id    TEXT,
+    deleted_at   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS schemas (
@@ -349,6 +354,23 @@ CREATE TABLE IF NOT EXISTS document_versions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_docver_doc    ON document_versions(document_id);
+
+CREATE TABLE IF NOT EXISTS document_folders (
+    id         TEXT PRIMARY KEY,
+    tenant_id  TEXT NOT NULL DEFAULT 'default',
+    parent_id  TEXT,
+    name       TEXT NOT NULL,
+    color      TEXT NOT NULL DEFAULT '#1677ff',
+    icon       TEXT NOT NULL DEFAULT 'folder',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT 'system',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_folders_parent ON document_folders(parent_id);
+CREATE INDEX IF NOT EXISTS idx_folders_tenant ON document_folders(tenant_id);
 """
 
 # PostgreSQL DDL: identical to _DDL but uses BYTEA for binary columns.
@@ -557,8 +579,33 @@ def init_db() -> None:
     # Extraction model tracking — which engine produced the last extraction.
     _safe_add_column("ALTER TABLE documents ADD COLUMN extraction_model TEXT NOT NULL DEFAULT ''")
 
-    # OCR language setting — user-configurable Tesseract language code.
-    _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
+    # Folder navigation — which folder a document belongs to.
+    _safe_add_column("ALTER TABLE documents ADD COLUMN folder_id TEXT")
+
+    # Recycle bin — soft-delete timestamps.
+    _safe_add_column("ALTER TABLE documents ADD COLUMN deleted_at TEXT")
+    _safe_add_column("ALTER TABLE document_folders ADD COLUMN deleted_at TEXT")
+
+    # Ensure document_folders table exists for existing DBs (safe via DDL IF NOT EXISTS).
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS document_folders (
+                id         TEXT PRIMARY KEY,
+                tenant_id  TEXT NOT NULL DEFAULT 'default',
+                parent_id  TEXT,
+                name       TEXT NOT NULL,
+                color      TEXT NOT NULL DEFAULT '#1677ff',
+                icon       TEXT NOT NULL DEFAULT 'folder',
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                created_by TEXT NOT NULL DEFAULT 'system',
+                updated_at TEXT NOT NULL,
+                deleted_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_folders_parent ON document_folders(parent_id);
+            CREATE INDEX IF NOT EXISTS idx_folders_tenant ON document_folders(tenant_id);
+            CREATE INDEX IF NOT EXISTS idx_docs_folder    ON documents(folder_id);
+        """)
 
     # Migrate schemas table to composite PK (tenant_id, doc_type).
     _migrate_schemas_to_tenant()
@@ -590,9 +637,36 @@ def init_db() -> None:
                 timeout_seconds       INTEGER NOT NULL DEFAULT 30,
                 max_tokens            INTEGER NOT NULL DEFAULT 2048,
                 updated_at            TEXT    NOT NULL DEFAULT '',
-                updated_by            TEXT    NOT NULL DEFAULT ''
+                updated_by            TEXT    NOT NULL DEFAULT '',
+                ocr_language          TEXT    NOT NULL DEFAULT 'eng'
             );
             INSERT OR IGNORE INTO llm_settings (id) VALUES (1);
+        """)
+
+    # OCR language setting — migration for existing DBs created before this column was added.
+    _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
+
+    # Tenant branding columns — migration for existing tenant rows.
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN logo_data TEXT NOT NULL DEFAULT ''")
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN primary_color TEXT NOT NULL DEFAULT ''")
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN app_name TEXT NOT NULL DEFAULT ''")
+
+    # User sessions table — tracks active JWT sessions for session management.
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                jti        TEXT PRIMARY KEY,
+                username   TEXT NOT NULL,
+                tenant_id  TEXT NOT NULL DEFAULT 'default',
+                created_at TEXT NOT NULL,
+                last_seen  TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                ip_address TEXT NOT NULL DEFAULT '',
+                user_agent TEXT NOT NULL DEFAULT '',
+                is_revoked INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_user    ON user_sessions(username);
+            CREATE INDEX IF NOT EXISTS idx_sessions_revoked ON user_sessions(is_revoked);
         """)
 
     _migrate_legacy_data()
@@ -898,7 +972,7 @@ def db_insert_document(
     status: str,
     uploaded_at: str,
     lang: str,
-    encrypted_file_data: bytes,
+    encrypted_file_data: Optional[bytes],
     tenant_id: str = "default",
 ) -> None:
     with get_db() as conn:
@@ -919,12 +993,38 @@ def db_get_document(doc_id: str, tenant_id: str = "default") -> Optional[dict]:
         ).fetchone()
     return _row_to_doc(row) if row else None
 
-def db_list_documents(tenant_id: str = "default") -> list:
-    with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM documents WHERE tenant_id=? ORDER BY uploaded_at DESC",
-            [tenant_id],
-        ).fetchall()
+def db_list_documents(tenant_id: str = "default", folder_id: Optional[str] = None, folder_filter: Optional[str] = None) -> list:
+    """Return documents for a tenant.
+
+    folder_filter values:
+      - None / "all"         : all documents (no folder filter)
+      - "unclassified"       : documents with folder_id IS NULL
+      - a UUID string        : documents in that specific folder
+    """
+    if folder_filter == "unclassified":
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM documents WHERE tenant_id=? AND folder_id IS NULL AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+                [tenant_id],
+            ).fetchall()
+    elif folder_filter and folder_filter not in (None, "all"):
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM documents WHERE tenant_id=? AND folder_id=? AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+                [tenant_id, folder_filter],
+            ).fetchall()
+    elif folder_id is not None:
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM documents WHERE tenant_id=? AND folder_id=? AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+                [tenant_id, folder_id],
+            ).fetchall()
+    else:
+        with get_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM documents WHERE tenant_id=? AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+                [tenant_id],
+            ).fetchall()
     return [_row_to_doc(r) for r in rows]
 
 def db_update_document(doc_id: str, tenant_id: str = "default", **fields) -> None:
@@ -1344,6 +1444,8 @@ def _row_to_doc(row) -> dict:
         "error": row["error"],
         "storage_key": storage_key,
         "extraction_model": row["extraction_model"] if "extraction_model" in row.keys() else "",
+        "folder_id": row["folder_id"] if "folder_id" in row.keys() else None,
+        "deleted_at": row["deleted_at"] if "deleted_at" in row.keys() else None,
     }
 
 
@@ -1720,3 +1822,476 @@ def db_delete_user(username: str) -> bool:
         cur = conn.execute("DELETE FROM users WHERE username=?", [username])
         return cur.rowcount > 0
 
+
+# ── Document Folders ──────────────────────────────────────────────────────────
+
+def _row_to_folder(row) -> dict:
+    return {
+        "id":         row["id"],
+        "tenant_id":  row["tenant_id"],
+        "parent_id":  row["parent_id"],
+        "name":       row["name"],
+        "color":      row["color"],
+        "icon":       row["icon"],
+        "sort_order": row["sort_order"],
+        "created_at": row["created_at"],
+        "created_by": row["created_by"],
+        "updated_at": row["updated_at"],
+        "deleted_at": row["deleted_at"] if "deleted_at" in row.keys() else None,
+    }
+
+
+def db_create_folder(
+    name: str,
+    tenant_id: str = "default",
+    parent_id: Optional[str] = None,
+    color: str = "#1677ff",
+    icon: str = "folder",
+    sort_order: int = 0,
+    created_by: str = "system",
+) -> dict:
+    folder_id = str(uuid.uuid4())
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO document_folders "
+            "(id, tenant_id, parent_id, name, color, icon, sort_order, created_at, created_by, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [folder_id, tenant_id, parent_id, name, color, icon, sort_order, now, created_by, now],
+        )
+    return db_get_folder(folder_id, tenant_id)  # type: ignore[return-value]
+
+
+def db_get_folder(folder_id: str, tenant_id: str = "default") -> Optional[dict]:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM document_folders WHERE id=? AND tenant_id=?",
+            [folder_id, tenant_id],
+        ).fetchone()
+    return _row_to_folder(row) if row else None
+
+
+def db_list_folders(tenant_id: str = "default") -> list:
+    """Return all folders for a tenant (flat list; tree is assembled in the API layer)."""
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM document_folders WHERE tenant_id=? AND deleted_at IS NULL ORDER BY sort_order ASC, name ASC",
+            [tenant_id],
+        ).fetchall()
+    return [_row_to_folder(r) for r in rows]
+
+
+def db_update_folder(
+    folder_id: str,
+    tenant_id: str = "default",
+    **fields,
+) -> Optional[dict]:
+    if not fields:
+        return db_get_folder(folder_id, tenant_id)
+    fields["updated_at"] = _now()
+    set_clause = ", ".join(f"{k}=?" for k in fields)
+    values = list(fields.values()) + [folder_id, tenant_id]
+    with get_db() as conn:
+        conn.execute(
+            f"UPDATE document_folders SET {set_clause} WHERE id=? AND tenant_id=?",
+            values,
+        )
+    return db_get_folder(folder_id, tenant_id)
+
+
+def db_delete_folder(folder_id: str, tenant_id: str = "default") -> bool:
+    """Delete a folder and move its direct documents to the parent folder (or root)."""
+    folder = db_get_folder(folder_id, tenant_id)
+    if not folder:
+        return False
+    parent_id = folder["parent_id"]
+    with get_db() as conn:
+        # Reassign direct documents to the parent (or root if no parent).
+        conn.execute(
+            "UPDATE documents SET folder_id=? WHERE folder_id=? AND tenant_id=?",
+            [parent_id, folder_id, tenant_id],
+        )
+        conn.execute(
+            "DELETE FROM document_folders WHERE id=? AND tenant_id=?",
+            [folder_id, tenant_id],
+        )
+    return True
+
+
+def db_is_ancestor(folder_id: str, candidate_parent_id: str, tenant_id: str = "default") -> bool:
+    """Return True if folder_id is an ancestor of candidate_parent_id (cycle detection)."""
+    visited: set = set()
+    current = candidate_parent_id
+    while current is not None:
+        if current == folder_id:
+            return True
+        if current in visited:
+            break
+        visited.add(current)
+        row = db_get_folder(current, tenant_id)
+        if row is None:
+            break
+        current = row["parent_id"]
+    return False
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ── Recycle Bin / Soft-Delete helpers ─────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _collect_folder_subtree(folder_id: str, tenant_id: str, conn) -> list:
+    """BFS to collect folder_id + all descendant folder IDs using an open connection."""
+    ids = [folder_id]
+    queue = [folder_id]
+    while queue:
+        ph = ",".join("?" * len(queue))
+        children = conn.execute(
+            f"SELECT id FROM document_folders WHERE parent_id IN ({ph}) AND tenant_id=?",
+            queue + [tenant_id],
+        ).fetchall()
+        queue = [r[0] for r in children]
+        ids.extend(queue)
+    return ids
+
+
+def db_soft_delete_folder_tree(folder_id: str, tenant_id: str = "default") -> bool:
+    """Soft-delete a folder, all its descendants, and all docs inside them."""
+    folder = db_get_folder(folder_id, tenant_id)
+    if not folder:
+        return False
+    now = _now()
+    with get_db() as conn:
+        all_folder_ids = _collect_folder_subtree(folder_id, tenant_id, conn)
+        ph = ",".join("?" * len(all_folder_ids))
+        conn.execute(
+            f"UPDATE document_folders SET deleted_at=? WHERE id IN ({ph}) AND tenant_id=?",
+            [now] + all_folder_ids + [tenant_id],
+        )
+        conn.execute(
+            f"UPDATE documents SET deleted_at=? WHERE folder_id IN ({ph}) AND tenant_id=? AND deleted_at IS NULL",
+            [now] + all_folder_ids + [tenant_id],
+        )
+    return True
+
+
+def db_soft_delete_document(doc_id: str, tenant_id: str = "default") -> bool:
+    """Soft-delete a single document (moves to Recycle Bin)."""
+    doc = db_get_document(doc_id, tenant_id)
+    if not doc or doc.get("deleted_at"):
+        return False
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE documents SET deleted_at=? WHERE id=? AND tenant_id=?",
+            [_now(), doc_id, tenant_id],
+        )
+    return True
+
+
+def db_restore_folder_tree(folder_id: str, tenant_id: str = "default") -> bool:
+    """Restore a soft-deleted folder and all its descendants + their documents."""
+    with get_db() as conn:
+        all_folder_ids = _collect_folder_subtree(folder_id, tenant_id, conn)
+        ph = ",".join("?" * len(all_folder_ids))
+        conn.execute(
+            f"UPDATE document_folders SET deleted_at=NULL WHERE id IN ({ph}) AND tenant_id=?",
+            all_folder_ids + [tenant_id],
+        )
+        conn.execute(
+            f"UPDATE documents SET deleted_at=NULL WHERE folder_id IN ({ph}) AND tenant_id=?",
+            all_folder_ids + [tenant_id],
+        )
+    return True
+
+
+def db_restore_document(doc_id: str, tenant_id: str = "default") -> bool:
+    """Restore a single soft-deleted document from the Recycle Bin."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE documents SET deleted_at=NULL WHERE id=? AND tenant_id=?",
+            [doc_id, tenant_id],
+        )
+    return True
+
+
+def db_list_trash(tenant_id: str = "default") -> dict:
+    """Return top-level trashed items visible in the Recycle Bin.
+
+    Only shows the root of each trashed subtree:
+    - Folders whose parent is NOT also trashed (or has no parent).
+    - Documents that are trashed but whose folder is NOT trashed (or has no folder).
+    """
+    with get_db() as conn:
+        folder_rows = conn.execute(
+            """
+            SELECT f.* FROM document_folders f
+            WHERE f.tenant_id=? AND f.deleted_at IS NOT NULL
+              AND (f.parent_id IS NULL OR NOT EXISTS(
+                  SELECT 1 FROM document_folders p
+                  WHERE p.id = f.parent_id AND p.deleted_at IS NOT NULL
+              ))
+            ORDER BY f.deleted_at DESC
+            """,
+            [tenant_id],
+        ).fetchall()
+        doc_rows = conn.execute(
+            """
+            SELECT d.* FROM documents d
+            WHERE d.tenant_id=? AND d.deleted_at IS NOT NULL
+              AND (d.folder_id IS NULL OR NOT EXISTS(
+                  SELECT 1 FROM document_folders f
+                  WHERE f.id = d.folder_id AND f.deleted_at IS NOT NULL
+              ))
+            ORDER BY d.deleted_at DESC
+            """,
+            [tenant_id],
+        ).fetchall()
+    return {
+        "folders":   [_row_to_folder(r) for r in folder_rows],
+        "documents": [_row_to_doc(r)    for r in doc_rows],
+    }
+
+
+def db_permanent_delete_folder_tree(folder_id: str, tenant_id: str = "default") -> list:
+    """Permanently delete a folder tree (folder + descendants + docs).
+
+    Returns list of storage_key strings that should be removed from object storage.
+    """
+    with get_db() as conn:
+        all_folder_ids = _collect_folder_subtree(folder_id, tenant_id, conn)
+        ph = ",".join("?" * len(all_folder_ids))
+        storage_keys = [
+            r[0] for r in conn.execute(
+                f"SELECT storage_key FROM documents WHERE folder_id IN ({ph}) AND tenant_id=?",
+                all_folder_ids + [tenant_id],
+            ).fetchall() if r[0]
+        ]
+        conn.execute(
+            f"""DELETE FROM extraction_history WHERE document_id IN (
+                SELECT id FROM documents WHERE folder_id IN ({ph}) AND tenant_id=?
+            )""",
+            all_folder_ids + [tenant_id],
+        )
+        conn.execute(
+            f"DELETE FROM documents WHERE folder_id IN ({ph}) AND tenant_id=?",
+            all_folder_ids + [tenant_id],
+        )
+        conn.execute(
+            f"DELETE FROM document_folders WHERE id IN ({ph}) AND tenant_id=?",
+            all_folder_ids + [tenant_id],
+        )
+    return storage_keys
+
+
+def db_permanent_delete_document(doc_id: str, tenant_id: str = "default") -> Optional[str]:
+    """Permanently delete a single document. Returns its storage_key (or None)."""
+    doc = db_get_document(doc_id, tenant_id)
+    if not doc:
+        return None
+    storage_key = doc.get("storage_key") or None
+    db_delete_document(doc_id, tenant_id)
+    return storage_key
+
+
+def db_empty_trash(tenant_id: str = "default") -> dict:
+    """Permanently delete ALL trashed items for a tenant.
+
+    Returns counts and storage_keys list for object-storage cleanup.
+    """
+    with get_db() as conn:
+        storage_keys = [
+            r[0] for r in conn.execute(
+                "SELECT storage_key FROM documents WHERE tenant_id=? AND deleted_at IS NOT NULL",
+                [tenant_id],
+            ).fetchall() if r[0]
+        ]
+        folder_count = conn.execute(
+            "SELECT COUNT(*) FROM document_folders WHERE tenant_id=? AND deleted_at IS NOT NULL",
+            [tenant_id],
+        ).fetchone()[0]
+        doc_count = conn.execute(
+            "SELECT COUNT(*) FROM documents WHERE tenant_id=? AND deleted_at IS NOT NULL",
+            [tenant_id],
+        ).fetchone()[0]
+        conn.execute(
+            """DELETE FROM extraction_history WHERE document_id IN (
+                SELECT id FROM documents WHERE tenant_id=? AND deleted_at IS NOT NULL
+            )""",
+            [tenant_id],
+        )
+        conn.execute(
+            "DELETE FROM documents WHERE tenant_id=? AND deleted_at IS NOT NULL",
+            [tenant_id],
+        )
+        conn.execute(
+            "DELETE FROM document_folders WHERE tenant_id=? AND deleted_at IS NOT NULL",
+            [tenant_id],
+        )
+    return {
+        "deleted_folders":   folder_count,
+        "deleted_documents": doc_count,
+        "storage_keys":      storage_keys,
+    }
+
+
+def db_move_folder(folder_id: str, new_parent_id: Optional[str], tenant_id: str = "default") -> Optional[dict]:
+    """Move a folder to a new parent, with cycle-prevention."""
+    if new_parent_id is not None:
+        if new_parent_id == folder_id:
+            raise ValueError("A folder cannot be its own parent")
+        if db_is_ancestor(folder_id, new_parent_id, tenant_id):
+            raise ValueError("Cannot move a folder into one of its own descendants")
+    return db_update_folder(folder_id, tenant_id, parent_id=new_parent_id)
+
+
+def db_get_folder_doc_count(folder_id: str, tenant_id: str = "default", recursive: bool = False) -> int:
+    """Return document count for a folder (optionally recursive over all descendants)."""
+    if not recursive:
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM documents WHERE folder_id=? AND tenant_id=? AND deleted_at IS NULL",
+                [folder_id, tenant_id],
+            ).fetchone()
+        return row[0] if row else 0
+    # Recursive: collect all descendant folder IDs first, then count.
+    folder_ids: list = [folder_id]
+    queue: list = [folder_id]
+    with get_db() as conn:
+        while queue:
+            placeholders = ",".join("?" * len(queue))
+            children = conn.execute(
+                f"SELECT id FROM document_folders WHERE parent_id IN ({placeholders}) AND tenant_id=? AND deleted_at IS NULL",
+                queue + [tenant_id],
+            ).fetchall()
+            queue = [r[0] for r in children]
+            folder_ids.extend(queue)
+        placeholders = ",".join("?" * len(folder_ids))
+        row = conn.execute(
+            f"SELECT COUNT(*) FROM documents WHERE folder_id IN ({placeholders}) AND tenant_id=? AND deleted_at IS NULL",
+            folder_ids + [tenant_id],
+        ).fetchone()
+    return row[0] if row else 0
+
+
+def db_assign_document_folder(doc_id: str, folder_id: Optional[str], tenant_id: str = "default") -> None:
+    """Move a document to a folder (or root if folder_id is None)."""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE documents SET folder_id=? WHERE id=? AND tenant_id=?",
+            [folder_id, doc_id, tenant_id],
+        )
+
+
+def db_bulk_assign_document_folder(doc_ids: list, folder_id: Optional[str], tenant_id: str = "default") -> int:
+    """Move multiple documents to a folder. Returns count of updated rows."""
+    if not doc_ids:
+        return 0
+    placeholders = ",".join("?" * len(doc_ids))
+    with get_db() as conn:
+        cur = conn.execute(
+            f"UPDATE documents SET folder_id=? WHERE id IN ({placeholders}) AND tenant_id=?",
+            [folder_id] + doc_ids + [tenant_id],
+        )
+    return cur.rowcount
+
+
+def db_list_documents_in_folder_tree(folder_id: str, tenant_id: str = "default") -> list:
+    """Return all documents within a folder and all its descendants."""
+    folder_ids: list = [folder_id]
+    queue: list = [folder_id]
+    with get_db() as conn:
+        while queue:
+            placeholders = ",".join("?" * len(queue))
+            children = conn.execute(
+                f"SELECT id FROM document_folders WHERE parent_id IN ({placeholders}) AND tenant_id=?",
+                queue + [tenant_id],
+            ).fetchall()
+            queue = [r[0] for r in children]
+            folder_ids.extend(queue)
+        placeholders = ",".join("?" * len(folder_ids))
+        rows = conn.execute(
+            f"SELECT * FROM documents WHERE folder_id IN ({placeholders}) AND tenant_id=? AND deleted_at IS NULL ORDER BY uploaded_at DESC",
+            folder_ids + [tenant_id],
+        ).fetchall()
+    return [_row_to_doc(r) for r in rows]
+
+
+
+# -----------------------------------------------------------------------------
+# -- User Session helpers ------------------------------------------------------
+# -----------------------------------------------------------------------------
+
+def db_record_session(
+    jti: str,
+    username: str,
+    tenant_id: str,
+    expires_at: str,
+    ip_address: str = "",
+    user_agent: str = "",
+) -> None:
+    """Record a new authenticated session (called on login)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        conn.execute(
+            """INSERT OR REPLACE INTO user_sessions
+               (jti, username, tenant_id, created_at, last_seen, expires_at,
+                ip_address, user_agent, is_revoked)
+               VALUES (?,?,?,?,?,?,?,?,0)""",
+            [jti, username, tenant_id, now, now, expires_at, ip_address, user_agent],
+        )
+
+
+def db_list_user_sessions(username: str) -> list:
+    """Return all non-revoked, non-expired sessions for a user."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT jti, username, tenant_id, created_at, last_seen, expires_at,
+                      ip_address, user_agent
+               FROM user_sessions
+               WHERE username=? AND is_revoked=0 AND expires_at>?
+               ORDER BY last_seen DESC""",
+            [username, now],
+        ).fetchall()
+    cols = ["jti", "username", "tenant_id", "created_at", "last_seen",
+            "expires_at", "ip_address", "user_agent"]
+    return [dict(zip(cols, r)) for r in rows]
+
+
+def db_revoke_session(jti: str) -> bool:
+    """Revoke a session by JTI. Returns True if a row was updated."""
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE user_sessions SET is_revoked=1 WHERE jti=?", [jti]
+        )
+        return cur.rowcount > 0
+
+
+def db_is_session_revoked(jti: str) -> bool:
+    """Return True if the session JTI has been revoked."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT is_revoked FROM user_sessions WHERE jti=?", [jti]
+        ).fetchone()
+    if row is None:
+        return False
+    return bool(row[0])
+
+
+def db_list_all_sessions(tenant_id: str) -> list:
+    """Return all non-revoked, non-expired sessions for an entire tenant (admin view)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT jti, username, tenant_id, created_at, last_seen, expires_at,
+                      ip_address, user_agent
+               FROM user_sessions
+               WHERE tenant_id=? AND is_revoked=0 AND expires_at>?
+               ORDER BY last_seen DESC""",
+            [tenant_id, now],
+        ).fetchall()
+    cols = ["jti", "username", "tenant_id", "created_at", "last_seen",
+            "expires_at", "ip_address", "user_agent"]
+    return [dict(zip(cols, r)) for r in rows]

@@ -11,6 +11,7 @@ const NODE_TYPES_META = {
   human:         { label: WORKFLOWS.NODE_TYPES.HUMAN },
   end:           { label: WORKFLOWS.NODE_TYPES.END },
   doc_type_eval: { label: WORKFLOWS.NODE_TYPES.DOC_EVAL },
+  branch:        { label: "Conditional Branch" },
 };
 
 const EVAL_MODES = [
@@ -168,6 +169,35 @@ export default function NodeDrawer({ open, onClose, readonly, form, rules, editi
                           </>
                         )
                       }
+                    </Form.Item>
+                  </>
+                )}
+                {t === "branch" && (
+                  <>
+                    <Form.Item
+                      label="Field Name"
+                      name="branch_field"
+                      extra="e.g. confidence_score, doc_type, identified_types"
+                    >
+                      <Input placeholder="extracted field key" />
+                    </Form.Item>
+                    <Form.Item label="Operator" name="branch_operator">
+                      <Select>
+                        <Option value="equals">equals (=)</Option>
+                        <Option value="not_equals">not equals (≠)</Option>
+                        <Option value="contains">contains</Option>
+                        <Option value="gt">greater than (&gt;)</Option>
+                        <Option value="gte">≥ (gte)</Option>
+                        <Option value="lt">less than (&lt;)</Option>
+                        <Option value="lte">≤ (lte)</Option>
+                      </Select>
+                    </Form.Item>
+                    <Form.Item
+                      label="Comparison Value"
+                      name="branch_value"
+                      extra="Edges labelled 'true' / 'false' route based on this condition."
+                    >
+                      <Input placeholder="comparison value" />
                     </Form.Item>
                   </>
                 )}

@@ -377,3 +377,94 @@ def sync_from_json_files(request: Request):
         "stats": stats,
         "message": "Synced data from JSON files to database"
     }
+
+
+# -- User invitation -----------------------------------------------------------
+
+class InviteRequest(BaseModel):
+    email: str
+    roles: List[str] = ["user"]
+    permissions: List[str] = []
+
+
+@router.post("/invite")
+async def create_invite(req: InviteRequest, request: Request):
+    """Generate a one-time invite link.  Admin only."""
+    _require_admin(request)
+    import time, uuid
+    tenant_id = pyjwt.decode(
+        request.headers.get("Authorization", "").removeprefix("Bearer ").strip(),
+        get_jwt_secret(), algorithms=["HS256"]
+    ).get("tenant_id", "default")
+    ttl_seconds = 72 * 3600  # 72-hour invite window
+    payload = {
+        "type":        "invite",
+        "email":       req.email,
+        "roles":       req.roles,
+        "permissions": req.permissions,
+        "tenant_id":   tenant_id,
+        "jti":         str(uuid.uuid4()),
+        "iat":         int(time.time()),
+        "exp":         int(time.time()) + ttl_seconds,
+    }
+    invite_token = pyjwt.encode(payload, get_jwt_secret(), algorithm="HS256")
+    invite_link  = f"/register?invite={invite_token}"
+    return {"invite_token": invite_token, "invite_link": invite_link}
+
+
+# -- Tenant branding -----------------------------------------------------------
+
+class BrandingRequest(BaseModel):
+    logo_data:     str = ""
+    primary_color: str = ""
+    app_name:      str = ""
+
+
+@router.get("/branding")
+async def get_branding(request: Request):
+    """Return current tenant branding settings."""
+    caller = _get_calling_user(request)
+    tenant_id = caller.get("tenant_id", "default") or "default"
+    from ..tenants import db_get_tenant_branding
+    return db_get_tenant_branding(tenant_id)
+
+
+@router.put("/branding")
+async def update_branding(req: BrandingRequest, request: Request):
+    """Update tenant branding (logo, primary colour, app name).  Admin only."""
+    _require_admin(request)
+    caller = _get_calling_user(request)
+    tenant_id = caller.get("tenant_id", "default") or "default"
+    if req.logo_data and len(req.logo_data) > 1_200_000:
+        raise HTTPException(status_code=400, detail="Logo image too large (max ~900 KB).")
+    from ..tenants import db_set_tenant_branding
+    db_set_tenant_branding(
+        tenant_id=tenant_id,
+        logo_data=req.logo_data,
+        primary_color=req.primary_color,
+        app_name=req.app_name,
+    )
+    return {"ok": True}
+
+
+# -- All-tenant sessions (admin view) -----------------------------------------
+
+@router.get("/sessions")
+async def list_all_sessions(request: Request):
+    """Return all active sessions for the tenant.  Admin only."""
+    _require_admin(request)
+    caller = _get_calling_user(request)
+    tenant_id = caller.get("tenant_id", "default") or "default"
+    from ..database import db_list_all_sessions
+    return db_list_all_sessions(tenant_id)
+
+
+@router.delete("/sessions/{jti}")
+async def admin_revoke_session(jti: str, request: Request):
+    """Revoke any session by JTI.  Admin only."""
+    _require_admin(request)
+    from ..database import db_revoke_session
+    revoked = db_revoke_session(jti)
+    if not revoked:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return {"ok": True}

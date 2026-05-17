@@ -29,6 +29,8 @@ from .logging_config import setup_logging, get_logger
 from .observability_middleware import ObservabilityMiddleware, setup_telemetry
 from .audit_log import AuditLogMiddleware, init_audit_log
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
+from .routes import folders as folders_routes
+from .routes import trash as trash_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes, training_routes
 from .routes import sso as sso_routes
@@ -146,7 +148,7 @@ app.state.limiter = limiter
 
 # Initialize Prometheus metrics
 try:
-    from prometheus_fastapi_instrumentator import Instrumentator
+    from prometheus_fastapi_instrumentator import Instrumentator  # type: ignore[import-untyped]
 
     Instrumentator().instrument(app).expose(app)
     logger.info("prometheus_metrics_enabled")
@@ -169,6 +171,8 @@ app.include_router(sso_routes.router)
 app.include_router(underwriting_routes.router, dependencies=[Depends(_require_auth)])
 app.include_router(llm_routes.router, dependencies=[Depends(_require_auth)])
 app.include_router(assistant_routes.router, dependencies=[Depends(_require_auth)])
+app.include_router(folders_routes.router,   dependencies=[Depends(_require_auth)])
+app.include_router(trash_routes.router,     dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():
@@ -275,7 +279,7 @@ async def startup_event():
             try:
                 job_id = db_enqueue_job(doc_id, doc.get("lang", "eng"))
                 # Enqueue with Celery instead of running in a thread
-                result = run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))
+                result = run_ocr_task.delay(doc_id, job_id, doc.get("lang", "eng"))  # type: ignore[attr-defined]
                 if isinstance(result, dict) and result.get("status") == "error":
                     err = result.get("error", "OCR recovery failed")
                     db_set_document_failed(doc_id, err)

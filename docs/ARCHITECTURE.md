@@ -1,7 +1,7 @@
 # OCR Engine - System Architecture Documentation
 
-**Version:** 2.0  
-**Last Updated:** May 14, 2026  
+**Version:** 3.0  
+**Last Updated:** May 17, 2026  
 **Document Type:** Technical Architecture Guide
 
 ---
@@ -28,7 +28,7 @@ The **OCR Engine** is a full-stack document processing platform built for enterp
 
 - **Architecture Pattern:** Microservices with containerized deployment
 - **Backend:** FastAPI (Python 3.11)
-- **Frontend:** React 18 with Redux state management
+- **Frontend:** React 19.2.0 with Redux state management, Ant Design v6
 - **Database:** PostgreSQL 16 (SQLite fallback for local dev)
 - **File Storage:** MinIO / S3-compatible object storage (boto3)
 - **Task Queue:** Celery 5 + Redis 7 (distributed async processing)
@@ -555,10 +555,14 @@ CREATE TABLE audit_log (
 client/src/
 ├── main.jsx                      # React entry point
 ├── app/
-│   ├── AppLayout.jsx            # Main layout with navigation
-│   └── router.jsx               # Route definitions
+│   ├── AppLayout.jsx            # Main layout — sidebar nav, FAB, theme, Amy
+│   ├── AppLayout.css
+│   └── router.jsx               # Route definitions + RBAC guard
 ├── components/
 │   ├── PermissionGate.jsx       # RBAC wrapper component
+│   ├── assistant/
+│   │   ├── AssistantPanel.jsx   # Ask Amy AI chat panel
+│   │   └── MessageList.jsx
 │   ├── common/
 │   │   ├── AuthHeader.jsx       # Header with user menu
 │   │   ├── OTPInput.jsx         # TOTP input
@@ -574,21 +578,36 @@ client/src/
 │           ├── TiffRenderer.jsx
 │           └── OfficeRenderer.jsx
 ├── pages/
-│   ├── dashboard/Dashboard.jsx
-│   ├── upload/Upload.jsx
-│   ├── documents/Documents.jsx
-│   ├── viewer/Viewer.jsx
-│   ├── schema-builder/SchemaBuilder.jsx
-│   ├── rule-builder/RuleBuilder.jsx
-│   ├── workflow-builder/WorkflowBuilder.jsx
-│   └── admin-panel/AdminPanel.jsx
+│   ├── login/Login.jsx                        # JWT login form
+│   ├── register/Register.jsx                  # First-run account creation
+│   ├── mfa-setup/MfaSetup.jsx                # TOTP QR code + confirmation
+│   ├── mfa-verify/MfaVerify.jsx              # TOTP code entry
+│   ├── sso-callback/SsoCallback.jsx          # OIDC callback handler
+│   ├── no-access/NoAccess.jsx                # 403 / permission denied
+│   ├── dashboard/Dashboard.jsx               # Analytics overview
+│   ├── upload/Upload.jsx                     # Drag-drop upload + queue
+│   ├── documents/
+│   │   ├── Documents.jsx                     # Document list + filter
+│   │   ├── FolderTree.jsx                    # Left sidebar folder tree
+│   │   └── Documents.css
+│   ├── viewer/Viewer.jsx                     # Full document viewer
+│   ├── schema-builder/SchemaBuilder.jsx      # JSONSchema field editor
+│   ├── rule-builder/RuleBuilder.jsx          # Visual rule condition editor
+│   ├── workflow-builder/WorkflowBuilder.jsx  # Node/edge workflow canvas
+│   ├── training/Training.jsx                 # ML model training pipeline
+│   ├── accuracy-dashboard/AccuracyDashboard.jsx  # ML accuracy & labelling
+│   ├── llm-settings/LLMSettings.jsx         # OCR language + AI config
+│   └── admin-panel/AdminPanel.jsx            # User/tenant/RBAC admin
 ├── contexts/
 │   ├── AuthContext.jsx          # Authentication state
+│   ├── AssistantContext.jsx     # Ask Amy state
 │   ├── RBACContext.jsx          # Role-based permissions
 │   └── ThemeContext.jsx         # Theme (light/dark)
 ├── services/
 │   ├── authService.js
 │   ├── documentService.js
+│   ├── folderService.js         # Folder CRUD + tree builder
+│   ├── trashService.js          # Recycle bin — restore / permanent delete
 │   └── adminService.js
 ├── store/
 │   ├── index.js                 # Redux store
@@ -642,6 +661,83 @@ client/src/
 ```
 
 ### Routing Architecture
+
+**Page Flow Diagram:**
+
+```
+                      ┌─────────────────────────────────────────┐
+                      │           First-Run / Auth Flow          │
+                      └─────────────────────────────────────────┘
+
+  [No Users in DB]          [Returning User]         [SSO Provider]
+        │                         │                         │
+        ▼                         ▼                         ▼
+  ┌──────────┐             ┌──────────┐             ┌─────────────┐
+  │ Register │             │  Login   │             │ /sso-callback│
+  │ /register│             │  /login  │             │ (OIDC code) │
+  └────┬─────┘             └────┬─────┘             └──────┬──────┘
+       │ Create account         │ Password OK               │
+       ▼                        ▼                           │
+                         ┌─────────────┐                   │
+                         │  MFA Check  │                   │
+                         └──────┬──────┘                   │
+                    ┌───────────┼───────────┐              │
+                    ▼           ▼           ▼              │
+             ┌───────────┐ ┌────────┐ ┌────────┐          │
+             │ MFA Setup │ │  MFA   │ │  Skip  │          │
+             │/mfa-setup │ │Verify  │ │(if off)│          │
+             └─────┬─────┘ │/mfa-   │ └───┬────┘          │
+                   │       │verify  │     │               │
+                   └───────┴────────┴─────┴───────────────┘
+                                    │
+                                    ▼
+              ┌─────────────────────────────────────────────┐
+              │              AppLayout (authenticated)       │
+              │                                             │
+              │  Sidebar nav (collapsed: icon+label below)  │
+              │  FAB: Activity, Theme, Ask Amy              │
+              │  Breadcrumb bar                             │
+              └────────────────────┬────────────────────────┘
+                                   │ Routes (RBAC-gated)
+       ┌───────────────────────────┼────────────────────────────┐
+       │           │           │           │          │          │
+       ▼           ▼           ▼           ▼          ▼          ▼
+ ┌──────────┐ ┌────────┐ ┌──────────┐ ┌──────┐ ┌────────┐ ┌────────┐
+ │Dashboard │ │Upload  │ │Documents │ │Viewer│ │Schemas │ │ Rules  │
+ │    /     │ │/upload │ │/documents│ │/view │ │/schemas│ │/rules  │
+ └──────────┘ └───┬────┘ └────┬─────┘ │ /:id │ └────────┘ └────────┘
+                  │           │       └──────┘
+                  │           │  Left sidebar:
+                  │           │  ┌─────────────────┐
+                  │           │  │ FolderTree      │
+                  │           │  │ ├─ All Docs     │
+                  │           │  │ ├─ Unclassified │
+                  │           │  │ ├─ By Type      │
+                  │           │  │ ├─ My Folders   │
+                  │           │  │ │   └─ (nested) │
+                  │           │  │ └─ Recycle Bin  │
+                  │           │  └─────────────────┘
+                  │
+                  └── Upload queue tracked in Redux
+                      Status polling → /viewer/:id on complete
+
+       ┌───────────────┬─────────────────┬───────────────┐
+       ▼               ▼                 ▼               ▼
+ ┌──────────┐   ┌──────────────┐  ┌──────────┐  ┌──────────────┐
+ │Workflows │   │ Rule Engine  │  │Training  │  │  ML Accuracy │
+ │/workflows│   │  /rules      │  │/training │  │  /accuracy   │
+ └──────────┘   └──────────────┘  └──────────┘  └──────────────┘
+
+       ┌──────────────────────┬──────────────────────┐
+       ▼                      ▼                      ▼
+ ┌──────────────┐    ┌───────────────────┐   ┌──────────┐
+ │ LLM Settings │    │   Admin Panel     │   │No Access │
+ │/llm-settings │    │  /admin (admin    │   │/no-access│
+ │ OCR lang,    │    │  role required)   │   │  (403)   │
+ │ AI config    │    │  Users/Tenants/   │   └──────────┘
+ └──────────────┘    │  RBAC/Audit log   │
+                     └───────────────────┘
+```
 
 **Protected Routes:**
 ```javascript

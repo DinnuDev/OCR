@@ -29,6 +29,8 @@ import {
   QuestionCircleOutlined,
   ReloadOutlined,
   RobotOutlined,
+  HistoryOutlined,
+  SearchOutlined,
   SettingOutlined,
   SyncOutlined,
   TeamOutlined,
@@ -57,6 +59,7 @@ import {
   getUserPreferences,
   setUserPreferences,
   updateMyProfile,
+  getTenantBranding,
 } from "../services/authService";
 import SingularitySVG from "../assets/singularity.jsx";
 import "./AppLayout.css";
@@ -255,6 +258,19 @@ const ROUTE_ICONS = {
   DeploymentUnitOutlined: <DeploymentUnitOutlined />,
   ExperimentOutlined:   <ExperimentOutlined />,
   SettingOutlined:      <SettingOutlined />,
+};
+
+const ROUTE_TOOLTIPS = {
+  "/":          "Overview & analytics",
+  "/upload":    "Upload new documents",
+  "/documents": "Browse & manage documents",
+  "/schemas":   "Define extraction schemas",
+  "/rules":     "Configure business rules",
+  "/workflows": "Automate document workflows",
+  "/training":  "Train & improve AI models",
+  "/admin":     "System administration",
+  "/settings":  "System configuration",
+  "/accuracy":  "ML accuracy metrics",
 };
 
 // Static fallback — replaced by dynamic build from RBAC in AppLayout component
@@ -680,8 +696,22 @@ function FloatingActions() {
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const v = localStorage.getItem("ocr-sidebar-collapsed");
+      return v !== null ? v === "true" : true;
+    } catch { return true; }
+  });
   const [profileOpen, setProfileOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [searchHistory, setSearchHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("ocr-search-history") || "[]"); } catch { return []; }
+  });
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const searchInputRef = useRef(null);
+  const searchDocCacheRef = useRef(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
@@ -690,32 +720,93 @@ export default function AppLayout() {
   const { isDark, setTheme } = useTheme();
   const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
+  const [tenantBranding, setTenantBranding] = useState({ logo_data: "", primary_color: "", app_name: "" });
+
+  useEffect(() => {
+    if (!token) return;
+    getTenantBranding(token)
+      .then((b) => {
+        setTenantBranding(b);
+        if (b.app_name) document.title = b.app_name;
+        if (b.primary_color) {
+          document.documentElement.style.setProperty("--color-primary", b.primary_color);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
   // Build sidebar menu items dynamically from RBAC-allowed routes
-  const menuItems =
+  const menuItems = (
     allowedRoutes.length > 0
       ? allowedRoutes.map((r) => ({
           key: r.path,
           icon: ROUTE_ICONS[r.icon] ?? <FileTextOutlined />,
           label: r.label,
         }))
-      : _staticMenuItems; // fallback while routes are loading
+      : _staticMenuItems // fallback while routes are loading
+  ).map((item) => ({ ...item, title: collapsed ? (ROUTE_TOOLTIPS[item.key] ?? item.label) : undefined }));
 
   useEffect(() => {
     if (!token) return;
     getUserPreferences(token)
       .then((prefs) => {
         if (prefs?.theme) setTheme(prefs.theme === "dark");
-        if (prefs?.sidebar_collapsed !== undefined) setCollapsed(prefs.sidebar_collapsed);
+        if (prefs?.sidebar_collapsed !== undefined) {
+          setCollapsed(prefs.sidebar_collapsed);
+          try { localStorage.setItem("ocr-sidebar-collapsed", String(prefs.sidebar_collapsed)); } catch { /* ignore */ }
+        }
       })
       .catch(() => {});
-
   }, [token, setTheme]);
 
   const saveCollapsed = useCallback((next) => {
     setCollapsed(next);
+    try { localStorage.setItem("ocr-sidebar-collapsed", String(next)); } catch { /* ignore */ }
     if (!token) return;
     setUserPreferences(token, { sidebar_collapsed: next }).catch(() => {});
   }, [token]);
+
+  const saveSearchHistory = useCallback((term) => {
+    setSearchHistory((prev) => {
+      const updated = [term, ...prev.filter((s) => s !== term)].slice(0, 8);
+      try { localStorage.setItem("ocr-search-history", JSON.stringify(updated)); } catch { /* ignore */ }
+      return updated;
+    });
+  }, []);
+
+  const closeSearchPalette = useCallback(() => {
+    setSearchPaletteOpen(false);
+    setGlobalSearch("");
+    setSearchSuggestions([]);
+  }, []);
+
+  const buildSuggestions = useCallback((val) => {
+    if (!val.trim()) {
+      setSearchSuggestions(searchHistory.map((h) => ({ value: h, type: "history" })));
+      return;
+    }
+    const q = val.toLowerCase();
+    const docs = (searchDocCacheRef.current || [])
+      .filter((name) => name.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((name) => ({ value: name, type: "document" }));
+    setSearchSuggestions(docs);
+  }, [searchHistory]);
+
+  const handleSearchChange = useCallback((val) => {
+    setGlobalSearch(val ?? "");
+    buildSuggestions(val ?? "");
+  }, [buildSuggestions]);
+
+  const handleSearch = useCallback((term) => {
+    const t = (term || "").trim();
+    if (!t) return;
+    saveSearchHistory(t);
+    navigate(`/documents?q=${encodeURIComponent(t)}`);
+    setSearchPaletteOpen(false);
+    setGlobalSearch("");
+    setSearchSuggestions([]);
+  }, [saveSearchHistory, navigate]);
 
   useEffect(() => {
     const fetchHealth = async () => {
@@ -725,6 +816,13 @@ export default function AppLayout() {
     fetchHealth();
     const interval = setInterval(fetchHealth, 60000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Populate document name cache for search suggestions (lazy, once)
+  useEffect(() => {
+    getDocuments()
+      .then((docs) => { searchDocCacheRef.current = docs.map((d) => d.name); })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -738,6 +836,11 @@ export default function AppLayout() {
       } else if (e.ctrlKey && e.key === "d") {
         e.preventDefault();
         navigate("/documents");
+      } else if (e.ctrlKey && e.key === "k") {
+        e.preventDefault();
+        setSearchPaletteOpen(true);
+      } else if (e.key === "?") {
+        setShortcutsOpen(true);
       }
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -799,7 +902,11 @@ export default function AppLayout() {
       <Sider
         collapsible
         collapsed={collapsed}
-        onCollapse={saveCollapsed}
+        onCollapse={(next, type) => {
+          // 'responsive' fires automatically from Ant Design's breakpoint evaluation —
+          // ignore it so it never overwrites the user's saved preference.
+          if (type !== 'responsive') saveCollapsed(next);
+        }}
         className="app-sider"
         theme={isDark ? "dark" : "light"}
         width={220}
@@ -807,7 +914,7 @@ export default function AppLayout() {
         collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
           setIsMobile(broken);
-          if (broken) saveCollapsed(true);
+          if (broken) setCollapsed(true); // collapse visually on mobile, but don't save to DB/localStorage
         }}
       >
 
@@ -951,12 +1058,31 @@ export default function AppLayout() {
           </div>
 
           <div className="app-header-logo">
-            <SingularitySVG
-              className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
-            />
+            {tenantBranding.logo_data ? (
+              <img
+                src={tenantBranding.logo_data}
+                alt={tenantBranding.app_name || "Logo"}
+                style={{ maxHeight: 36, maxWidth: 160, objectFit: "contain" }}
+                onError={(e) => { e.target.style.display = "none"; }}
+              />
+            ) : (
+              <SingularitySVG
+                className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
+              />
+            )}
           </div>
 
           <div className="u-ui">
+            {!isMobile && (
+              <Tooltip title="Search documents (Ctrl+K)">
+                <Button
+                  type="text"
+                  icon={<SearchOutlined />}
+                  className="app-header-icon-btn"
+                  onClick={() => setSearchPaletteOpen(true)}
+                />
+              </Tooltip>
+            )}
             {!isMobile && (
               <Tooltip
                 title={
@@ -976,6 +1102,7 @@ export default function AppLayout() {
                   type="text"
                   icon={<QuestionCircleOutlined />}
                   className="app-header-icon-btn"
+                  onClick={() => setShortcutsOpen(true)}
                 />
               </Tooltip>
             )}
@@ -1001,6 +1128,144 @@ export default function AppLayout() {
       token={token}
       refreshUser={refreshUser}
     />
+    <Modal
+      open={searchPaletteOpen}
+      onCancel={closeSearchPalette}
+      footer={null}
+      title={null}
+      closable={false}
+      destroyOnClose
+      width={560}
+      style={{ top: 100 }}
+      className="search-palette-modal"
+      styles={{ body: { padding: 0 } }}
+      maskClosable
+      afterOpenChange={(open) => { if (open) searchInputRef.current?.focus(); }}
+    >
+      <div className="search-palette">
+        <div className="search-palette-input-row">
+          <SearchOutlined className="search-palette-search-icon" />
+          <input
+            ref={searchInputRef}
+            className="search-palette-native-input"
+            placeholder="Search documents…"
+            value={globalSearch}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSearch(globalSearch);
+              if (e.key === "Escape") closeSearchPalette();
+            }}
+          />
+          {globalSearch ? (
+            <button
+              className="search-palette-clear-btn"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setGlobalSearch("");
+                setSearchSuggestions([]);
+                searchInputRef.current?.focus();
+              }}
+            >
+              <CloseCircleOutlined />
+            </button>
+          ) : (
+            <kbd className="search-palette-esc-hint">Esc</kbd>
+          )}
+        </div>
+
+        {searchSuggestions.length > 0 && (
+          <div className="search-palette-results">
+            {searchSuggestions.some((s) => s.type === "history") && (
+              <>
+                <div className="search-palette-section-header">
+                  <span>Recent searches</span>
+                  <button
+                    className="search-palette-clear-history"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setSearchHistory([]);
+                      setSearchSuggestions([]);
+                      try { localStorage.removeItem("ocr-search-history"); } catch { /* ignore */ }
+                      searchInputRef.current?.focus();
+                    }}
+                  >
+                    Clear all
+                  </button>
+                </div>
+                {searchSuggestions.filter((s) => s.type === "history").map((item) => (
+                  <button
+                    key={item.value}
+                    className="search-palette-item"
+                    onMouseDown={(e) => { e.preventDefault(); handleSearch(item.value); }}
+                  >
+                    <HistoryOutlined className="search-palette-item-icon" />
+                    <span className="search-palette-item-text">{item.value}</span>
+                    <span className="search-palette-item-enter">↵</span>
+                  </button>
+                ))}
+              </>
+            )}
+            {searchSuggestions.some((s) => s.type === "document") && (
+              <>
+                <div className="search-palette-section-header">
+                  <span>Documents</span>
+                </div>
+                {searchSuggestions.filter((s) => s.type === "document").map((item) => (
+                  <button
+                    key={item.value}
+                    className="search-palette-item"
+                    onMouseDown={(e) => { e.preventDefault(); handleSearch(item.value); }}
+                  >
+                    <FileTextOutlined className="search-palette-item-icon" />
+                    <span className="search-palette-item-text">{item.value}</span>
+                    <span className="search-palette-item-enter">↵</span>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
+        {!globalSearch && searchSuggestions.length === 0 && (
+          <div className="search-palette-empty">
+            Type to search, or press <kbd>↵</kbd> to browse all documents
+          </div>
+        )}
+
+        <div className="search-palette-footer">
+          <span><kbd>↵</kbd> search</span>
+          <span><kbd>↑↓</kbd> navigate</span>
+          <span><kbd>Esc</kbd> close</span>
+        </div>
+      </div>
+    </Modal>
+    <Modal
+      open={shortcutsOpen}
+      onCancel={() => setShortcutsOpen(false)}
+      footer={null}
+      title="Keyboard Shortcuts"
+      width={400}
+    >
+      <table style={{ width: "100%", borderCollapse: "collapse", lineHeight: 2 }}>
+        <tbody>
+          {[
+            ["Ctrl+K", "Open search palette"],
+            ["Ctrl+U", "Go to Upload"],
+            ["Ctrl+D", "Go to Documents"],
+            ["?",      "Open this reference (outside inputs)"],
+            ["F2",     "Rename selected folder (Folder Tree)"],
+            ["Delete", "Delete selected folder (Folder Tree)"],
+          ].map(([key, desc]) => (
+            <tr key={key}>
+              <td style={{ paddingRight: 16, whiteSpace: "nowrap" }}>
+                <code style={{ fontSize: 12 }}>{key}</code>
+              </td>
+              <td style={{ color: "var(--ant-color-text-secondary, #666)", fontSize: 13 }}>{desc}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Modal>
   </>
   </AssistantProvider>
   );

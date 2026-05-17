@@ -31,6 +31,10 @@ from ..database import (
     db_delete_notifications,
     db_get_user_rbac,
     db_update_user_rbac,
+    db_list_user_sessions,
+    db_revoke_session,
+    db_record_session,
+    db_create_user_rbac,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -114,8 +118,23 @@ async def login(req: LoginRequest):
 
     # Per-user MFA flag (defaults to True for safety)
     if not user.get("mfa_enabled", True):
+        access_token = create_access_token(req.username, tenant_id)
+        try:
+            tok_payload = verify_token(access_token)
+            from datetime import datetime, timezone
+            exp_dt = datetime.fromtimestamp(tok_payload["exp"], tz=timezone.utc).isoformat()
+            db_record_session(
+                jti=tok_payload["jti"],
+                username=req.username,
+                tenant_id=tenant_id,
+                expires_at=exp_dt,
+                ip_address=request.client.host if request.client else "",
+                user_agent=request.headers.get("user-agent", ""),
+            )
+        except Exception:
+            pass
         return {
-            "access_token": create_access_token(req.username, tenant_id),
+            "access_token": access_token,
             "token_type": "bearer",
             "step": "done",
         }
@@ -174,7 +193,22 @@ async def mfa_confirm(req: MfaConfirmRequest):
     save_users(users)
     rbac = db_get_user_rbac(username) or {}
     tenant_id: str = rbac.get("tenant_id", "default") or "default"
-    return {"access_token": create_access_token(username, tenant_id), "token_type": "bearer"}
+    access_token = create_access_token(username, tenant_id)
+    try:
+        tok_payload = verify_token(access_token)
+        from datetime import datetime, timezone
+        exp_dt = datetime.fromtimestamp(tok_payload["exp"], tz=timezone.utc).isoformat()
+        db_record_session(
+            jti=tok_payload["jti"],
+            username=username,
+            tenant_id=tenant_id,
+            expires_at=exp_dt,
+            ip_address="",
+            user_agent="",
+        )
+    except Exception:
+        pass
+    return {"access_token": access_token, "token_type": "bearer"}
 
 @router.post("/mfa/validate")
 async def mfa_validate(req: MfaValidateRequest):
@@ -195,7 +229,22 @@ async def mfa_validate(req: MfaValidateRequest):
 
     rbac = db_get_user_rbac(username) or {}
     tenant_id: str = rbac.get("tenant_id", "default") or "default"
-    return {"access_token": create_access_token(username, tenant_id), "token_type": "bearer"}
+    access_token = create_access_token(username, tenant_id)
+    try:
+        tok_payload = verify_token(access_token)
+        from datetime import datetime, timezone
+        exp_dt = datetime.fromtimestamp(tok_payload["exp"], tz=timezone.utc).isoformat()
+        db_record_session(
+            jti=tok_payload["jti"],
+            username=username,
+            tenant_id=tenant_id,
+            expires_at=exp_dt,
+            ip_address="",
+            user_agent="",
+        )
+    except Exception:
+        pass
+    return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/me")
 async def me(request: Request):
@@ -327,3 +376,76 @@ async def dismiss_notifications(request: Request):
     db_mark_notifications_read(payload["sub"], tenant_id=tenant_id)   # mark all read first
     db_delete_notifications(payload["sub"], tenant_id=tenant_id)
     return {"ok": True}
+
+
+# -- Session management --------------------------------------------------------
+
+@router.get("/me/sessions")
+async def list_sessions(request: Request):
+    """Return all active (non-revoked, non-expired) sessions for the current user."""
+    payload = _bearer_token(request, "access")
+    sessions = db_list_user_sessions(payload["sub"])
+    current_jti = payload.get("jti", "")
+    for s in sessions:
+        s["is_current"] = (s["jti"] == current_jti)
+    return sessions
+
+
+@router.delete("/me/sessions/{jti}")
+async def revoke_session(jti: str, request: Request):
+    """Revoke a specific session by JTI."""
+    payload = _bearer_token(request, "access")
+    sessions = db_list_user_sessions(payload["sub"])
+    if not any(s["jti"] == jti for s in sessions):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    db_revoke_session(jti)
+    return {"ok": True}
+
+
+# -- User invitation -----------------------------------------------------------
+
+class AcceptInviteRequest(BaseModel):
+    invite_token: str
+    username: str
+    password: str
+    first_name: str = ""
+    last_name: str = ""
+
+
+@router.post("/accept-invite")
+async def accept_invite(req: AcceptInviteRequest):
+    """Register a new user account from a valid invite token."""
+    from ..auth import get_jwt_secret
+    import jwt as pyjwt_mod
+    try:
+        invite_payload = pyjwt_mod.decode(req.invite_token, get_jwt_secret(), algorithms=["HS256"])
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid or expired invite link.")
+    if invite_payload.get("type") != "invite":
+        raise HTTPException(status_code=400, detail="Token is not an invite token.")
+
+    if len(req.username.strip()) < 3:
+        raise HTTPException(status_code=400, detail="Username must be at least 3 characters.")
+    if len(req.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+
+    username = req.username.strip()
+    if get_user(username):
+        raise HTTPException(status_code=409, detail="Username already taken.")
+
+    roles = invite_payload.get("roles", ["user"])
+    permissions = invite_payload.get("permissions", [])
+    email = invite_payload.get("email", "")
+    tenant_id = invite_payload.get("tenant_id", "default")
+
+    db_create_user_rbac(
+        username=username,
+        password_hash=hash_password(req.password),
+        roles=roles,
+        permissions=permissions,
+        email=email,
+        first_name=req.first_name,
+        last_name=req.last_name,
+        tenant_id=tenant_id,
+    )
+    return {"message": "Account created. Please log in.", "username": username}

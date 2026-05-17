@@ -176,3 +176,87 @@ export async function updateSystemSettings(token, settings) {
     })
   );
 }
+
+// -- User invitation ---------------------------------------------------------
+
+export async function createInvite(token, { email, roles = ["user"], permissions = [] }) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/invite`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ email, roles, permissions }),
+    })
+  );
+}
+
+export async function acceptInvite({ invite_token, username, password, first_name = "", last_name = "" }) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/accept-invite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invite_token, username, password, first_name, last_name }),
+    })
+  );
+}
+
+// -- Session management ------------------------------------------------------
+
+export async function getActiveSessions(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/sessions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function revokeSession(token, jti) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/auth/me/sessions/${encodeURIComponent(jti)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function getAdminSessions(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/sessions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function adminRevokeSession(token, jti) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/sessions/${encodeURIComponent(jti)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+// -- Tenant branding ---------------------------------------------------------
+
+export async function getTenantBranding(token) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/branding`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+}
+
+export async function updateTenantBranding(token, { logo_data = "", primary_color = "", app_name = "" }) {
+  return _handleResponse(
+    await fetch(`${API_BASE}/admin/branding`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ logo_data, primary_color, app_name }),
+    })
+  );
+}

@@ -374,6 +374,35 @@ def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
         extra["rule_decisions"] = rule_decisions
         return worst_decision, extra
 
+    if node_type == "branch":
+        field    = node.get("field", "")
+        operator = node.get("operator", "equals")
+        value    = node.get("value", "")
+        actual   = data.get(field)
+        try:
+            if operator == "equals":
+                result = str(actual) == str(value)
+            elif operator == "not_equals":
+                result = str(actual) != str(value)
+            elif operator == "contains":
+                result = str(value).lower() in str(actual or "").lower()
+            elif operator == "gt":
+                result = float(actual or 0) > float(value)
+            elif operator == "gte":
+                result = float(actual or 0) >= float(value)
+            elif operator == "lt":
+                result = float(actual or 0) < float(value)
+            elif operator == "lte":
+                result = float(actual or 0) <= float(value)
+            else:
+                result = False
+        except (ValueError, TypeError):
+            result = False
+        extra["field"]         = field
+        extra["actual_value"]  = actual
+        extra["condition_met"] = result
+        return "true" if result else "false", extra
+
     raise ValueError(f"Unknown node type: {node_type!r}")
 
 

@@ -10,7 +10,9 @@ import {
   DeploymentUnitOutlined,
   EditOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   KeyOutlined,
+  LinkOutlined,
   LockOutlined,
   MailOutlined,
   PhoneOutlined,
@@ -42,6 +44,7 @@ import {
   Space,
   Switch,
   Table,
+  Tabs,
   Tag,
   Tooltip,
   Typography,
@@ -57,6 +60,13 @@ import {
   updateUser,
   syncFromFiles,
 } from "../../services/adminService.js";
+import {
+  createInvite,
+  getAdminSessions,
+  adminRevokeSession,
+  getTenantBranding,
+  updateTenantBranding,
+} from "../../services/authService.js";
 import { ADMIN } from "../../constants/labels.js";
 import "./AdminPanel.css";
 
@@ -505,6 +515,25 @@ export default function AdminPanel() {
   const [editTarget, setEditTarget] = useState(null);
   const [search, setSearch]         = useState("");
 
+  // Invite state
+  const [inviteOpen, setInviteOpen]       = useState(false);
+  const [inviteEmail, setInviteEmail]     = useState("");
+  const [inviteRoles, setInviteRoles]     = useState(["user"]);
+  const [inviteLink, setInviteLink]       = useState("");
+  const [inviting, setInviting]           = useState(false);
+
+  // Sessions state
+  const [sessionsOpen, setSessionsOpen]   = useState(false);
+  const [sessions, setSessions]           = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+
+  // Branding state
+  const [brandingOpen, setBrandingOpen]   = useState(false);
+  const [branding, setBranding]           = useState({ logo_data: "", primary_color: "", app_name: "" });
+  const [brandingSaving, setBrandingSaving] = useState(false);
+
+  const isAdmin = user?.roles?.includes("admin");
+
   async function load() {
     setLoading(true);
     try {
@@ -540,6 +569,64 @@ export default function AdminPanel() {
   }
 
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleSendInvite() {
+    if (!inviteEmail.trim()) { message.error("Email is required."); return; }
+    setInviting(true);
+    try {
+      const res = await createInvite(token, { email: inviteEmail.trim(), roles: inviteRoles });
+      const base = window.location.origin;
+      setInviteLink(`${base}${res.invite_link}`);
+      message.success("Invite link generated.");
+    } catch (err) {
+      message.error(err.message || "Failed to create invite.");
+    } finally {
+      setInviting(false);
+    }
+  }
+
+  async function loadSessions() {
+    setSessionsLoading(true);
+    try {
+      setSessions(await getAdminSessions(token));
+    } catch (err) {
+      message.error(err.message || "Failed to load sessions.");
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
+
+  async function handleRevokeSession(jti) {
+    try {
+      await adminRevokeSession(token, jti);
+      setSessions((prev) => prev.filter((s) => s.jti !== jti));
+      message.success("Session revoked.");
+    } catch (err) {
+      message.error(err.message || "Failed to revoke session.");
+    }
+  }
+
+  async function loadBranding() {
+    try {
+      const b = await getTenantBranding(token);
+      setBranding(b);
+    } catch {
+      // non-critical
+    }
+  }
+
+  async function handleSaveBranding() {
+    setBrandingSaving(true);
+    try {
+      await updateTenantBranding(token, branding);
+      message.success("Branding saved.");
+      setBrandingOpen(false);
+    } catch (err) {
+      message.error(err.message || "Failed to save branding.");
+    } finally {
+      setBrandingSaving(false);
+    }
+  }
 
   const filtered = useMemo(() => {
     if (!search.trim()) return users;
@@ -763,6 +850,27 @@ export default function AdminPanel() {
           <Button type="primary" icon={<UserAddOutlined />} onClick={openCreate}>
             {ADMIN.ADD_USER_BTN}
           </Button>
+          {isAdmin && (
+            <Tooltip title="Invite user by email link">
+              <Button icon={<MailOutlined />} onClick={() => { setInviteLink(""); setInviteEmail(""); setInviteOpen(true); }}>
+                Invite
+              </Button>
+            </Tooltip>
+          )}
+          {isAdmin && (
+            <Tooltip title="Active sessions">
+              <Button icon={<LockOutlined />} onClick={() => { loadSessions(); setSessionsOpen(true); }}>
+                Sessions
+              </Button>
+            </Tooltip>
+          )}
+          {isAdmin && (
+            <Tooltip title="Tenant branding">
+              <Button icon={<GlobalOutlined />} onClick={() => { loadBranding(); setBrandingOpen(true); }}>
+                Branding
+              </Button>
+            </Tooltip>
+          )}
           <Button icon={<ApiOutlined />} onClick={() => navigate("/settings/llm")}>
             LLM Settings
           </Button>
@@ -791,6 +899,149 @@ export default function AdminPanel() {
         currentUser={user?.username}
         isNew={!editTarget}
       />
+
+      {/* ── Invite User Modal ── */}
+      <Modal
+        title={<span><MailOutlined style={{ marginRight: 8 }} />Invite User</span>}
+        open={inviteOpen}
+        onCancel={() => setInviteOpen(false)}
+        footer={null}
+        width={480}
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={12}>
+          <Input
+            prefix={<MailOutlined />}
+            placeholder="Email address"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+          />
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 13 }}>Role</div>
+            <Space>
+              {["admin", "user"].map((r) => (
+                <Tag
+                  key={r}
+                  color={inviteRoles.includes(r) ? "blue" : "default"}
+                  style={{ cursor: "pointer", userSelect: "none" }}
+                  onClick={() =>
+                    setInviteRoles((prev) =>
+                      prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]
+                    )
+                  }
+                >
+                  {r}
+                </Tag>
+              ))}
+            </Space>
+          </div>
+          <Button type="primary" icon={<MailOutlined />} loading={inviting} onClick={handleSendInvite} block>
+            Generate Invite Link
+          </Button>
+          {inviteLink && (
+            <div>
+              <div style={{ marginBottom: 4, fontSize: 13 }}>Share this link:</div>
+              <Input.TextArea
+                value={inviteLink}
+                readOnly
+                rows={3}
+                style={{ fontSize: 12 }}
+              />
+              <Button
+                size="small"
+                icon={<LinkOutlined />}
+                style={{ marginTop: 6 }}
+                onClick={() => { navigator.clipboard.writeText(inviteLink); message.success("Copied!"); }}
+              >
+                Copy to clipboard
+              </Button>
+            </div>
+          )}
+        </Space>
+      </Modal>
+
+      {/* ── Active Sessions Modal ── */}
+      <Modal
+        title={<span><LockOutlined style={{ marginRight: 8 }} />Active Sessions</span>}
+        open={sessionsOpen}
+        onCancel={() => setSessionsOpen(false)}
+        footer={null}
+        width={800}
+      >
+        <Table
+          dataSource={sessions}
+          rowKey="jti"
+          loading={sessionsLoading}
+          size="small"
+          pagination={{ pageSize: 10 }}
+          columns={[
+            { title: "User",       dataIndex: "username",   key: "username",   width: 130 },
+            { title: "IP",         dataIndex: "ip_address", key: "ip_address", width: 120, render: (v) => v || "—" },
+            { title: "Created",    dataIndex: "created_at", key: "created_at", width: 170, render: (v) => v ? new Date(v).toLocaleString() : "—" },
+            { title: "Last Seen",  dataIndex: "last_seen",  key: "last_seen",  width: 170, render: (v) => v ? new Date(v).toLocaleString() : "—" },
+            { title: "User Agent", dataIndex: "user_agent", key: "user_agent", render: (v) => <Text style={{ fontSize: 11 }}>{v || "—"}</Text> },
+            {
+              title: "Action", key: "action", width: 90,
+              render: (_, row) => (
+                <Popconfirm title="Revoke this session?" onConfirm={() => handleRevokeSession(row.jti)}>
+                  <Button size="small" danger icon={<DeleteOutlined />}>Revoke</Button>
+                </Popconfirm>
+              ),
+            },
+          ]}
+        />
+      </Modal>
+
+      {/* ── Tenant Branding Modal ── */}
+      <Modal
+        title={<span><GlobalOutlined style={{ marginRight: 8 }} />Tenant Branding</span>}
+        open={brandingOpen}
+        onCancel={() => setBrandingOpen(false)}
+        onOk={handleSaveBranding}
+        okText="Save"
+        confirmLoading={brandingSaving}
+        width={480}
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={16}>
+          <div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>App Name</div>
+            <Input
+              value={branding.app_name}
+              onChange={(e) => setBranding((b) => ({ ...b, app_name: e.target.value }))}
+              placeholder="e.g. My OCR Platform"
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>Primary Color</div>
+            <Input
+              value={branding.primary_color}
+              onChange={(e) => setBranding((b) => ({ ...b, primary_color: e.target.value }))}
+              placeholder="#1677ff"
+              prefix={
+                branding.primary_color ? (
+                  <span style={{ display: "inline-block", width: 16, height: 16, borderRadius: 3, background: branding.primary_color, border: "1px solid #d9d9d9" }} />
+                ) : null
+              }
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 6, fontWeight: 500 }}>Logo (base64 data URL)</div>
+            <Input.TextArea
+              value={branding.logo_data}
+              onChange={(e) => setBranding((b) => ({ ...b, logo_data: e.target.value }))}
+              rows={3}
+              placeholder="data:image/png;base64,..."
+            />
+            {branding.logo_data && (
+              <img
+                src={branding.logo_data}
+                alt="Logo preview"
+                style={{ marginTop: 8, maxHeight: 60, maxWidth: 200, objectFit: "contain", border: "1px solid #eee", borderRadius: 4, padding: 4 }}
+                onError={(e) => { e.target.style.display = "none"; }}
+              />
+            )}
+          </div>
+        </Space>
+      </Modal>
     </div>
   );
 }

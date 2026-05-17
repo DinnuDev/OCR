@@ -13,6 +13,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
 from fastapi.responses import Response
@@ -28,6 +30,7 @@ from ..database import (
     db_get_file_data,
     db_insert_document,
     db_list_documents,
+    db_soft_delete_document,
     db_update_document,
     get_db,
 )
@@ -45,6 +48,7 @@ async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     process_ocr: bool = Query(True),
+    folder_id: Optional[str] = Query(None),
     tenant_id: str = Depends(require_tenant_id),
 ):
     """
@@ -62,7 +66,7 @@ async def upload_file(
     Returns:
         JSON response with document metadata and processing status
     """
-    ext = Path(file.filename).suffix.lower()
+    ext = Path(file.filename or "").suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -86,7 +90,7 @@ async def upload_file(
 
     db_insert_document(
         file_id,
-        file.filename,
+        file.filename or "",
         ext.lstrip("."),
         SUPPORTED_EXTENSIONS[ext],
         file_size,
@@ -99,6 +103,10 @@ async def upload_file(
     )
     if storage_key:
         db_update_document(file_id, storage_key=storage_key)
+
+    # Assign to folder if provided
+    if folder_id:
+        db_update_document(file_id, folder_id=folder_id)
 
     # Enqueue OCR task with Celery if requested
     if process_ocr:
@@ -113,7 +121,7 @@ async def upload_file(
             ocr_lang = "eng"
         job_id = db_enqueue_job(file_id, ocr_lang)
         # Send task to Celery (returns immediately)
-        run_ocr_task.delay(file_id, job_id, ocr_lang)
+        run_ocr_task.delay(file_id, job_id, ocr_lang)  # type: ignore[attr-defined]
 
     return {
         "id": file_id,
@@ -129,10 +137,11 @@ async def upload_file(
 @limiter.limit("100/minute")
 async def list_documents(
     request: Request,
+    folder_id: Optional[str] = Query(None, description="Filter by folder (use 'unclassified' for root-only docs)"),
     tenant_id: str = Depends(require_tenant_id),
 ):
     """Return all uploaded documents with their metadata. Rate limited to 100/minute."""
-    docs = db_list_documents(tenant_id)
+    docs = db_list_documents(tenant_id, folder_filter=folder_id)
     return {"documents": docs, "total": len(docs)}
 
 
@@ -186,14 +195,12 @@ async def delete_document(
     doc_id: str,
     tenant_id: str = Depends(require_tenant_id),
 ):
-    """Delete a document and all its data from the database. Rate limited to 20/minute."""
+    """Move a document to the Recycle Bin (soft delete). Rate limited to 20/minute."""
     doc = db_get_document(doc_id, tenant_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
-    # Remove from object store if stored there.
-    delete_document_object(doc.get("storage_key") or "")
-    db_delete_document(doc_id, tenant_id)
-    return {"message": "Document deleted successfully"}
+    db_soft_delete_document(doc_id, tenant_id)
+    return {"message": "Document moved to recycle bin"}
 
 
 @router.get("/documents/{doc_id}/versions")

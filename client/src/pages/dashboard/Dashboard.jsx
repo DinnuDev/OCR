@@ -91,7 +91,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [healthStatus, setHealthStatus] = useState(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [lastRefreshed, setLastRefreshed] = useState(null);
+
   const [customizeModalOpen, setCustomizeModalOpen] = useState(false);
   const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
   const [_widgetsLoaded, setWidgetsLoaded] = useState(false);
@@ -134,7 +134,6 @@ export default function Dashboard() {
       setStats(statsData);
       setRecentDocs(recentData);
       setHealthStatus(health);
-      setLastRefreshed(new Date());
     } catch {
       setHealthStatus({ status: "offline", tesseract: { installed: false } });
     } finally {
@@ -144,8 +143,6 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
   }, [loadData]);
 
   const isOnline = healthStatus?.status === "healthy";
@@ -284,10 +281,9 @@ export default function Dashboard() {
                 ? "Start by uploading your first document for OCR processing."
                 : `${stats.total} document${stats.total !== 1 ? "s" : ""} in library\u00a0\u00b7\u00a0${stats.processed} processed\u00a0\u00b7\u00a0${stats.pending > 0 ? `${stats.pending} pending` : "All caught up"}`}
             </p>
-            {lastRefreshed && (
+            {stats.failed > 0 && (
               <p className="dash-hero-meta">
-                Updated {dayjs(lastRefreshed).fromNow()}
-                {stats.failed > 0 && <span className="dash-hero-failed-badge"><ExclamationCircleOutlined /> {stats.failed} failed</span>}
+                <span className="dash-hero-failed-badge"><ExclamationCircleOutlined /> {stats.failed} failed</span>
               </p>
             )}
           </div>
@@ -577,6 +573,35 @@ export default function Dashboard() {
                           <Text strong>{stats.total}</Text>
                         </div>
                       </div>
+                      {stats.last7Days?.length === 7 && (() => {
+                        const max = Math.max(...stats.last7Days.map((d) => d.count), 1);
+                        return (
+                          <>
+                            <Divider style={{ margin: "10px 0" }} />
+                            <Text type="secondary" style={{ fontSize: 11 }}>Daily uploads — last 7 days</Text>
+                            <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 44, marginTop: 6 }}>
+                              {stats.last7Days.map((d, i) => (
+                                <Tooltip key={i} title={`${d.day}: ${d.count} doc${d.count !== 1 ? "s" : ""}`}>
+                                  <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center" }}>
+                                    <div style={{
+                                      width: "100%",
+                                      height: Math.max((d.count / max) * 36, d.count > 0 ? 4 : 2),
+                                      background: d.count > 0 ? "#1677ff" : "var(--ant-color-border, #d9d9d9)",
+                                      borderRadius: 3,
+                                      transition: "height 0.4s ease",
+                                    }} />
+                                  </div>
+                                </Tooltip>
+                              ))}
+                            </div>
+                            <div style={{ display: "flex", gap: 3, marginTop: 3 }}>
+                              {stats.last7Days.map((d, i) => (
+                                <Text key={i} type="secondary" style={{ flex: 1, fontSize: 9, textAlign: "center", minWidth: 0 }}>{d.day}</Text>
+                              ))}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   )}
                 </Card>

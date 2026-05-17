@@ -30,6 +30,7 @@ import os
 import secrets
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -94,11 +95,12 @@ def verify_password(plain: str, hashed: str) -> bool:
     except Exception:
         return False
 
-def _make_token(username: str, token_type: str, ttl: int, tenant_id: str = "default") -> str:
+def _make_token(username: str, token_type: str, ttl: int, tenant_id: str = "default", jti: str | None = None) -> str:
     payload = {
         "sub":       username,
         "type":      token_type,
         "tenant_id": tenant_id,
+        "jti":       jti or str(uuid.uuid4()),
         "iat": int(time.time()),
         "exp": int(time.time()) + ttl,
     }
