@@ -8,6 +8,7 @@ import {
   InboxOutlined,
   MoreOutlined,
   PlusOutlined,
+  RestOutlined,
   TagsOutlined,
 } from "@ant-design/icons";
 import {
@@ -18,19 +19,28 @@ import {
   Input,
   message,
   Modal,
+  Popconfirm,
   Space,
+  Spin,
+  Tag,
   Tree,
   Typography,
 } from "antd";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   buildFolderTree,
   createFolder,
   deleteFolder,
-  getFolders,
-  moveFolder,
   updateFolder,
 } from "../../services/folderService";
+import {
+  emptyTrash,
+  getTrashItems,
+  permanentDeleteDocument,
+  permanentDeleteFolder,
+  restoreDocument,
+  restoreFolder,
+} from "../../services/trashService";
 
 const { Text } = Typography;
 
@@ -90,11 +100,10 @@ function FolderLabel({ folder, onAction }) {
   ];
 
   return (
-    <Space
-      size={4}
-      style={{ width: "100%", justifyContent: "space-between", paddingRight: 4 }}
+    <div
+      style={{ display: "flex", alignItems: "center", width: "100%", gap: 4, paddingRight: 2 }}
     >
-      <Text ellipsis style={{ maxWidth: 160, fontSize: 13 }}>{folder.name}</Text>
+      <Text ellipsis style={{ flex: 1, minWidth: 0, fontSize: 13 }}>{folder.name}</Text>
       <Dropdown menu={{ items: menuItems }} trigger={["click"]} onClick={(e) => e.stopPropagation()}>
         <Button
           type="text"
@@ -104,7 +113,7 @@ function FolderLabel({ folder, onAction }) {
           onClick={(e) => e.stopPropagation()}
         />
       </Dropdown>
-    </Space>
+    </div>
   );
 }
 
@@ -114,7 +123,7 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
 
   useEffect(() => {
     if (open) {
-      form.setFieldsValue(initialValues ?? { name: "", color: "#1677ff" });
+      form.setFieldsValue(initialValues ?? { name: "", color: "#0" });
     }
   }, [open, initialValues, form]);
 
@@ -149,26 +158,83 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts = {} }) {
-  const [folders, setFolders]                 = useState([]);
+export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts = {}, folders = [], onFoldersChange, onDocumentsChange }) {
   const [expandedKeys, setExpandedKeys]       = useState([]);
   const [modalState, setModalState]           = useState({ open: false, mode: null, folder: null });
   const [modalLoading, setModalLoading]       = useState(false);
   const [deleteTarget, setDeleteTarget]       = useState(null);
   const [deleteLoading, setDeleteLoading]     = useState(false);
 
-  const loadFolders = useCallback(async () => {
+  // ── Recycle Bin ──────────────────────────────────────────────────
+  const [binOpen, setBinOpen]                 = useState(false);
+  const [trashItems, setTrashItems]           = useState({ folders: [], documents: [] });
+  const [trashLoading, setTrashLoading]       = useState(false);
+
+  const loadTrash = useCallback(async () => {
+    setTrashLoading(true);
     try {
-      const flat = await getFolders();
-      setFolders(flat);
+      const data = await getTrashItems();
+      setTrashItems({ folders: data.folders ?? [], documents: data.documents ?? [] });
     } catch {
-      // silently fail — tree just stays empty
+      // silent
+    } finally {
+      setTrashLoading(false);
     }
   }, []);
 
-  useEffect(() => { loadFolders(); }, [loadFolders]);
+  // Load on mount and whenever the folder list changes (a delete just happened)
+  useEffect(() => { loadTrash(); }, [loadTrash, folders]);
 
-  // ── Tree data ───────────────────────────────────────────────────────────────
+  const trashTotal = trashItems.folders.length + trashItems.documents.length;
+
+  // Auto-open bin when it has items
+  useEffect(() => { if (trashTotal > 0) setBinOpen(true); }, [trashTotal]);
+
+  const handleBinRestoreFolder = async (folder) => {
+    try {
+      await restoreFolder(folder.id);
+      message.success(`“${folder.name}” restored`);
+      onFoldersChange?.();
+      loadTrash();
+    } catch (err) { message.error(err.message || "Restore failed"); }
+  };
+
+  const handleBinDeleteFolder = async (folder) => {
+    try {
+      await permanentDeleteFolder(folder.id);
+      message.success("Deleted permanently");
+      onFoldersChange?.();
+      loadTrash();
+    } catch (err) { message.error(err.message || "Delete failed"); }
+  };
+
+  const handleBinRestoreDoc = async (doc) => {
+    try {
+      await restoreDocument(doc.id);
+      message.success(`“${doc.name}” restored`);
+      onDocumentsChange?.();
+      loadTrash();
+    } catch (err) { message.error(err.message || "Restore failed"); }
+  };
+
+  const handleBinDeleteDoc = async (doc) => {
+    try {
+      await permanentDeleteDocument(doc.id);
+      message.success("Deleted permanently");
+      onDocumentsChange?.();
+      loadTrash();
+    } catch (err) { message.error(err.message || "Delete failed"); }
+  };
+
+  const handleEmptyBin = async () => {
+    try {
+      await emptyTrash();
+      message.info("Recycle bin emptied");
+      onFoldersChange?.();
+      onDocumentsChange?.();
+      loadTrash();
+    } catch (err) { message.error(err.message || "Failed to empty trash"); }
+  };
   const handleAction = useCallback((action, folder) => {
     if (action === "rename") {
       setModalState({ open: true, mode: "rename", folder });
@@ -263,21 +329,52 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
     : [NODE_ALL];
 
   // ── Modal handlers ──────────────────────────────────────────────────────────
+  // ── Duplicate-name guard ────────────────────────────────────────────────────
+  const _isDuplicate = (name, parentId, excludeId = null) => {
+    const lower = name.trim().toLowerCase();
+    return folders.some(
+      (f) =>
+        f.name.toLowerCase() === lower &&
+        (f.parent_id ?? null) === (parentId ?? null) &&
+        f.id !== excludeId,
+    );
+  };
+
   const handleModalOk = async (values) => {
+    const trimmedName = values.name?.trim() ?? "";
+
+    if (modalState.mode === "rename") {
+      const siblingParent = folders.find((f) => f.id === modalState.folder.id)?.parent_id ?? null;
+      if (_isDuplicate(trimmedName, siblingParent, modalState.folder.id)) {
+        message.warning(`A folder named "${trimmedName}" already exists here.`);
+        return;
+      }
+    } else if (modalState.mode === "new-sub") {
+      if (_isDuplicate(trimmedName, modalState.folder.id)) {
+        message.warning(`A sub-folder named "${trimmedName}" already exists here.`);
+        return;
+      }
+    } else if (modalState.mode === "new-root") {
+      if (_isDuplicate(trimmedName, null)) {
+        message.warning(`A folder named "${trimmedName}" already exists.`);
+        return;
+      }
+    }
+
     setModalLoading(true);
     try {
       if (modalState.mode === "rename") {
-        await updateFolder(modalState.folder.id, { name: values.name, color: values.color });
+        await updateFolder(modalState.folder.id, { name: trimmedName, color: values.color });
         message.success("Folder renamed");
       } else if (modalState.mode === "new-sub") {
-        await createFolder({ name: values.name, color: values.color, parent_id: modalState.folder.id });
+        await createFolder({ name: trimmedName, color: values.color, parent_id: modalState.folder.id });
         message.success("Sub-folder created");
       } else if (modalState.mode === "new-root") {
-        await createFolder({ name: values.name, color: values.color });
+        await createFolder({ name: trimmedName, color: values.color });
         message.success("Folder created");
       }
       setModalState({ open: false, mode: null, folder: null });
-      await loadFolders();
+      onFoldersChange?.();
     } catch (err) {
       message.error(err.message || "Operation failed");
     } finally {
@@ -290,13 +387,13 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
     setDeleteLoading(true);
     try {
       await deleteFolder(deleteTarget.id);
-      message.success("Folder deleted");
-      setDeleteTarget(null);
-      await loadFolders();
+      message.success("Folder moved to recycle bin");
       // If the deleted folder was selected, fall back to "all"
       if (selectedNode?.type === "folder" && selectedNode.id === deleteTarget.id) {
         onSelectNode({ type: "all" });
       }
+      setDeleteTarget(null);
+      onFoldersChange?.();
     } catch (err) {
       message.error(err.message || "Delete failed");
     } finally {
@@ -321,9 +418,73 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
         onExpand={setExpandedKeys}
         onSelect={handleSelect}
         showIcon
+        showLine={{ showLeafIcon: false }}
         blockNode
         className="folder-tree__tree"
       />
+
+      {/* ── Inline Recycle Bin ── */}
+      <div className="ft-bin-section">
+        <div className="ft-bin-head" onClick={() => setBinOpen((o) => !o)}>
+          <DeleteOutlined style={{ color: "#ff4d4f", fontSize: 12 }} />
+          <span className="ft-bin-head-title">Recycle Bin</span>
+          {trashTotal > 0 && <Tag className="ft-bin-count">{trashTotal}</Tag>}
+          <span className="ft-bin-chevron">{binOpen ? "▲" : "▼"}</span>
+        </div>
+        {binOpen && (
+          <div className="ft-bin-list">
+            <Spin spinning={trashLoading} size="small">
+              {trashTotal === 0 && !trashLoading ? (
+                <div className="ft-bin-empty">Empty</div>
+              ) : (
+                <>
+                  <div className="ft-bin-actions">
+                    <Button size="small" type="link" danger onClick={handleEmptyBin}>
+                      Empty bin
+                    </Button>
+                  </div>
+                  {trashItems.folders.map((f) => (
+                    <div key={f.id} className="ft-bin-item">
+                      <FolderOutlined style={{ color: f.color || "#1677ff", flexShrink: 0, fontSize: 12 }} />
+                      <span className="ft-bin-item-name" title={f.name}>{f.name}</span>
+                      <Space size={2}>
+                        <Button size="small" type="text" icon={<RestOutlined />} onClick={() => handleBinRestoreFolder(f)} title="Restore" />
+                        <Popconfirm
+                          title="Delete forever?"
+                          description="This cannot be undone."
+                          onConfirm={() => handleBinDeleteFolder(f)}
+                          okText="Delete forever"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button size="small" type="text" danger icon={<DeleteOutlined />} title="Delete forever" />
+                        </Popconfirm>
+                      </Space>
+                    </div>
+                  ))}
+                  {trashItems.documents.map((d) => (
+                    <div key={d.id} className="ft-bin-item">
+                      <FileOutlined style={{ color: "#8c8c8c", flexShrink: 0, fontSize: 12 }} />
+                      <span className="ft-bin-item-name" title={d.name}>{d.name}</span>
+                      <Space size={2}>
+                        <Button size="small" type="text" icon={<RestOutlined />} onClick={() => handleBinRestoreDoc(d)} title="Restore" />
+                        <Popconfirm
+                          title="Delete forever?"
+                          description="This cannot be undone."
+                          onConfirm={() => handleBinDeleteDoc(d)}
+                          okText="Delete forever"
+                          okButtonProps={{ danger: true }}
+                        >
+                          <Button size="small" type="text" danger icon={<DeleteOutlined />} title="Delete forever" />
+                        </Popconfirm>
+                      </Space>
+                    </div>
+                  ))}
+                </>
+              )}
+            </Spin>
+          </div>
+        )}
+      </div>
 
       {/* Create / Rename modal */}
       <FolderFormModal
@@ -337,16 +498,16 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
 
       {/* Delete confirmation */}
       <Modal
-        title="Delete Folder"
+        title="Move to Recycle Bin"
         open={!!deleteTarget}
         onOk={handleDelete}
         onCancel={() => setDeleteTarget(null)}
         okType="danger"
-        okText="Delete"
+        okText="Move to Trash"
         confirmLoading={deleteLoading}
       >
         <p>
-          Delete <strong>{deleteTarget?.name}</strong>? Documents inside will be moved to the parent folder (or root).
+          Move <strong>{deleteTarget?.name}</strong> and all its contents to the Recycle Bin?
         </p>
       </Modal>
     </div>

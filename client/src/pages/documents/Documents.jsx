@@ -153,8 +153,8 @@ export default function Documents() {
     try {
       const flat = await getFolders();
       setFolders(flat);
-    } catch {
-      // silent
+    } catch (err) {
+      console.error("Failed to load folders:", err);
     }
   }, []);
 
@@ -249,15 +249,15 @@ export default function Documents() {
 
   const handleDelete = (id) => {
     modal.confirm({
-      title:   "Delete Document",
-      content: "Are you sure you want to delete this document? This action cannot be undone.",
-      okText:  "Delete",
+      title:   "Move to Recycle Bin",
+      content: "Move this document to the Recycle Bin?",
+      okText:  "Move to Trash",
       okType:  "danger",
       onOk: async () => {
         try {
           await deleteDocument(id);
           loadDocuments();
-          message.success("Document deleted successfully");
+          message.success("Document moved to recycle bin");
         } catch (error) {
           message.error(error.message || "Failed to delete document");
         }
@@ -267,16 +267,16 @@ export default function Documents() {
 
   const handleBulkDelete = () => {
     modal.confirm({
-      title:   "Delete Selected Documents",
-      content: `Are you sure you want to delete ${selectedRows.length} documents?`,
-      okText:  "Delete",
+      title:   "Move to Recycle Bin",
+      content: `Move ${selectedRows.length} document(s) to the Recycle Bin?`,
+      okText:  "Move to Trash",
       okType:  "danger",
       onOk: async () => {
         try {
           await bulkDeleteDocuments(selectedRows);
           setSelectedRows([]);
           loadDocuments();
-          message.success("Documents deleted successfully");
+          message.success("Documents moved to recycle bin");
         } catch (error) {
           message.error(error.message || "Failed to delete documents");
         }
@@ -332,12 +332,15 @@ export default function Documents() {
         />
       ),
       onOk: async () => {
-        if (!inputVal.trim()) { message.warning("Folder name is required"); return; }
+        const trimmed = inputVal.trim();
+        if (!trimmed) { message.warning("Folder name is required"); return; }
+        const parentId = selectedNode.type === "folder" ? selectedNode.id : null;
+        const isDup = folders.some(
+          (f) => f.name.toLowerCase() === trimmed.toLowerCase() && (f.parent_id ?? null) === parentId,
+        );
+        if (isDup) { message.warning(`A folder named "${trimmed}" already exists here.`); return; }
         try {
-          await createFolder({
-            name: inputVal.trim(),
-            parent_id: selectedNode.type === "folder" ? selectedNode.id : null,
-          });
+          await createFolder({ name: trimmed, parent_id: parentId });
           message.success("Folder created");
           loadFolders();
         } catch (err) {
@@ -427,6 +430,9 @@ export default function Documents() {
             selectedNode={selectedNode}
             onSelectNode={setSelectedNode}
             docTypeCounts={docTypeCounts}
+            folders={folders}
+            onFoldersChange={loadFolders}
+            onDocumentsChange={loadDocuments}
           />
         </Sider>
 

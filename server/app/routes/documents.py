@@ -30,6 +30,7 @@ from ..database import (
     db_get_file_data,
     db_insert_document,
     db_list_documents,
+    db_soft_delete_document,
     db_update_document,
     get_db,
 )
@@ -194,14 +195,12 @@ async def delete_document(
     doc_id: str,
     tenant_id: str = Depends(require_tenant_id),
 ):
-    """Delete a document and all its data from the database. Rate limited to 20/minute."""
+    """Move a document to the Recycle Bin (soft delete). Rate limited to 20/minute."""
     doc = db_get_document(doc_id, tenant_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
-    # Remove from object store if stored there.
-    delete_document_object(doc.get("storage_key") or "")
-    db_delete_document(doc_id, tenant_id)
-    return {"message": "Document deleted successfully"}
+    db_soft_delete_document(doc_id, tenant_id)
+    return {"message": "Document moved to recycle bin"}
 
 
 @router.get("/documents/{doc_id}/versions")

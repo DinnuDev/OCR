@@ -129,27 +129,23 @@ export async function encryptedFetch(url, options = {}) {
 
   const response = await fetch(url, { ...options, headers });
 
-  if (!response.ok) {
-    return response;
-  }
-
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
-
     return response;
   }
 
   const data = await response.json();
 
-  if (!data.encrypted) {
-
-    return new Response(JSON.stringify(data), {
-      status: response.status,
-      headers: { "content-type": "application/json" },
-    });
+  // Decrypt the payload (works for both success and error responses).
+  let decrypted = data;
+  if (data && data.encrypted) {
+    try {
+      decrypted = await decryptEnvelope(data);
+    } catch {
+      decrypted = data; // fall back to raw if decryption fails
+    }
   }
 
-  const decrypted = await decryptEnvelope(data);
   return new Response(JSON.stringify(decrypted), {
     status: response.status,
     headers: { "content-type": "application/json" },

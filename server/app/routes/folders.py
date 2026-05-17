@@ -24,6 +24,7 @@ from ..database import (
     db_list_documents_in_folder_tree,
     db_list_folders,
     db_move_folder,
+    db_soft_delete_folder_tree,
     db_update_folder,
     db_get_folder_doc_count,
 )
@@ -96,6 +97,13 @@ async def create_folder(
         if not parent:
             raise HTTPException(status_code=404, detail="Parent folder not found")
 
+    # Prevent duplicate names within the same parent
+    siblings = db_list_folders(tenant_id)
+    name_lower = body.name.strip().lower()
+    for s in siblings:
+        if (s.get("parent_id") or None) == (body.parent_id or None) and s["name"].lower() == name_lower:
+            raise HTTPException(status_code=409, detail=f"A folder named \"{body.name}\" already exists here.")
+
     folder = db_create_folder(
         name=body.name,
         tenant_id=tenant_id,
@@ -136,17 +144,13 @@ async def delete_folder(
     folder_id: str,
     tenant_id: str = Depends(require_tenant_id),
 ):
-    """Delete a folder.
-
-    Documents that were directly in the deleted folder are moved to the
-    folder's parent (or root if there was no parent).
-    """
+    """Move a folder and all its contents to the Recycle Bin."""
     folder = db_get_folder(folder_id, tenant_id)
     if not folder:
         raise HTTPException(status_code=404, detail="Folder not found")
 
-    db_delete_folder(folder_id, tenant_id)
-    return {"message": "Folder deleted", "id": folder_id}
+    db_soft_delete_folder_tree(folder_id, tenant_id)
+    return {"message": "Folder moved to recycle bin", "id": folder_id}
 
 
 @router.post("/{folder_id}/move")
