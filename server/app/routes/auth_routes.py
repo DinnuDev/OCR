@@ -214,7 +214,7 @@ async def me(request: Request):
         "last_name":    rbac.get("last_name", ""),
         "email":        rbac.get("email", ""),
         "phone":        rbac.get("phone", ""),
-        "mfa_enabled":  bool(user.get("mfa_confirmed")),
+        "mfa_enabled":  user.get("mfa_enabled", True),
         "roles":        rbac.get("roles", ["user"]),
         "permissions":  rbac.get("permissions", []),
         "is_active":    rbac.get("is_active", True),

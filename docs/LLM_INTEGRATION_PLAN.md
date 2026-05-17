@@ -93,7 +93,7 @@ Request/response shapes:
   "provider": "ollama",
   "ollama_base_url": "http://localhost:11434",
   "ollama_model": "llama3.2",
-  "anthropic_api_key": "sk-ant-...",   // omit or "" to keep existing
+  "anthropic_api_key": "API Key",   // omit or "" to keep existing
   "anthropic_model": "claude-3-5-haiku-20241022",
   "fallback_threshold": 0.5,
   "confidence_score": 0.8,

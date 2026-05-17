@@ -70,6 +70,7 @@ class LLMConfigUpdate(BaseModel):
     confidence_score: float = 0.8
     timeout_seconds: int = 30
     max_tokens: int = 2048
+    ocr_language: str = "eng"
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -82,7 +83,7 @@ async def get_llm_config(request: Request):
         row = conn.execute(
             "SELECT provider, ollama_base_url, ollama_model, anthropic_model, "
             "anthropic_api_key_enc, fallback_threshold, confidence_score, "
-            "timeout_seconds, max_tokens, updated_at, updated_by "
+            "timeout_seconds, max_tokens, updated_at, updated_by, ocr_language "
             "FROM llm_settings WHERE id=1"
         ).fetchone()
     if row is None:
@@ -101,6 +102,7 @@ async def get_llm_config(request: Request):
         "max_tokens":         row[8],
         "updated_at":         row[9],
         "updated_by":         row[10],
+        "ocr_language":       row[11] if row[11] else "eng",
     }
 
 
@@ -137,7 +139,8 @@ async def update_llm_config(body: LLMConfigUpdate, request: Request):
                 timeout_seconds       = ?,
                 max_tokens            = ?,
                 updated_at            = ?,
-                updated_by            = ?
+                updated_by            = ?,
+                ocr_language          = ?
             WHERE id = 1
             """,
             (
@@ -150,8 +153,9 @@ async def update_llm_config(body: LLMConfigUpdate, request: Request):
                 body.confidence_score,
                 body.timeout_seconds,
                 body.max_tokens,
-                datetime.datetime.utcnow().isoformat(),
+                datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 user.get("username", "unknown"),
+                body.ocr_language or "eng",
             ),
         )
 

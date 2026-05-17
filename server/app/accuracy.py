@@ -38,7 +38,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -209,7 +209,7 @@ def track_extraction(
     """
     _ensure_accuracy_db_ready()
     extraction_id = str(uuid.uuid4())
-    timestamp = datetime.utcnow().isoformat()
+    timestamp = datetime.now(timezone.utc).isoformat()
     
     # Calculate if extraction is correct
     is_correct = None
@@ -328,7 +328,7 @@ def update_accuracy_metrics(document_type: str, field_name: str) -> None:
         
         # Insert or update metrics
         metric_id = str(uuid.uuid4())
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         
         cursor.execute("""
             INSERT INTO accuracy_metrics 
@@ -527,7 +527,7 @@ def create_training_session(
     """Create a new training session and return its record."""
     _ensure_accuracy_db_ready()
     session_id = str(uuid.uuid4())
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         conn.cursor().execute(
             """INSERT INTO training_sessions
@@ -577,7 +577,7 @@ def add_training_document(
     """Store an OCR'd document inside a training session. Returns tdoc_id."""
     _ensure_accuracy_db_ready()
     tdoc_id = str(uuid.uuid4())
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     import json as _json
     fe_json = _json.dumps(form_elements) if form_elements else "[]"
     with get_db() as conn:
@@ -618,7 +618,7 @@ def save_document_labels(
     """
     _ensure_accuracy_db_ready()
     import json as _json
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
 
     with get_db() as conn:
         cur = conn.cursor()
@@ -712,7 +712,7 @@ def update_session_status(
     """Update training session status and optional metrics."""
     _ensure_accuracy_db_ready()
     import json as _json
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         cur = conn.cursor()
         if status == "training":
