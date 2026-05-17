@@ -29,6 +29,7 @@ from .logging_config import setup_logging, get_logger
 from .observability_middleware import ObservabilityMiddleware, setup_telemetry
 from .audit_log import AuditLogMiddleware, init_audit_log
 from .routes import documents, ocr, aus, postprocess, crypto_routes, auth_routes, rules as rules_routes
+from .routes import folders as folders_routes
 from .routes import workflows as workflows_routes
 from .routes import admin_routes, accuracy_routes, training_routes
 from .routes import sso as sso_routes
@@ -169,6 +170,7 @@ app.include_router(sso_routes.router)
 app.include_router(underwriting_routes.router, dependencies=[Depends(_require_auth)])
 app.include_router(llm_routes.router, dependencies=[Depends(_require_auth)])
 app.include_router(assistant_routes.router, dependencies=[Depends(_require_auth)])
+app.include_router(folders_routes.router,   dependencies=[Depends(_require_auth)])
 
 @app.on_event("startup")
 async def startup_event():

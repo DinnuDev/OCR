@@ -38,7 +38,7 @@ const _pollStatus = (id, onProgress) =>
     tick();
   });
 
-export const uploadDocument = async (file, onProgress, onFileCreated) => {
+export const uploadDocument = async (file, onProgress, onFileCreated, folderId = null) => {
 
   await initSession();
 
@@ -85,7 +85,7 @@ export const uploadDocument = async (file, onProgress, onFileCreated) => {
       reject(new Error("Network error during upload"));
     });
 
-    xhr.open("POST", `${API_BASE}/upload?process_ocr=true`);
+    xhr.open("POST", `${API_BASE}/upload?process_ocr=true${folderId ? `&folder_id=${encodeURIComponent(folderId)}` : ""}`);
 
     const sid = getSessionId();
     if (sid) xhr.setRequestHeader("X-Session-Id", sid);
@@ -129,6 +129,7 @@ export const getDocuments = async () => {
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
       extractionModel: doc.extraction_model || "",
+      folderId: doc.folder_id ?? null,
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);

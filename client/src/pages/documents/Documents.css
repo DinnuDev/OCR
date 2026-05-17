@@ -1,5 +1,32 @@
 /* ===== Documents Page ===== */
 
+/* ── Folder Tree (Left Sider) ── */
+.folder-tree {
+  height: 100%;
+}
+.folder-tree .ant-tree {
+  background: transparent;
+  font-size: 13px;
+}
+.folder-tree .ant-tree-node-content-wrapper {
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.folder-tree .ant-tree-node-selected .ant-tree-node-content-wrapper {
+  background: #e6f4ff;
+}
+.folder-tree__tree .ant-tree-treenode-disabled .ant-tree-node-content-wrapper {
+  cursor: default;
+  color: #888;
+}
+.folder-tree__action-btn {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.folder-tree .ant-tree-treenode:hover .folder-tree__action-btn {
+  opacity: 1;
+}
+
 /* ── File Type Tags ── */
 .file-tag-pdf   { background: #fff1f0; color: #cf1322; border-color: #ffa39e; }
 .file-tag-image { background: #e6fffb; color: #006d75; border-color: #87e8de; }

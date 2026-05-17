@@ -13,6 +13,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
 from fastapi.responses import Response
@@ -45,6 +47,7 @@ async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     process_ocr: bool = Query(True),
+    folder_id: Optional[str] = Query(None),
     tenant_id: str = Depends(require_tenant_id),
 ):
     """
@@ -100,6 +103,10 @@ async def upload_file(
     if storage_key:
         db_update_document(file_id, storage_key=storage_key)
 
+    # Assign to folder if provided
+    if folder_id:
+        db_update_document(file_id, folder_id=folder_id)
+
     # Enqueue OCR task with Celery if requested
     if process_ocr:
         # Read the configured OCR language from settings (default to "eng")
@@ -129,10 +136,11 @@ async def upload_file(
 @limiter.limit("100/minute")
 async def list_documents(
     request: Request,
+    folder_id: Optional[str] = Query(None, description="Filter by folder (use 'unclassified' for root-only docs)"),
     tenant_id: str = Depends(require_tenant_id),
 ):
     """Return all uploaded documents with their metadata. Rate limited to 100/minute."""
-    docs = db_list_documents(tenant_id)
+    docs = db_list_documents(tenant_id, folder_filter=folder_id)
     return {"documents": docs, "total": len(docs)}
 
 
