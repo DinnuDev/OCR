@@ -16,6 +16,8 @@ import {
   getDocumentStats,
   reprocessOCR,
 } from "../services/documentService";
+import { getAccuracyDashboard } from "../services/accuracyService";
+import { listUsers } from "../services/adminService";
 
 const AssistantContext = createContext(null);
 
@@ -180,30 +182,23 @@ handleDocumentIntent._actions = {
   async list_docs() {
     const docs = await getDocuments();
     if (docs.length === 0) {
-      return { content: "No documents found. [Upload one now](/upload) to get started.", toolResults: [] };
+      return { content: "No documents found. [Upload one now](/upload) to get started.", toolResults: [], docList: [] };
     }
     const byStatus = { completed: 0, failed: 0, processing: 0, pending: 0 };
     docs.forEach((d) => {
       const s = d.status || "other";
       byStatus[s] = (byStatus[s] ?? 0) + 1;
     });
-    const recent = docs
-      .slice(0, 5)
-      .map((d) => {
-        const icon = d.status === "completed" ? "✅" : d.status === "failed" ? "❌" : "⏳";
-        return `- ${icon} **${d.name}** — ${d.status} · [↗ View](/viewer/${d.id})`;
-      })
-      .join("\n");
     return {
       content:
         `**${docs.length} documents** in the system:\n\n` +
         `| Status | Count |\n|--------|-------|\n` +
         `| ✅ Completed | ${byStatus.completed} |\n` +
         `| ❌ Failed | ${byStatus.failed} |\n` +
-        `| ⏳ In progress | ${(byStatus.processing ?? 0) + (byStatus.pending ?? 0)} |\n\n` +
-        `**5 most recent:**\n${recent}\n\n` +
-        `View all on the [Documents page](/documents).`,
+        `| ⏳ In progress | ${(byStatus.processing ?? 0) + (byStatus.pending ?? 0)} |`,
       toolResults: [],
+      docList: docs.slice(0, 10),
+      docListTotal: docs.length,
     };
   },
   async reprocess_failed() {
@@ -224,12 +219,90 @@ handleDocumentIntent._actions = {
       toolResults: [],
     };
   },
+  async failed_docs() {
+    const docs = await getDocuments();
+    const failed = docs.filter((d) => d.status === "failed");
+    if (failed.length === 0) {
+      return { content: "✅ Great news — there are **no failed documents** right now!", toolResults: [], docList: [] };
+    }
+    return {
+      content: `Found **${failed.length}** failed document${failed.length > 1 ? "s" : ""}. You can reprocess them below or say **"Reprocess all failed"**.`,
+      toolResults: [],
+      docList: failed.slice(0, 10),
+      docListTotal: failed.length,
+    };
+  },
+  async accuracy_stats() {
+    try {
+      const data = await getAccuracyDashboard();
+      const overall = data?.overall_accuracy ?? data?.overall ?? null;
+      const fields = data?.field_performance ?? data?.fields ?? [];
+      const topFields = fields
+        .sort((a, b) => (b.accuracy ?? 0) - (a.accuracy ?? 0))
+        .slice(0, 5)
+        .map((f) => `- **${f.field_name ?? f.field}**: ${((f.accuracy ?? 0) * 100).toFixed(1)}%`)
+        .join("\n");
+      return {
+        content:
+          `**Accuracy Dashboard**\n\n` +
+          (overall !== null ? `- 🎯 Overall: **${(overall * 100).toFixed(1)}%**\n\n` : "") +
+          (topFields ? `**Top performing fields:**\n${topFields}\n\n` : "") +
+          `View full report on the [Accuracy Dashboard](/accuracy).`,
+        toolResults: [],
+      };
+    } catch {
+      return {
+        content: "Could not load accuracy data. Visit the [Accuracy Dashboard](/accuracy) directly.",
+        toolResults: [],
+      };
+    }
+  },
+  async system_status() {
+    try {
+      const [docs, stats] = await Promise.all([getDocuments(), getDocumentStats()]);
+      return {
+        content:
+          `**System Status** 🟢 Operational\n\n` +
+          `- 📄 Total documents: **${stats.total ?? docs.length}**\n` +
+          `- ✅ Completed: **${stats.processed ?? stats.completed ?? 0}**\n` +
+          `- ⏳ In progress: **${(stats.processing ?? 0) + (stats.pending ?? 0)}**\n` +
+          `- ❌ Failed: **${stats.failed ?? 0}**\n\n` +
+          `_Last checked: ${new Date().toLocaleTimeString()}_`,
+        toolResults: [],
+      };
+    } catch {
+      return { content: "⚠️ Could not reach the server. Check your connection.", toolResults: [] };
+    }
+  },
+  async list_users() {
+    try {
+      const users = await listUsers(sessionStorage.getItem("auth_token") || "");
+      if (!Array.isArray(users) || users.length === 0) {
+        return { content: "No users found or you don't have admin access.", toolResults: [] };
+      }
+      const rows = users
+        .slice(0, 15)
+        .map((u) => `| **${u.username ?? u.email}** | ${u.role ?? "user"} | ${u.is_active !== false ? "✅ Active" : "⛔ Inactive"} |`)
+        .join("\n");
+      return {
+        content:
+          `**${users.length} user${users.length > 1 ? "s" : ""}** registered:\n\n` +
+          `| Name | Role | Status |\n|------|------|--------|\n` +
+          rows +
+          (users.length > 15 ? `\n\n_…and ${users.length - 15} more. Visit the [Admin panel](/admin)._` : "\n\nManage users on the [Admin panel](/admin)."),
+        toolResults: [],
+      };
+    } catch {
+      return { content: "⚠️ Could not load users. You may need admin permissions. Visit the [Admin panel](/admin).", toolResults: [] };
+    }
+  },
 };
+
 
 export function AssistantProvider({ children }) {
   const dispatch = useDispatch();
   const { isOpen } = useSelector((s) => s.assistant);
-  const { token, user } = useAuth();
+  const { token, user, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -418,16 +491,29 @@ export function AssistantProvider({ children }) {
       "/help": () =>
         addAssistantMessage(
           "**Available commands:**\n\n" +
-            "- `/clear` — Clear conversation\n" +
-            "- `/help` — Show this help\n" +
-            "- `/status` — System status\n" +
-            "- `/docs` — Go to Documents\n" +
-            "- `/upload` — Go to Upload\n" +
-            "- `/schemas` — Go to Schema Builder\n" +
-            "- `/workflows` — Go to Workflows\n" +
-            "- `/accuracy` — Go to Accuracy Dashboard\n" +
-            "- `/admin` — Go to Admin Panel"
+          "**Navigation:** `/docs` `/upload` `/schemas` `/workflows` `/accuracy` `/training` `/admin`\n\n" +
+          "**Actions:** `/stats` · `/status` · `/failed` · `/reprocess` · `/users` · `/me`\n\n" +
+          "**Utility:** `/clear` · `/help` · `/logout`"
         ),
+      "/status": () => executeAction("system_status"),
+      "/stats":  () => executeAction("doc_stats"),
+      "/failed": () => executeAction("failed_docs"),
+      "/reprocess": () => executeAction("reprocess_failed"),
+      "/me": () =>
+        addAssistantMessage(
+          user
+            ? `**Your profile:**\n\n` +
+              `- 👤 Username: **${user.username ?? user.email ?? "—"}**\n` +
+              (user.email ? `- 📧 Email: **${user.email}**\n` : "") +
+              (user.role  ? `- 🔑 Role: **${user.role}**\n`  : "") +
+              `\nTo sign out, use \`/logout\` or click the sign-out button in the header.`
+            : "No user info available. Are you signed in?"
+        ),
+      "/users": () => executeAction("list_users"),
+      "/logout": () => {
+        /* Handled in AssistantPanel UI — shows confirmation modal */
+        addAssistantMessage("To sign out, click the **Sign out** button (↩) in the panel header, or confirm below.");
+      },
     };
     if (responses[cmd]) {
       responses[cmd]();
@@ -453,10 +539,13 @@ export function AssistantProvider({ children }) {
   // ── Direct action shortcuts (used by toolbar buttons) ─────────────────
   // These bypass the LLM entirely and call the API directly.
   const ACTION_LABELS = {
-    list_docs: "📋 List all documents",
-    failed_docs: "❌ Show failed documents",
+    list_docs:        "📋 List all documents",
+    failed_docs:      "❌ Show failed documents",
     reprocess_failed: "🔄 Reprocess all failed documents",
-    doc_stats: "📊 Document statistics",
+    doc_stats:        "📊 Document statistics",
+    accuracy_stats:   "📈 Accuracy dashboard",
+    system_status:    "🟢 System status",
+    list_users:       "👥 List all users",
   };
 
   const executeAction = useCallback(
@@ -476,11 +565,20 @@ export function AssistantProvider({ children }) {
       ]);
 
       try {
-        const result = await handleDocumentIntent._actions[actionType]();
+        const actionFn = handleDocumentIntent._actions[actionType];
+        if (!actionFn) throw new Error(`Unknown action: ${actionType}`);
+        const result = await actionFn();
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, content: result.content, toolResults: result.toolResults || [], streaming: false }
+              ? {
+                  ...m,
+                  content: result.content,
+                  toolResults: result.toolResults || [],
+                  docList: result.docList ?? null,
+                  docListTotal: result.docListTotal ?? null,
+                  streaming: false,
+                }
               : m
           )
         );
@@ -513,6 +611,7 @@ export function AssistantProvider({ children }) {
         messages,
         isTyping,
         error,
+        user,
         send,
         executeAction,
         open,

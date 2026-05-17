@@ -1,44 +1,76 @@
 import {
+  ApartmentOutlined,
   BarChartOutlined,
   ClearOutlined,
   CloudUploadOutlined,
+  DashboardOutlined,
+  ExperimentOutlined,
+  ExpandOutlined,
+  FileSearchOutlined,
   FileTextOutlined,
+  LogoutOutlined,
   MinusOutlined,
   ReloadOutlined,
   SendOutlined,
+  SettingOutlined,
+  ShrinkOutlined,
+  TeamOutlined,
+  UserOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import { Tooltip } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext.jsx";
 import { useAssistant } from "../../contexts/AssistantContext.jsx";
 import MessageList from "./MessageList.jsx";
 import QuickSuggestions from "./QuickSuggestions.jsx";
 import "./assistant.css";
 
 const SLASH_COMMANDS = [
-  { cmd: "/clear",     icon: "🗑️",  desc: "Clear conversation history" },
-  { cmd: "/help",      icon: "❓",  desc: "Show available commands" },
-  { cmd: "/status",    icon: "🟢",  desc: "Check system status" },
-  { cmd: "/docs",      icon: "📄",  desc: "Browse all documents" },
-  { cmd: "/upload",    icon: "⬆️",  desc: "Go to Upload page" },
-  { cmd: "/schemas",   icon: "🔧",  desc: "Open Schema Builder" },
-  { cmd: "/workflows", icon: "⚡",  desc: "Manage Workflows" },
-  { cmd: "/accuracy",  icon: "📊",  desc: "Accuracy Dashboard" },
-  { cmd: "/admin",     icon: "⚙️",  desc: "Admin Panel" },
+  // ── Navigation ────────────────────────────────────────────────────
+  { category: "Navigation", cmd: "/docs",      icon: "📄", desc: "Browse all documents" },
+  { category: "Navigation", cmd: "/upload",    icon: "⬆️", desc: "Go to Upload page" },
+  { category: "Navigation", cmd: "/schemas",   icon: "🔧", desc: "Open Schema Builder" },
+  { category: "Navigation", cmd: "/workflows", icon: "⚡", desc: "Manage Workflows" },
+  { category: "Navigation", cmd: "/accuracy",  icon: "📊", desc: "Accuracy Dashboard" },
+  { category: "Navigation", cmd: "/training",  icon: "🧪", desc: "Training page" },
+  { category: "Navigation", cmd: "/admin",     icon: "⚙️", desc: "Admin Panel" },
+  // ── Actions ───────────────────────────────────────────────────────
+  { category: "Actions", cmd: "/status",   icon: "🟢", desc: "Check system status" },
+  { category: "Actions", cmd: "/stats",    icon: "📈", desc: "Document statistics" },
+  { category: "Actions", cmd: "/failed",   icon: "❌", desc: "Show failed documents" },
+  { category: "Actions", cmd: "/reprocess",icon: "🔄", desc: "Reprocess failed documents" },
+  { category: "Actions", cmd: "/users",    icon: "👥", desc: "List all users (admin)" },
+  { category: "Actions", cmd: "/me",       icon: "👤", desc: "Your profile info" },
+  // ── Utility ───────────────────────────────────────────────────────
+  { category: "Utility", cmd: "/help",   icon: "❓", desc: "Show available commands" },
+  { category: "Utility", cmd: "/clear",  icon: "🗑️", desc: "Clear conversation history" },
+  { category: "Utility", cmd: "/logout", icon: "🚪", desc: "Sign out of the app" },
 ];
 
 export default function AssistantPanel() {
   const { isOpen, close, send, executeAction, clearHistory, isTyping, error } = useAssistant();
+  const { user, signOut } = useAuth();
   const [text, setText] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [closing, setClosing] = useState(false);
   const [cmdSelected, setCmdSelected] = useState(0);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const showCmdPopup = text.startsWith("/") && !isTyping;
   const filteredCmds = showCmdPopup
     ? SLASH_COMMANDS.filter((c) => c.cmd.startsWith(text.toLowerCase()))
     : [];
+  // Group filtered commands by category for the popup
+  const cmdCategories = filteredCmds.reduce((acc, cmd) => {
+    const cat = cmd.category || "Other";
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(cmd);
+    return acc;
+  }, {});
+
   const textareaRef = useRef(null);
   const panelRef = useRef(null);
   const navigate = useNavigate();
@@ -46,8 +78,10 @@ export default function AssistantPanel() {
   // Focus textarea when panel opens
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => textareaRef.current?.focus(), 120);
-      setClosing(false);
+      setTimeout(() => {
+        setClosing(false);
+        textareaRef.current?.focus();
+      }, 120);
     }
   }, [isOpen]);
 
@@ -59,13 +93,33 @@ export default function AssistantPanel() {
   const handleSend = useCallback(() => {
     const val = text.trim();
     if (!val || isTyping) return;
+    // Intercept /logout locally — show confirmation UI
+    if (val === "/logout") {
+      setText("");
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      setShowLogoutConfirm(true);
+      return;
+    }
     setText("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     send(val);
     textareaRef.current?.focus();
   }, [text, isTyping, send]);
 
+  const handleLogout = useCallback(async () => {
+    setShowLogoutConfirm(false);
+    close();
+    await signOut();
+  }, [close, signOut]);
+
   const selectCommand = useCallback((cmd) => {
+    if (cmd === "/logout") {
+      setText("");
+      setCmdSelected(0);
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      setShowLogoutConfirm(true);
+      return;
+    }
     setText("");
     setCmdSelected(0);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -147,7 +201,11 @@ export default function AssistantPanel() {
   return (
     <div
       ref={panelRef}
-      className={`asst-panel${closing ? " asst-panel-closing" : ""}`}
+      className={[
+        "asst-panel",
+        closing ? "asst-panel-closing" : "",
+        isExpanded ? "asst-panel--expanded" : "",
+      ].filter(Boolean).join(" ")}
       role="dialog"
       aria-label="AI Assistant"
       aria-modal="true"
@@ -163,21 +221,54 @@ export default function AssistantPanel() {
         </div>
       )}
 
-      {/* Header */}
-      <header className="asst-header">
-        <div className="asst-header-avatar" aria-hidden="true">
-          🤖
-        </div>
-        <div className="asst-header-info">
-          <div className="asst-header-title">Ask Amy</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span className="asst-header-online-dot" aria-hidden="true" />
-            <span className="asst-header-sub">
-              {isTyping ? "Thinking…" : "AI Assistant · Ready"}
-            </span>
+      {/* Logout confirmation overlay */}
+      {showLogoutConfirm && (
+        <div className="asst-logout-confirm" role="alertdialog" aria-modal="true" aria-label="Sign out confirmation">
+          <div className="asst-logout-card">
+            <div className="asst-logout-icon" aria-hidden="true">
+              <LogoutOutlined />
+            </div>
+            <p className="asst-logout-title">Sign out?</p>
+            <p className="asst-logout-desc">
+              You'll be returned to the login screen.
+              {user?.username && <><br /><strong>{user.username}</strong></>}
+            </p>
+            <div className="asst-logout-btns">
+              <button className="asst-logout-btn-cancel" onClick={() => setShowLogoutConfirm(false)}>
+                Cancel
+              </button>
+              <button className="asst-logout-btn-confirm" onClick={handleLogout}>
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
-        <div className="asst-header-actions">
+      )}
+
+      {/* Header */}
+      <header className="asst-header">
+        <div className="asst-header-left">
+          <div className="asst-header-avatar" aria-hidden="true">🤖</div>
+          <div className="asst-header-info">
+            <div className="asst-header-title">Ask Amy</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span className="asst-header-online-dot" aria-hidden="true" />
+              <span className="asst-header-sub">
+                {isTyping ? "Thinking…" : "AI Assistant · Ready"}
+              </span>
+            </div>
+          </div>
+          {user?.username && (
+            <div className="asst-user-badge" title={`Signed in as ${user.username}`}>
+              <UserOutlined style={{ fontSize: 10 }} />
+              <span style={{ maxWidth: 80, overflow: "hidden", textOverflow: "ellipsis" }}>
+                {user.username}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="asst-header-right">
           <Tooltip title="Clear conversation" placement="bottom">
             <button
               className="asst-header-btn"
@@ -186,6 +277,24 @@ export default function AssistantPanel() {
               disabled={isTyping}
             >
               <ClearOutlined />
+            </button>
+          </Tooltip>
+          <Tooltip title={isExpanded ? "Shrink panel" : "Expand panel"} placement="bottom">
+            <button
+              className="asst-header-btn"
+              onClick={() => setIsExpanded((v) => !v)}
+              aria-label={isExpanded ? "Shrink panel" : "Expand panel"}
+            >
+              {isExpanded ? <ShrinkOutlined /> : <ExpandOutlined />}
+            </button>
+          </Tooltip>
+          <Tooltip title="Sign out" placement="bottom">
+            <button
+              className="asst-header-btn asst-header-btn--danger"
+              onClick={() => setShowLogoutConfirm(true)}
+              aria-label="Sign out"
+            >
+              <LogoutOutlined />
             </button>
           </Tooltip>
           <Tooltip title="Minimise" placement="bottom">
@@ -218,78 +327,99 @@ export default function AssistantPanel() {
       <div className="asst-input-area" onPaste={handlePaste}>
 
         {/* Quick-action toolbar */}
+        <div className="asst-toolbar-scroll-wrap">
         <div className="asst-action-toolbar">
           <Tooltip title="List all documents" placement="top">
-            <button
-              className="asst-action-btn"
-              onClick={() => executeAction("list_docs")}
-              disabled={isTyping}
-            >
+            <button className="asst-action-btn" onClick={() => executeAction("list_docs")} disabled={isTyping}>
               <FileTextOutlined /> Docs
             </button>
           </Tooltip>
           <Tooltip title="Show failed documents" placement="top">
-            <button
-              className="asst-action-btn"
-              onClick={() => executeAction("failed_docs")}
-              disabled={isTyping}
-            >
+            <button className="asst-action-btn" onClick={() => executeAction("failed_docs")} disabled={isTyping}>
               <WarningOutlined /> Failed
             </button>
           </Tooltip>
           <Tooltip title="Reprocess failed documents" placement="top">
-            <button
-              className="asst-action-btn"
-              onClick={() => executeAction("reprocess_failed")}
-              disabled={isTyping}
-            >
+            <button className="asst-action-btn" onClick={() => executeAction("reprocess_failed")} disabled={isTyping}>
               <ReloadOutlined /> Reprocess
             </button>
           </Tooltip>
           <Tooltip title="Document statistics" placement="top">
-            <button
-              className="asst-action-btn"
-              onClick={() => executeAction("doc_stats")}
-              disabled={isTyping}
-            >
+            <button className="asst-action-btn" onClick={() => executeAction("doc_stats")} disabled={isTyping}>
               <BarChartOutlined /> Stats
             </button>
           </Tooltip>
           <div className="asst-action-toolbar-divider" />
+          <Tooltip title="Accuracy dashboard" placement="top">
+            <button className="asst-action-btn" onClick={() => executeAction("accuracy_stats")} disabled={isTyping}>
+              <DashboardOutlined /> Accuracy
+            </button>
+          </Tooltip>
+          <Tooltip title="Search documents" placement="top">
+            <button className="asst-action-btn" onClick={() => send("Search documents")} disabled={isTyping}>
+              <FileSearchOutlined /> Search
+            </button>
+          </Tooltip>
+          <Tooltip title="System status" placement="top">
+            <button className="asst-action-btn" onClick={() => executeAction("system_status")} disabled={isTyping}>
+              <ExperimentOutlined /> Status
+            </button>
+          </Tooltip>
+          <div className="asst-action-toolbar-divider" />
           <Tooltip title="Go to Upload page" placement="top">
-            <button
-              className="asst-action-btn"
-              onClick={() => { navigate("/upload"); close(); }}
-              disabled={isTyping}
-            >
+            <button className="asst-action-btn" onClick={() => { navigate("/upload"); close(); }} disabled={isTyping}>
               <CloudUploadOutlined /> Upload
             </button>
           </Tooltip>
+          <Tooltip title="Manage workflows" placement="top">
+            <button className="asst-action-btn" onClick={() => { navigate("/workflows"); close(); }} disabled={isTyping}>
+              <ApartmentOutlined /> Workflows
+            </button>
+          </Tooltip>
+          <Tooltip title="Schema builder" placement="top">
+            <button className="asst-action-btn" onClick={() => { navigate("/schemas"); close(); }} disabled={isTyping}>
+              <SettingOutlined /> Schemas
+            </button>
+          </Tooltip>
+          <Tooltip title="Admin panel" placement="top">
+            <button className="asst-action-btn" onClick={() => { navigate("/admin"); close(); }} disabled={isTyping}>
+              <TeamOutlined /> Admin
+            </button>
+          </Tooltip>
         </div>
+        </div>{/* end asst-toolbar-scroll-wrap */}
 
-        {/* Slash command popup */}
+        {/* Slash command popup — grouped by category */}
         {showCmdPopup && filteredCmds.length > 0 && (
           <div className="asst-cmd-popup" role="listbox" aria-label="Slash commands">
             <div className="asst-cmd-popup-header">Commands</div>
-            {filteredCmds.map((item, i) => (
-              <button
-                key={item.cmd}
-                className={`asst-cmd-item${i === cmdSelected ? " asst-cmd-item--selected" : ""}`}
-                onMouseEnter={() => setCmdSelected(i)}
-                onClick={() => selectCommand(item.cmd)}
-                role="option"
-                aria-selected={i === cmdSelected}
-                tabIndex={-1}
-              >
-                <span className="asst-cmd-item-icon" aria-hidden="true">{item.icon}</span>
-                <div className="asst-cmd-item-info">
-                  <span className="asst-cmd-item-cmd">{item.cmd}</span>
-                  <span className="asst-cmd-item-desc">{item.desc}</span>
-                </div>
-                {i === cmdSelected && (
-                  <span className="asst-cmd-item-kbd" aria-hidden="true">↵</span>
-                )}
-              </button>
+            {Object.entries(cmdCategories).map(([cat, items]) => (
+              <div key={cat}>
+                <div className="asst-cmd-category">{cat}</div>
+                {items.map((item) => {
+                  const globalIdx = filteredCmds.indexOf(item);
+                  return (
+                    <button
+                      key={item.cmd}
+                      className={`asst-cmd-item${globalIdx === cmdSelected ? " asst-cmd-item--selected" : ""}`}
+                      onMouseEnter={() => setCmdSelected(globalIdx)}
+                      onClick={() => selectCommand(item.cmd)}
+                      role="option"
+                      aria-selected={globalIdx === cmdSelected}
+                      tabIndex={-1}
+                    >
+                      <span className="asst-cmd-item-icon" aria-hidden="true">{item.icon}</span>
+                      <div className="asst-cmd-item-info">
+                        <span className="asst-cmd-item-cmd">{item.cmd}</span>
+                        <span className="asst-cmd-item-desc">{item.desc}</span>
+                      </div>
+                      {globalIdx === cmdSelected && (
+                        <span className="asst-cmd-item-kbd" aria-hidden="true">↵</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
           </div>
         )}
@@ -307,6 +437,7 @@ export default function AssistantPanel() {
             aria-label="Message input"
             disabled={isTyping}
           />
+          <Tooltip title="Send message" placement="left">
           <button
             className="asst-send-btn"
             onClick={handleSend}
@@ -315,9 +446,10 @@ export default function AssistantPanel() {
           >
             <SendOutlined style={{ fontSize: 13 }} />
           </button>
+          </Tooltip>
         </div>
         <div className="asst-input-hint">
-          <span>Enter to send · Shift+Enter for new line</span>
+          <span>Enter to send · Shift+Enter for new line · / for commands</span>
           {text.length > 100 && (
             <span className="asst-char-count" style={{
               marginLeft: "auto",

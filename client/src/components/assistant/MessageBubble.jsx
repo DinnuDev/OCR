@@ -5,7 +5,7 @@ import {
   PushpinOutlined,
   RetweetOutlined,
 } from "@ant-design/icons";
-import { message as antMessage } from "antd";
+import { message as antMessage, Tooltip } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import ReactMarkdown from "react-markdown";
@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { useAssistant } from "../../contexts/AssistantContext.jsx";
 import InlineConfirm from "./InlineConfirm.jsx";
 import ToolCard from "./ToolCard.jsx";
+import { DocCardList } from "./DocCard.jsx";
 import "./assistant.css";
 
 dayjs.extend(relativeTime);
@@ -139,6 +140,15 @@ export default function MessageBubble({ msg }) {
             <ToolCard key={i} event={tr} />
           ))}
 
+          {/* Document card list — rendered as interactive cards instead of plain markdown */}
+          {!isEmptyStreaming && msg.docList && msg.docList.length > 0 && (
+            <DocCardList
+              docs={msg.docList}
+              total={msg.docListTotal}
+              listTitle={msg.docList[0]?.status === "failed" ? "Failed documents" : "Recent documents"}
+            />
+          )}
+
           {/* Inline confirm */}
           {!isEmptyStreaming && msg.inlineConfirm && (
             <InlineConfirm
@@ -161,47 +171,52 @@ export default function MessageBubble({ msg }) {
 
             {isAI && !msg.streaming && (
               <>
-                <button
-                  className={`asst-bubble-action-btn${msg.reaction === 1 ? " asst-bubble-action-btn--active" : ""}`}
-                  onClick={() => reactMessage(msg.id, 1)}
-                  title="Good response"
-                  aria-label="Thumbs up"
-                >
-                  <LikeOutlined style={{ fontSize: 11 }} />
-                </button>
-                <button
-                  className={`asst-bubble-action-btn${msg.reaction === -1 ? " asst-bubble-action-btn--active" : ""}`}
-                  onClick={() => reactMessage(msg.id, -1)}
-                  title="Poor response"
-                  aria-label="Thumbs down"
-                >
-                  <DislikeOutlined style={{ fontSize: 11 }} />
-                </button>
-                <button
-                  className="asst-bubble-action-btn"
-                  onClick={copyContent}
-                  title="Copy"
-                  aria-label="Copy message"
-                >
-                  <CopyOutlined style={{ fontSize: 11 }} />
-                </button>
-                <button
-                  className="asst-bubble-action-btn"
-                  onClick={handleRetry}
-                  title="Retry"
-                  aria-label="Retry"
-                  disabled={isTyping}
-                >
-                  <RetweetOutlined style={{ fontSize: 11 }} />
-                </button>
-                <button
-                  className={`asst-bubble-action-btn${msg.pinned ? " asst-bubble-action-btn--active" : ""}`}
-                  onClick={() => pinMessage(msg.id)}
-                  title={msg.pinned ? "Unpin" : "Pin"}
-                  aria-label={msg.pinned ? "Unpin" : "Pin"}
-                >
-                  <PushpinOutlined style={{ fontSize: 11 }} />
-                </button>
+                <Tooltip title="Good response" placement="top">
+                  <button
+                    className={`asst-bubble-action-btn${msg.reaction === 1 ? " asst-bubble-action-btn--active" : ""}`}
+                    onClick={() => reactMessage(msg.id, 1)}
+                    aria-label="Thumbs up"
+                  >
+                    <LikeOutlined style={{ fontSize: 11 }} />
+                  </button>
+                </Tooltip>
+                <Tooltip title="Poor response" placement="top">
+                  <button
+                    className={`asst-bubble-action-btn${msg.reaction === -1 ? " asst-bubble-action-btn--active" : ""}`}
+                    onClick={() => reactMessage(msg.id, -1)}
+                    aria-label="Thumbs down"
+                  >
+                    <DislikeOutlined style={{ fontSize: 11 }} />
+                  </button>
+                </Tooltip>
+                <Tooltip title="Copy message" placement="top">
+                  <button
+                    className="asst-bubble-action-btn"
+                    onClick={copyContent}
+                    aria-label="Copy message"
+                  >
+                    <CopyOutlined style={{ fontSize: 11 }} />
+                  </button>
+                </Tooltip>
+                <Tooltip title="Retry" placement="top">
+                  <button
+                    className="asst-bubble-action-btn"
+                    onClick={handleRetry}
+                    aria-label="Retry"
+                    disabled={isTyping}
+                  >
+                    <RetweetOutlined style={{ fontSize: 11 }} />
+                  </button>
+                </Tooltip>
+                <Tooltip title={msg.pinned ? "Unpin message" : "Pin message"} placement="top">
+                  <button
+                    className={`asst-bubble-action-btn${msg.pinned ? " asst-bubble-action-btn--active" : ""}`}
+                    onClick={() => pinMessage(msg.id)}
+                    aria-label={msg.pinned ? "Unpin" : "Pin"}
+                  >
+                    <PushpinOutlined style={{ fontSize: 11 }} />
+                  </button>
+                </Tooltip>
               </>
             )}
           </div>
