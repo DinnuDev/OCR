@@ -1,6 +1,6 @@
 # Enterprise OCR + Automated Underwriting — Readiness Review
 
-_Reviewed: May 14, 2026 — full re-audit pass; all priority 1–21 fixes verified in source code_
+_Reviewed: May 17, 2026 — follow-up pass; OCR language configurability, React 19 / Ant Design v6 migration, CI test fixes, and `init_db()` ordering bug fix verified in source code_
 
 ---
 
@@ -11,6 +11,8 @@ _Reviewed: May 14, 2026 — full re-audit pass; all priority 1–21 fixes verifi
 **Post-processing** — Schema-driven extraction (`extractor.py`), regex + spaCy NER ensemble (`ml_extractor.py`), normalizer, classifier, validator, confidence scoring (`pipeline.py`). Genuinely well-designed.
 
 **Security layer** — ECDH P-256 session keys, JWT + TOTP MFA, RBAC, bcrypt. CORS uses `ALLOWED_ORIGINS` env var. Default admin credentials read from `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASS`. Admin MFA not force-disabled on restart. Column encryption enforced via `STORAGE_ENCRYPTION_ENABLED=1` in production (`docker-compose.yml`).
+
+**OCR Language Configurability** — Tesseract OCR language is now user-configurable. Stored in `llm_settings.ocr_language` (default `eng`). Exposed via `GET/PUT /api/llm/config`; frontend selector in LLM Settings page lists all installed Tesseract language packs. Language is read per-upload from `llm_settings` at job dispatch time (`documents.py`). Supports 100+ Tesseract language codes.
 
 **Rule Engine** — Configurable rules with conflict resolution (`rules/conflict.py`) and a visual builder UI. Real capability.
 
@@ -63,6 +65,16 @@ _(All critical security and correctness bugs are fixed. All major infrastructure
 | Gap | Notes |
 |-----|-------|
 | **ML model still not insurance-tuned** | `en_core_web_trf` is preferred but trained on general text. No insurance-domain fine-tuning done. Expected accuracy on ACORD forms, loss runs, and policy declarations: 40–60%. |
+
+### Fixed Since Last Review (May 14 → May 17, 2026)
+
+| Item | Fix |
+|------|-----|
+| `init_db()` ordering bug — `ocr_language` migration for `llm_settings` ran before the table was created; on fresh DBs the column was silently absent, causing `GET /api/llm/config` to 500. | `ocr_language` column added directly to `CREATE TABLE llm_settings` DDL; `_safe_add_column` migration retained after the `CREATE TABLE` block for existing DBs. |
+| `LLMSettingsPage.jsx` used deprecated Ant Design v5 `Collapse.Panel` API removed in v6. | Migrated to v6 `items` prop API. |
+| `Pages.test.jsx` Register tests used `getByLabelText` — Register form has no `<label>` elements (only Ant Design placeholders). | Switched to `getByPlaceholderText`; corrected button name (`"Create Account"`) and endpoint (`/auth/setup`). |
+| `prometheus-fastapi-instrumentator` `group_paths=True` kwarg and logger kwarg removed in latest version caused startup crash. | Removed unsupported kwargs from `Instrumentator()` call in `main.py`. |
+| `@testing-library/react` v14 incompatible with React 19. | Upgraded to `^16.0.0`. |
 
 ---
 
@@ -139,7 +151,7 @@ All security, correctness, and infrastructure items are resolved. The only remai
 | Task queue | Celery 5 + Redis 7 (working) |
 | Schema migrations | Alembic — `server/alembic.ini` + two versioned revisions; `alembic upgrade head` at container startup ✅ |
 | Session state | Redis with in-process fallback (working) |
-| OCR engine | Tesseract |
+| OCR engine | Tesseract — language configurable per-deployment via `llm_settings.ocr_language`; 100+ language packs supported ✅ |
 | NLP model | `en_core_web_trf` preferred, `en_core_web_sm` fallback — not insurance-tuned |
 | Underwriting | `server/app/underwriting/` — risk scoring, appetite rules, bureau stubs, decision engine, premium indication ✅ |
 | Observability | structlog + Prometheus metrics (`ocr_job_duration_seconds`, `extraction_confidence_score`, `workflow_execution_total`) + OpenTelemetry tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`) ✅ |
@@ -151,4 +163,5 @@ All security, correctness, and infrastructure items are resolved. The only remai
 | Rate limiting | JWT `sub` claim key — stable across workers ✅ |
 | Redis persistence | AOF enabled (`--appendonly yes`) ✅ |
 | Flower auth | `--basic_auth` flag — set `FLOWER_PASSWORD` in prod ✅ |
-| CI/CD | `.github/workflows/ci.yml` — pytest + Vitest + ESLint ✅ |
+| CI/CD | `.github/workflows/ci.yml` — pytest + Vitest + ESLint; all tests passing as of May 17, 2026 ✅ |
+| Frontend | React 19.2.0 + Ant Design v6.3.0 + `@testing-library/react` v16 ✅ |

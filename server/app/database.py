@@ -557,9 +557,6 @@ def init_db() -> None:
     # Extraction model tracking — which engine produced the last extraction.
     _safe_add_column("ALTER TABLE documents ADD COLUMN extraction_model TEXT NOT NULL DEFAULT ''")
 
-    # OCR language setting — user-configurable Tesseract language code.
-    _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
-
     # Migrate schemas table to composite PK (tenant_id, doc_type).
     _migrate_schemas_to_tenant()
 
@@ -590,10 +587,14 @@ def init_db() -> None:
                 timeout_seconds       INTEGER NOT NULL DEFAULT 30,
                 max_tokens            INTEGER NOT NULL DEFAULT 2048,
                 updated_at            TEXT    NOT NULL DEFAULT '',
-                updated_by            TEXT    NOT NULL DEFAULT ''
+                updated_by            TEXT    NOT NULL DEFAULT '',
+                ocr_language          TEXT    NOT NULL DEFAULT 'eng'
             );
             INSERT OR IGNORE INTO llm_settings (id) VALUES (1);
         """)
+
+    # OCR language setting — migration for existing DBs created before this column was added.
+    _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
 
     _migrate_legacy_data()
 
