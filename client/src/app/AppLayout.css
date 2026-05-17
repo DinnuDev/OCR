@@ -1289,3 +1289,37 @@ html[data-theme="dark"] .act-dismiss-btn:hover {
   color: #ff4d4f;
   background: rgba(255, 77, 79, 0.15);
 }
+
+/* ===== Collapsed sidebar: icon + label stacked ===== */
+.app-sider .ant-menu-inline-collapsed .ant-menu-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: auto !important;
+  min-height: 54px !important;
+  padding: 8px 4px !important;
+  line-height: 1 !important;
+  gap: 4px;
+}
+
+.app-sider .ant-menu-inline-collapsed .ant-menu-item .ant-menu-item-icon,
+.app-sider .ant-menu-inline-collapsed .ant-menu-item > .anticon {
+  margin-inline-end: 0 !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+}
+
+.app-sider .ant-menu-inline-collapsed .ant-menu-item .ant-menu-title-content {
+  opacity: 1 !important;
+  max-width: 72px !important;
+  width: auto !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  margin-inline-start: 0 !important;
+  display: block !important;
+  text-align: center !important;
+}

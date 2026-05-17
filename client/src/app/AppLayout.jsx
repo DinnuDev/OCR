@@ -257,6 +257,19 @@ const ROUTE_ICONS = {
   SettingOutlined:      <SettingOutlined />,
 };
 
+const ROUTE_TOOLTIPS = {
+  "/":          "Overview & analytics",
+  "/upload":    "Upload new documents",
+  "/documents": "Browse & manage documents",
+  "/schemas":   "Define extraction schemas",
+  "/rules":     "Configure business rules",
+  "/workflows": "Automate document workflows",
+  "/training":  "Train & improve AI models",
+  "/admin":     "System administration",
+  "/settings":  "System configuration",
+  "/accuracy":  "ML accuracy metrics",
+};
+
 // Static fallback — replaced by dynamic build from RBAC in AppLayout component
 const _staticMenuItems = [
   { key: "/", icon: <DashboardOutlined />, label: "Dashboard" },
@@ -680,7 +693,12 @@ function FloatingActions() {
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const v = localStorage.getItem("ocr-sidebar-collapsed");
+      return v !== null ? v === "true" : true;
+    } catch { return true; }
+  });
   const [profileOpen, setProfileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
@@ -691,28 +709,32 @@ export default function AppLayout() {
   const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
   // Build sidebar menu items dynamically from RBAC-allowed routes
-  const menuItems =
+  const menuItems = (
     allowedRoutes.length > 0
       ? allowedRoutes.map((r) => ({
           key: r.path,
           icon: ROUTE_ICONS[r.icon] ?? <FileTextOutlined />,
           label: r.label,
         }))
-      : _staticMenuItems; // fallback while routes are loading
+      : _staticMenuItems // fallback while routes are loading
+  ).map((item) => ({ ...item, title: collapsed ? (ROUTE_TOOLTIPS[item.key] ?? item.label) : undefined }));
 
   useEffect(() => {
     if (!token) return;
     getUserPreferences(token)
       .then((prefs) => {
         if (prefs?.theme) setTheme(prefs.theme === "dark");
-        if (prefs?.sidebar_collapsed !== undefined) setCollapsed(prefs.sidebar_collapsed);
+        if (prefs?.sidebar_collapsed !== undefined) {
+          setCollapsed(prefs.sidebar_collapsed);
+          try { localStorage.setItem("ocr-sidebar-collapsed", String(prefs.sidebar_collapsed)); } catch { /* ignore */ }
+        }
       })
       .catch(() => {});
-
   }, [token, setTheme]);
 
   const saveCollapsed = useCallback((next) => {
     setCollapsed(next);
+    try { localStorage.setItem("ocr-sidebar-collapsed", String(next)); } catch { /* ignore */ }
     if (!token) return;
     setUserPreferences(token, { sidebar_collapsed: next }).catch(() => {});
   }, [token]);
@@ -799,7 +821,11 @@ export default function AppLayout() {
       <Sider
         collapsible
         collapsed={collapsed}
-        onCollapse={saveCollapsed}
+        onCollapse={(next, type) => {
+          // 'responsive' fires automatically from Ant Design's breakpoint evaluation —
+          // ignore it so it never overwrites the user's saved preference.
+          if (type !== 'responsive') saveCollapsed(next);
+        }}
         className="app-sider"
         theme={isDark ? "dark" : "light"}
         width={220}
@@ -807,7 +833,7 @@ export default function AppLayout() {
         collapsedWidth={isMobile ? 0 : 80}
         onBreakpoint={(broken) => {
           setIsMobile(broken);
-          if (broken) saveCollapsed(true);
+          if (broken) setCollapsed(true); // collapse visually on mobile, but don't save to DB/localStorage
         }}
       >
 

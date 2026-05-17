@@ -49,9 +49,6 @@ export const NODE_ALL          = "__all__";
 export const NODE_UNCLASSIFIED = "__unclassified__";
 export const NODE_BY_TYPE      = "__by_type__";
 
-// ── Small helper to turn a hex colour string into a CSS colour for Ant ───────
-const hexColor = (color) => (typeof color === "object" ? color.toHexString?.() ?? "#1677ff" : color ?? "#1677ff");
-
 // ── Recursive tree rendering ──────────────────────────────────────────────────
 function buildAntTreeData(nodes, docTypeCounts, onAction) {
   return nodes.map((node) => ({
@@ -80,20 +77,23 @@ function FolderLabel({ folder, onAction }) {
     {
       key:   "rename",
       icon:  <EditOutlined />,
-      label: "Rename",
+      label: <Tooltip title="Rename this folder" placement="right" mouseEnterDelay={0.6}><span>Rename</span></Tooltip>,
+      title: '',
       onClick: () => onAction("rename", folder),
     },
     {
       key:   "new-sub",
       icon:  <FolderAddOutlined />,
-      label: "New sub-folder",
+      label: <Tooltip title="Create a child folder inside this one" placement="right" mouseEnterDelay={0.6}><span>New sub-folder</span></Tooltip>,
+      title: '',
       onClick: () => onAction("new-sub", folder),
     },
     { type: "divider" },
     {
       key:     "delete",
       icon:    <DeleteOutlined />,
-      label:   "Delete folder",
+      label:   <Tooltip title="Move folder and its contents to Recycle Bin" placement="right" mouseEnterDelay={0.6}><span>Delete folder</span></Tooltip>,
+      title:   '',
       danger:  true,
       onClick: () => onAction("delete", folder),
     },
@@ -130,7 +130,10 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
   const handleOk = async () => {
     try {
       const values = await form.validateFields();
-      onOk({ ...values, color: hexColor(values.color) });
+      const color = typeof values.color === "object"
+        ? values.color.toHexString?.() ?? "#1677ff"
+        : values.color ?? "#1677ff";
+      onOk({ ...values, color });
     } catch {
       // validation failed, keep modal open
     }
