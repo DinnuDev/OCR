@@ -1,6 +1,6 @@
 # Enterprise OCR + Automated Underwriting — Readiness Review
 
-_Reviewed: May 17, 2026 — follow-up pass; OCR language configurability, React 19 / Ant Design v6 migration, CI test fixes, and `init_db()` ordering bug fix verified in source code_
+_Reviewed: May 17, 2026 — third pass; soft-delete / recycle bin, sidebar UX hardening, dashboard auto-refresh removal, React 19.2.0 / Ant Design v6 migration verified in source code_
 
 ---
 
@@ -65,6 +65,17 @@ _(All critical security and correctness bugs are fixed. All major infrastructure
 | Gap | Notes |
 |-----|-------|
 | **ML model still not insurance-tuned** | `en_core_web_trf` is preferred but trained on general text. No insurance-domain fine-tuning done. Expected accuracy on ACORD forms, loss runs, and policy declarations: 40–60%. |
+
+### Fixed Since Last Review (May 17 → May 17, 2026 — third pass)
+
+| Item | Fix |
+|------|-----|
+| **Sidebar collapse preference not persisting across page refresh** — `useState(true)` initialised collapse to `true` on every mount; DB preference loaded asynchronously overwriting the initial state. | `useState` now initialises synchronously from `localStorage` (`"ocr-sidebar-collapsed"` key); `saveCollapsed` writes to both `localStorage` and the preferences DB; preferences `useEffect` also syncs to `localStorage` on load; `onCollapse` filters `'responsive'` type so mobile breakpoint triggers no longer overwrite the DB value. |
+| **Soft-delete / Recycle Bin missing** — deleting a folder permanently removed it with no recovery path. | Soft-delete column (`deleted_at TEXT`) added to `documents` and `folders` tables. `db_soft_delete_folder_tree`, `db_restore_folder_tree`, `db_list_trash`, `db_permanent_delete_*`, `db_empty_trash` added to `database.py`. Trash routes at `GET /trash`, `POST /trash/folders/{id}/restore`, `DELETE /trash/folders/{id}`, etc. (`routes/trash.py`). Frontend recycle bin inline in the `FolderTree` sidebar (auto-opens when items exist); `trashService.js` for all bin API calls. |
+| **Dashboard 30-second auto-refresh** — polling every 30 s caused unnecessary server load and confused users seeing stale "Updated X ago" text. | `setInterval(loadData, 30000)` removed; dashboard now loads once on mount. Manual refresh button retained. "Updated X ago" timestamp removed. Failed-document count badge still shown when `stats.failed > 0`. |
+| **Collapsed sidebar nav — icon only, no label** — users could not identify pages without expanding the sidebar or waiting for a tooltip. | CSS overrides applied to `.ant-menu-inline-collapsed .ant-menu-item` (flex-column, auto height, icon 18 px, label 10 px below). AntD's built-in tooltip is suppressed (`title: ''`) and replaced with a descriptive `ROUTE_TOOLTIPS` map; in collapsed mode the tooltip shows e.g. _"Browse & manage documents"_ instead of just the page name. |
+| **FolderTree context menu — two tooltips** — AntD `Menu` was setting a native `title` attribute from the React node label text, producing a browser tooltip alongside the AntD `Tooltip`. | `title: ''` added to each item config in `FolderLabel.menuItems`; suppresses the native tooltip while preserving the styled AntD `Tooltip` on each action. |
+| **`Tooltip` import missing in `FolderTree.jsx`** — `Tooltip` was used in `FolderLabel.menuItems` but not imported from `antd`, causing a runtime `ReferenceError`. | `Tooltip` added to the `antd` named imports. |
 
 ### Fixed Since Last Review (May 14 → May 17, 2026)
 
