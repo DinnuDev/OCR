@@ -817,3 +817,72 @@ export const NAV = {
   ADMIN: "Admin Panel",
   NO_ACCESS: "Access Denied",
 };
+
+// ── LLM / OCR Settings page ──────────────────────────────────────────────────
+
+export const LLM_SETTINGS = {
+  PAGE_TITLE: "LLM Settings",
+  PAGE_SUBTITLE: "Configure an AI language model to improve extraction of low-confidence fields.",
+
+  TESSERACT: {
+    CARD_TITLE: "Tesseract OCR Engine",
+    INSTALLED_TAG: "Installed",
+    NOT_INSTALLED_TAG: "Not Installed",
+    REFRESH_BTN: "Refresh",
+    LANGUAGES_LABEL: "Available language packs:",
+    NO_LANGUAGES: "No language packs found.",
+    NOT_INSTALLED_MSG: "Tesseract is not installed on this server.",
+    NOT_INSTALLED_DESC: "OCR processing requires Tesseract. Please install it and ensure it is in the system PATH.",
+  },
+
+  PROVIDER: {
+    CARD_TITLE: "AI Enhancement Provider",
+    NONE: "None (disabled)",
+    OLLAMA: "Ollama (local)",
+    CLAUDE: "Claude (Anthropic)",
+  },
+
+  OLLAMA: {
+    CARD_TITLE: "Ollama Configuration",
+    URL_LABEL: "Ollama Base URL",
+    MODEL_LABEL: "Model",
+    MODEL_PLACEHOLDER: "Select or type model name",
+    REFRESH_TITLE: "Refresh model list from Ollama",
+    NO_MODELS_HINT: "No models found. Make sure Ollama is running at the URL above, then click Refresh.",
+  },
+
+  CLAUDE: {
+    CARD_TITLE: "Anthropic Claude Configuration",
+    API_KEY_LABEL: "API Key",
+    API_KEY_PLACEHOLDER_EXISTING: "Leave blank to keep existing key",
+    API_KEY_PLACEHOLDER_NEW: "sk-ant-…",
+    MODEL_LABEL: "Model",
+    KEY_SAVED_TAG: "Saved",
+    KEY_SAVED_HINT: "A key is already stored — leave blank to keep it.",
+  },
+
+  ANTHROPIC_MODELS: [
+    { value: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku (fast, cheap)" },
+    { value: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (balanced)" },
+    { value: "claude-3-opus-20240229",     label: "Claude 3 Opus (most capable)" },
+  ],
+
+  ADVANCED: {
+    PANEL_HEADER: "Advanced Settings",
+    FALLBACK_LABEL: "Fallback threshold",
+    FALLBACK_HELP: "Fields whose confidence is below this value will be sent to the LLM.",
+    CONFIDENCE_LABEL: "LLM confidence score",
+    CONFIDENCE_HELP: "Confidence assigned to values returned by the LLM.",
+    TIMEOUT_LABEL: "Timeout (seconds)",
+    MAX_TOKENS_LABEL: "Max tokens",
+  },
+
+  TEST: {
+    SUCCESS: (model, latency) => `Connected to ${model} — ${latency} ms`,
+    FAILURE: (error) => `Connection failed: ${error}`,
+  },
+
+  SAVE_SUCCESS: "Settings saved.",
+  SAVE_BTN: "Save Settings",
+  TEST_BTN: "Test Connection",
+};

@@ -1372,8 +1372,10 @@ html[data-theme="dark"] .asst-doc-card-icon { color: #A78BFA; }
 .asst-doc-card-body {
   flex: 1;
   min-width: 0;
+  min-height: 34px; /* locks height to 2-line variant so cards with missing type/date stay consistent */
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
 }
 

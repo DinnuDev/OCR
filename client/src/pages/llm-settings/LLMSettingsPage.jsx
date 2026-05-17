@@ -10,27 +10,29 @@ import {
   Radio,
   Select,
   Slider,
+  Space,
   Spin,
   Tag,
   Typography,
 } from "antd";
 import {
   ApiOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
   ReloadOutlined,
   SaveOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
+import { useCallback, useEffect, useState } from "react";
+import { checkHealth } from "../../services/documentService";
+import { LLM_SETTINGS } from "../../constants/labels";
 import { useLLMSettings } from "./useLLMSettings";
 import "./LLMSettingsPage.css";
 
 const { Title, Text } = Typography;
 const { Panel } = Collapse;
 
-const ANTHROPIC_MODELS = [
-  { value: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku (fast, cheap)" },
-  { value: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet (balanced)" },
-  { value: "claude-3-opus-20240229", label: "Claude 3 Opus (most capable)" },
-];
+const { ANTHROPIC_MODELS } = LLM_SETTINGS;
 
 export default function LLMSettingsPage() {
   const {
@@ -50,6 +52,23 @@ export default function LLMSettingsPage() {
     refreshModels,
   } = useLLMSettings();
 
+  const [tesseractHealth, setTesseractHealth] = useState(null);
+  const [loadingTesseract, setLoadingTesseract] = useState(false);
+
+  const loadTesseractStatus = useCallback(async () => {
+    setLoadingTesseract(true);
+    try {
+      const data = await checkHealth();
+      setTesseractHealth(data);
+    } catch {
+      setTesseractHealth(null);
+    } finally {
+      setLoadingTesseract(false);
+    }
+  }, []);
+
+  useEffect(() => { loadTesseractStatus(); }, [loadTesseractStatus]);
+
   if (loading) {
     return (
       <div style={{ textAlign: "center", paddingTop: 80 }}>
@@ -68,14 +87,61 @@ export default function LLMSettingsPage() {
     <div className="llm-settings-page">
       <Title level={3}>
         <ApiOutlined style={{ marginRight: 8 }} />
-        LLM Settings
+        {LLM_SETTINGS.PAGE_TITLE}
       </Title>
       <Text type="secondary">
-        Configure an AI language model to improve extraction of low-confidence fields.
+        {LLM_SETTINGS.PAGE_SUBTITLE}
       </Text>
 
+      {/* ── Tesseract OCR Engine ──────────────────────────────────── */}
+      <Card
+        className="section-card"
+        style={{ marginTop: 20 }}
+        title={
+          <Space>
+            <ThunderboltOutlined />
+            {LLM_SETTINGS.TESSERACT.CARD_TITLE}
+            {loadingTesseract ? (
+              <Spin size="small" />
+            ) : tesseractHealth?.tesseract?.installed ? (
+              <Tag color="success" icon={<CheckCircleOutlined />}>{LLM_SETTINGS.TESSERACT.INSTALLED_TAG}</Tag>
+            ) : (
+              <Tag color="error" icon={<CloseCircleOutlined />}>{LLM_SETTINGS.TESSERACT.NOT_INSTALLED_TAG}</Tag>
+            )}
+          </Space>
+        }
+        extra={
+          <Button size="small" icon={<ReloadOutlined />} onClick={loadTesseractStatus} loading={loadingTesseract}>
+            {LLM_SETTINGS.TESSERACT.REFRESH_BTN}
+          </Button>
+        }
+      >
+        {tesseractHealth?.tesseract?.installed ? (
+          <>
+            <Text type="secondary" style={{ display: "block", marginBottom: 8 }}>
+              {LLM_SETTINGS.TESSERACT.LANGUAGES_LABEL}
+            </Text>
+            <Space wrap>
+              {(tesseractHealth.tesseract.languages || []).length > 0
+                ? tesseractHealth.tesseract.languages.map((lang) => (
+                    <Tag key={lang}>{lang}</Tag>
+                  ))
+                : <Text type="secondary">{LLM_SETTINGS.TESSERACT.NO_LANGUAGES}</Text>
+              }
+            </Space>
+          </>
+        ) : (
+          <Alert
+            type="warning"
+            showIcon
+            message={LLM_SETTINGS.TESSERACT.NOT_INSTALLED_MSG}
+            description={LLM_SETTINGS.TESSERACT.NOT_INSTALLED_DESC}
+          />
+        )}
+      </Card>
+
       {/* ── Provider selector ─────────────────────────────────────── */}
-      <Card className="section-card" style={{ marginTop: 20 }} title="Provider">
+      <Card className="section-card" style={{ marginTop: 16 }} title={LLM_SETTINGS.PROVIDER.CARD_TITLE}>
         <Radio.Group
           className="provider-radio-group"
           value={config.provider}
@@ -83,30 +149,30 @@ export default function LLMSettingsPage() {
           optionType="button"
           buttonStyle="solid"
         >
-          <Radio.Button value="none">None (disabled)</Radio.Button>
+          <Radio.Button value="none">{LLM_SETTINGS.PROVIDER.NONE}</Radio.Button>
           <Radio.Button value="ollama">
             <Badge color="green" />
-            &nbsp;Ollama (local)
+            &nbsp;{LLM_SETTINGS.PROVIDER.OLLAMA}
           </Radio.Button>
           <Radio.Button value="claude">
             <Badge color="purple" />
-            &nbsp;Claude (Anthropic)
+            &nbsp;{LLM_SETTINGS.PROVIDER.CLAUDE}
           </Radio.Button>
         </Radio.Group>
       </Card>
 
       {/* ── Ollama section ────────────────────────────────────────── */}
       {config.provider === "ollama" && (
-        <Card className="section-card" title="Ollama Configuration">
+        <Card className="section-card" title={LLM_SETTINGS.OLLAMA.CARD_TITLE}>
           <Form layout="vertical">
-            <Form.Item label="Ollama Base URL">
+            <Form.Item label={LLM_SETTINGS.OLLAMA.URL_LABEL}>
               <Input
                 value={config.ollama_base_url}
                 onChange={(e) => updateConfig({ ollama_base_url: e.target.value })}
                 placeholder="http://localhost:11434"
               />
             </Form.Item>
-            <Form.Item label="Model">
+            <Form.Item label={LLM_SETTINGS.OLLAMA.MODEL_LABEL}>
               <div style={{ display: "flex", gap: 8 }}>
                 <Select
                   style={{ flex: 1 }}
@@ -116,18 +182,18 @@ export default function LLMSettingsPage() {
                   loading={loadingModels}
                   showSearch
                   allowClear
-                  placeholder="Select or type model name"
+                  placeholder={LLM_SETTINGS.OLLAMA.MODEL_PLACEHOLDER}
                 />
                 <Button
                   icon={<ReloadOutlined />}
                   onClick={refreshModels}
                   loading={loadingModels}
-                  title="Refresh model list from Ollama"
+                  title={LLM_SETTINGS.OLLAMA.REFRESH_TITLE}
                 />
               </div>
               {ollamaModels.length === 0 && !loadingModels && (
                 <div className="api-key-hint">
-                  No models found. Make sure Ollama is running at the URL above, then click Refresh.
+                  {LLM_SETTINGS.OLLAMA.NO_MODELS_HINT}
                 </div>
               )}
             </Form.Item>
@@ -137,21 +203,21 @@ export default function LLMSettingsPage() {
 
       {/* ── Claude section ────────────────────────────────────────── */}
       {config.provider === "claude" && (
-        <Card className="section-card" title="Anthropic Claude Configuration">
+        <Card className="section-card" title={LLM_SETTINGS.CLAUDE.CARD_TITLE}>
           <Form layout="vertical">
-            <Form.Item label="API Key">
+            <Form.Item label={LLM_SETTINGS.CLAUDE.API_KEY_LABEL}>
               <Input.Password
                 value={config.anthropic_api_key}
                 onChange={(e) => updateConfig({ anthropic_api_key: e.target.value })}
-                placeholder={apiKeySaved ? "Leave blank to keep existing key" : "sk-ant-…"}
+                placeholder={apiKeySaved ? LLM_SETTINGS.CLAUDE.API_KEY_PLACEHOLDER_EXISTING : LLM_SETTINGS.CLAUDE.API_KEY_PLACEHOLDER_NEW}
               />
               {apiKeySaved && !config.anthropic_api_key && (
                 <div className="api-key-hint">
-                  <Tag color="green">Saved</Tag> A key is already stored — leave blank to keep it.
+                  <Tag color="green">{LLM_SETTINGS.CLAUDE.KEY_SAVED_TAG}</Tag> {LLM_SETTINGS.CLAUDE.KEY_SAVED_HINT}
                 </div>
               )}
             </Form.Item>
-            <Form.Item label="Model">
+            <Form.Item label={LLM_SETTINGS.CLAUDE.MODEL_LABEL}>
               <Select
                 value={config.anthropic_model}
                 onChange={(v) => updateConfig({ anthropic_model: v })}
@@ -165,11 +231,11 @@ export default function LLMSettingsPage() {
       {/* ── Advanced settings ─────────────────────────────────────── */}
       {config.provider !== "none" && (
         <Collapse className="advanced-collapse" style={{ marginBottom: 20 }}>
-          <Panel header="Advanced Settings" key="advanced">
+          <Panel header={LLM_SETTINGS.ADVANCED.PANEL_HEADER} key="advanced">
             <Form layout="vertical">
               <Form.Item
-                label="Fallback threshold"
-                help="Fields whose confidence is below this value will be sent to the LLM."
+                label={LLM_SETTINGS.ADVANCED.FALLBACK_LABEL}
+                help={LLM_SETTINGS.ADVANCED.FALLBACK_HELP}
               >
                 <div className="slider-row">
                   <Slider
@@ -189,8 +255,8 @@ export default function LLMSettingsPage() {
                 </div>
               </Form.Item>
               <Form.Item
-                label="LLM confidence score"
-                help="Confidence assigned to values returned by the LLM."
+                label={LLM_SETTINGS.ADVANCED.CONFIDENCE_LABEL}
+                help={LLM_SETTINGS.ADVANCED.CONFIDENCE_HELP}
               >
                 <div className="slider-row">
                   <Slider
@@ -209,7 +275,7 @@ export default function LLMSettingsPage() {
                   />
                 </div>
               </Form.Item>
-              <Form.Item label="Timeout (seconds)">
+              <Form.Item label={LLM_SETTINGS.ADVANCED.TIMEOUT_LABEL}>
                 <InputNumber
                   min={5}
                   max={300}
@@ -217,7 +283,7 @@ export default function LLMSettingsPage() {
                   onChange={(v) => updateConfig({ timeout_seconds: v })}
                 />
               </Form.Item>
-              <Form.Item label="Max tokens">
+              <Form.Item label={LLM_SETTINGS.ADVANCED.MAX_TOKENS_LABEL}>
                 <InputNumber
                   min={256}
                   max={8192}
@@ -238,8 +304,8 @@ export default function LLMSettingsPage() {
           type={testResult.ok ? "success" : "error"}
           message={
             testResult.ok
-              ? `Connected to ${testResult.model} — ${testResult.latency_ms} ms`
-              : `Connection failed: ${testResult.error}`
+              ? LLM_SETTINGS.TEST.SUCCESS(testResult.model, testResult.latency_ms)
+              : LLM_SETTINGS.TEST.FAILURE(testResult.error)
           }
           showIcon
           style={{ marginBottom: 16 }}
@@ -251,7 +317,7 @@ export default function LLMSettingsPage() {
         <Alert type="error" message={saveError} showIcon style={{ marginBottom: 16 }} />
       )}
       {saveSuccess && (
-        <Alert type="success" message="Settings saved." showIcon style={{ marginBottom: 16 }} />
+        <Alert type="success" message={LLM_SETTINGS.SAVE_SUCCESS} showIcon style={{ marginBottom: 16 }} />
       )}
 
       {/* ── Footer actions ─────────────────────────────────────────── */}
@@ -262,7 +328,7 @@ export default function LLMSettingsPage() {
           loading={saving}
           onClick={save}
         >
-          Save Settings
+          {LLM_SETTINGS.SAVE_BTN}
         </Button>
         {config.provider !== "none" && (
           <Button
@@ -270,7 +336,7 @@ export default function LLMSettingsPage() {
             loading={testing}
             onClick={testConnection}
           >
-            Test Connection
+            {LLM_SETTINGS.TEST_BTN}
           </Button>
         )}
       </div>
