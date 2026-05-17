@@ -29,6 +29,8 @@ import {
   QuestionCircleOutlined,
   ReloadOutlined,
   RobotOutlined,
+  HistoryOutlined,
+  SearchOutlined,
   SettingOutlined,
   SyncOutlined,
   TeamOutlined,
@@ -700,6 +702,15 @@ export default function AppLayout() {
     } catch { return true; }
   });
   const [profileOpen, setProfileOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [searchHistory, setSearchHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("ocr-search-history") || "[]"); } catch { return []; }
+  });
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const searchInputRef = useRef(null);
+  const searchDocCacheRef = useRef(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [health, setHealth] = useState(null);
   const navigate = useNavigate();
@@ -739,6 +750,48 @@ export default function AppLayout() {
     setUserPreferences(token, { sidebar_collapsed: next }).catch(() => {});
   }, [token]);
 
+  const saveSearchHistory = useCallback((term) => {
+    setSearchHistory((prev) => {
+      const updated = [term, ...prev.filter((s) => s !== term)].slice(0, 8);
+      try { localStorage.setItem("ocr-search-history", JSON.stringify(updated)); } catch { /* ignore */ }
+      return updated;
+    });
+  }, []);
+
+  const closeSearchPalette = useCallback(() => {
+    setSearchPaletteOpen(false);
+    setGlobalSearch("");
+    setSearchSuggestions([]);
+  }, []);
+
+  const buildSuggestions = useCallback((val) => {
+    if (!val.trim()) {
+      setSearchSuggestions(searchHistory.map((h) => ({ value: h, type: "history" })));
+      return;
+    }
+    const q = val.toLowerCase();
+    const docs = (searchDocCacheRef.current || [])
+      .filter((name) => name.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((name) => ({ value: name, type: "document" }));
+    setSearchSuggestions(docs);
+  }, [searchHistory]);
+
+  const handleSearchChange = useCallback((val) => {
+    setGlobalSearch(val ?? "");
+    buildSuggestions(val ?? "");
+  }, [buildSuggestions]);
+
+  const handleSearch = useCallback((term) => {
+    const t = (term || "").trim();
+    if (!t) return;
+    saveSearchHistory(t);
+    navigate(`/documents?q=${encodeURIComponent(t)}`);
+    setSearchPaletteOpen(false);
+    setGlobalSearch("");
+    setSearchSuggestions([]);
+  }, [saveSearchHistory, navigate]);
+
   useEffect(() => {
     const fetchHealth = async () => {
       const result = await checkHealth();
@@ -747,6 +800,13 @@ export default function AppLayout() {
     fetchHealth();
     const interval = setInterval(fetchHealth, 60000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Populate document name cache for search suggestions (lazy, once)
+  useEffect(() => {
+    getDocuments()
+      .then((docs) => { searchDocCacheRef.current = docs.map((d) => d.name); })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -760,6 +820,11 @@ export default function AppLayout() {
       } else if (e.ctrlKey && e.key === "d") {
         e.preventDefault();
         navigate("/documents");
+      } else if (e.ctrlKey && e.key === "k") {
+        e.preventDefault();
+        setSearchPaletteOpen(true);
+      } else if (e.key === "?") {
+        setShortcutsOpen(true);
       }
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -984,6 +1049,16 @@ export default function AppLayout() {
 
           <div className="u-ui">
             {!isMobile && (
+              <Tooltip title="Search documents (Ctrl+K)">
+                <Button
+                  type="text"
+                  icon={<SearchOutlined />}
+                  className="app-header-icon-btn"
+                  onClick={() => setSearchPaletteOpen(true)}
+                />
+              </Tooltip>
+            )}
+            {!isMobile && (
               <Tooltip
                 title={
                   <div className="u-fs-12">
@@ -1002,6 +1077,7 @@ export default function AppLayout() {
                   type="text"
                   icon={<QuestionCircleOutlined />}
                   className="app-header-icon-btn"
+                  onClick={() => setShortcutsOpen(true)}
                 />
               </Tooltip>
             )}
@@ -1027,6 +1103,144 @@ export default function AppLayout() {
       token={token}
       refreshUser={refreshUser}
     />
+    <Modal
+      open={searchPaletteOpen}
+      onCancel={closeSearchPalette}
+      footer={null}
+      title={null}
+      closable={false}
+      destroyOnClose
+      width={560}
+      style={{ top: 100 }}
+      className="search-palette-modal"
+      styles={{ body: { padding: 0 } }}
+      maskClosable
+      afterOpenChange={(open) => { if (open) searchInputRef.current?.focus(); }}
+    >
+      <div className="search-palette">
+        <div className="search-palette-input-row">
+          <SearchOutlined className="search-palette-search-icon" />
+          <input
+            ref={searchInputRef}
+            className="search-palette-native-input"
+            placeholder="Search documents…"
+            value={globalSearch}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSearch(globalSearch);
+              if (e.key === "Escape") closeSearchPalette();
+            }}
+          />
+          {globalSearch ? (
+            <button
+              className="search-palette-clear-btn"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setGlobalSearch("");
+                setSearchSuggestions([]);
+                searchInputRef.current?.focus();
+              }}
+            >
+              <CloseCircleOutlined />
+            </button>
+          ) : (
+            <kbd className="search-palette-esc-hint">Esc</kbd>
+          )}
+        </div>
+
+        {searchSuggestions.length > 0 && (
+          <div className="search-palette-results">
+            {searchSuggestions.some((s) => s.type === "history") && (
+              <>
+                <div className="search-palette-section-header">
+                  <span>Recent searches</span>
+                  <button
+                    className="search-palette-clear-history"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setSearchHistory([]);
+                      setSearchSuggestions([]);
+                      try { localStorage.removeItem("ocr-search-history"); } catch { /* ignore */ }
+                      searchInputRef.current?.focus();
+                    }}
+                  >
+                    Clear all
+                  </button>
+                </div>
+                {searchSuggestions.filter((s) => s.type === "history").map((item) => (
+                  <button
+                    key={item.value}
+                    className="search-palette-item"
+                    onMouseDown={(e) => { e.preventDefault(); handleSearch(item.value); }}
+                  >
+                    <HistoryOutlined className="search-palette-item-icon" />
+                    <span className="search-palette-item-text">{item.value}</span>
+                    <span className="search-palette-item-enter">↵</span>
+                  </button>
+                ))}
+              </>
+            )}
+            {searchSuggestions.some((s) => s.type === "document") && (
+              <>
+                <div className="search-palette-section-header">
+                  <span>Documents</span>
+                </div>
+                {searchSuggestions.filter((s) => s.type === "document").map((item) => (
+                  <button
+                    key={item.value}
+                    className="search-palette-item"
+                    onMouseDown={(e) => { e.preventDefault(); handleSearch(item.value); }}
+                  >
+                    <FileTextOutlined className="search-palette-item-icon" />
+                    <span className="search-palette-item-text">{item.value}</span>
+                    <span className="search-palette-item-enter">↵</span>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
+        {!globalSearch && searchSuggestions.length === 0 && (
+          <div className="search-palette-empty">
+            Type to search, or press <kbd>↵</kbd> to browse all documents
+          </div>
+        )}
+
+        <div className="search-palette-footer">
+          <span><kbd>↵</kbd> search</span>
+          <span><kbd>↑↓</kbd> navigate</span>
+          <span><kbd>Esc</kbd> close</span>
+        </div>
+      </div>
+    </Modal>
+    <Modal
+      open={shortcutsOpen}
+      onCancel={() => setShortcutsOpen(false)}
+      footer={null}
+      title="Keyboard Shortcuts"
+      width={400}
+    >
+      <table style={{ width: "100%", borderCollapse: "collapse", lineHeight: 2 }}>
+        <tbody>
+          {[
+            ["Ctrl+K", "Open search palette"],
+            ["Ctrl+U", "Go to Upload"],
+            ["Ctrl+D", "Go to Documents"],
+            ["?",      "Open this reference (outside inputs)"],
+            ["F2",     "Rename selected folder (Folder Tree)"],
+            ["Delete", "Delete selected folder (Folder Tree)"],
+          ].map(([key, desc]) => (
+            <tr key={key}>
+              <td style={{ paddingRight: 16, whiteSpace: "nowrap" }}>
+                <code style={{ fontSize: 12 }}>{key}</code>
+              </td>
+              <td style={{ color: "var(--ant-color-text-secondary, #666)", fontSize: 13 }}>{desc}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Modal>
   </>
   </AssistantProvider>
   );

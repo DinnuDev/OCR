@@ -1,4 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
+import dayjs from "dayjs";
+import relativeTime from "dayjs/plugin/relativeTime";
+dayjs.extend(relativeTime);
 import ReactFlow, {
   addEdge,
   Background,
@@ -24,6 +27,7 @@ import {
   Select,
   Space,
   Spin,
+  Statistic,
   Switch,
   Table,
   Tabs,
@@ -54,6 +58,7 @@ import {
   ReloadOutlined,
   RestOutlined,
   SaveOutlined,
+  SyncOutlined,
   ThunderboltOutlined,
   UnorderedListOutlined,
   UploadOutlined,
@@ -897,25 +902,51 @@ export default function WorkflowBuilder() {
   };
 
   const execCols = [
-    { title: "ID", dataIndex: "id", key: "id", ellipsis: true, width: 120 },
     {
       title: "Status", dataIndex: "status", key: "status", width: 110,
       render: (s) => {
-        const colors = { completed: "success", running: "processing", pending: "warning", failed: "error" };
-        return <Tag color={colors[s] || "default"}>{s}</Tag>;
+        const cfg = {
+          completed: { color: "success",    icon: <CheckCircleOutlined /> },
+          running:   { color: "processing", icon: <SyncOutlined spin /> },
+          pending:   { color: "warning",    icon: <ClockCircleOutlined /> },
+          failed:    { color: "error",      icon: <CloseCircleOutlined /> },
+        }[s] || { color: "default" };
+        return <Tag icon={cfg.icon} color={cfg.color}>{s}</Tag>;
       },
     },
-    { title: "Result", dataIndex: "final_result", key: "final_result", width: 140 },
-    { title: "Created", dataIndex: "created_at", key: "created_at", ellipsis: true },
     {
-      title: "Trace", key: "trace",
-      render: (_, row) => (
-        <Button size="small" onClick={() => Modal.info({
-          title: "Execution Trace",
-          width: 700,
-          content: <pre className="u-ui-113">{JSON.stringify(row.execution_trace, null, 2)}</pre>,
-        })}>View</Button>
-      ),
+      title: "Result", dataIndex: "final_result", key: "final_result", width: 160,
+      render: (r) => {
+        if (!r) return <Text type="secondary">—</Text>;
+        const colors = {
+          approved: "success",   eligible:    "success",
+          denied:   "error",     ineligible:  "error",
+          needs_review: "warning", refer:     "warning",
+        };
+        return <Tag color={colors[r] || "blue"}>{r.replace(/_/g, " ").toUpperCase()}</Tag>;
+      },
+    },
+    {
+      title: "Error", dataIndex: "error", key: "error", ellipsis: true,
+      render: (e) => e
+        ? <Text type="danger" style={{ fontSize: 12 }} title={e}>{e}</Text>
+        : null,
+    },
+    {
+      title: "Created", dataIndex: "created_at", key: "created_at", width: 140,
+      render: (v) => v ? (
+        <Tooltip title={v}>
+          <Text style={{ fontSize: 12 }}>{dayjs(v).fromNow()}</Text>
+        </Tooltip>
+      ) : "—",
+    },
+    {
+      title: "Updated", dataIndex: "updated_at", key: "updated_at", width: 140,
+      render: (v) => v ? (
+        <Tooltip title={v}>
+          <Text style={{ fontSize: 12 }}>{dayjs(v).fromNow()}</Text>
+        </Tooltip>
+      ) : "—",
     },
   ];
 
@@ -1355,8 +1386,45 @@ export default function WorkflowBuilder() {
                   <Button size="small" icon={<ReloadOutlined />} onClick={loadExecutions}>Refresh</Button>
                 }
               >
-                <Table size="small" dataSource={executions} rowKey="id"
-                  columns={execCols} loading={loadingExec} pagination={{ pageSize: 10 }} />
+                {executions.length > 0 && (() => {
+                  const total     = executions.length;
+                  const completed = executions.filter((e) => e.status === "completed").length;
+                  const failed    = executions.filter((e) => e.status === "failed").length;
+                  const running   = executions.filter((e) => e.status === "running" || e.status === "pending").length;
+                  const rate      = Math.round((completed / total) * 100);
+                  return (
+                    <div style={{ display: "flex", gap: 20, padding: "8px 4px 12px", flexWrap: "wrap", borderBottom: "1px solid var(--ant-color-border, #f0f0f0)", marginBottom: 8 }}>
+                      {[
+                        { label: "Total Runs",   value: total,     color: undefined },
+                        { label: "Completed",    value: completed, color: "#52c41a" },
+                        { label: "Failed",       value: failed,    color: failed > 0 ? "#ff4d4f" : undefined },
+                        { label: "In Progress",  value: running,   color: running > 0 ? "#1677ff" : undefined },
+                        { label: "Success Rate", value: `${rate}%`, color: rate >= 80 ? "#52c41a" : rate >= 50 ? "#fa8c16" : "#ff4d4f" },
+                      ].map(({ label, value, color }) => (
+                        <div key={label} style={{ textAlign: "center", minWidth: 60 }}>
+                          <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2, color }}>{value}</div>
+                          <Text type="secondary" style={{ fontSize: 11 }}>{label}</Text>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+                <Table
+                  size="small"
+                  dataSource={executions}
+                  rowKey="id"
+                  columns={execCols}
+                  loading={loadingExec}
+                  pagination={{ pageSize: 10 }}
+                  expandable={{
+                    expandedRowRender: (row) => (
+                      <pre style={{ fontSize: 11, maxHeight: 220, overflow: "auto", margin: 0, background: "var(--ant-color-bg-layout, #f5f5f5)", padding: 10, borderRadius: 4 }}>
+                        {JSON.stringify(row.execution_trace, null, 2)}
+                      </pre>
+                    ),
+                    rowExpandable: (row) => Boolean(row.execution_trace),
+                  }}
+                />
               </TabPane>
             </Tabs>
           </>

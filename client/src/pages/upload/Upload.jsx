@@ -25,20 +25,27 @@ import {
   Card,
   Col,
   Empty,
+  Modal,
   Row,
   Space,
   Tag,
   Tooltip,
+  TreeSelect,
   Typography,
   message,
 } from "antd";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
+  getDocuments,
   pollDocumentStatus,
   uploadDocument,
 } from "../../services/documentService";
+import {
+  buildFolderTree,
+  getFolders,
+} from "../../services/folderService";
 import {
   addFile,
   markInterrupted,
@@ -58,8 +65,17 @@ export default function UploadPage() {
   const queue = useSelector((state) => state.upload.queue);
 
   const queueAtMount = useRef(queue);
-
   const polledSet = useRef(new Set());
+  const existingDocNamesRef = useRef(new Set());
+
+  const [folders, setFolders]                     = useState([]);
+  const [selectedFolderId, setSelectedFolderId]   = useState(null);
+
+  const folderTreeData = useMemo(() => {
+    const toAnt = (nodes) =>
+      nodes.map((n) => ({ value: n.id, title: n.name, children: n.children?.length ? toAnt(n.children) : undefined }));
+    return toAnt(buildFolderTree(folders));
+  }, [folders]);
 
   useEffect(() => {
 
@@ -96,8 +112,30 @@ export default function UploadPage() {
 
   }, [dispatch]);
 
+  useEffect(() => {
+    getFolders().then(setFolders).catch(() => {});
+    getDocuments().then((docs) => {
+      existingDocNamesRef.current = new Set(docs.map((d) => d.name.toLowerCase()));
+    }).catch(() => {});
+  }, []);
+
   const processFile = useCallback(
     async (file) => {
+      // ── Duplicate name check ──────────────────────────────────────────────────
+      if (existingDocNamesRef.current.has(file.name.toLowerCase())) {
+        const proceed = await new Promise((resolve) => {
+          Modal.confirm({
+            title:      "Possible duplicate",
+            content:    `A document named "${file.name}" already exists. Upload anyway?`,
+            okText:     "Upload anyway",
+            cancelText: "Skip",
+            onOk:       () => resolve(true),
+            onCancel:   () => resolve(false),
+          });
+        });
+        if (!proceed) return;
+      }
+
       const uid = file.uid || `${Date.now()}-${Math.random()}`;
 
       dispatch(
@@ -107,11 +145,10 @@ export default function UploadPage() {
       try {
         const result = await uploadDocument(
           file,
-
           (percent) => dispatch(updateFile({ uid, percent })),
-
           (docId) =>
-            dispatch(updateFile({ uid, documentId: docId, status: "processing" }))
+            dispatch(updateFile({ uid, documentId: docId, status: "processing" })),
+          selectedFolderId,
         );
 
         dispatch(
@@ -125,7 +162,7 @@ export default function UploadPage() {
         message.error(`${file.name} upload failed: ${error.message}`);
       }
     },
-    [dispatch]
+    [dispatch, selectedFolderId]
   );
 
   const handleChange = (info) => {
@@ -214,6 +251,23 @@ export default function UploadPage() {
       </div>
 
       <Card className="upload-drop-card" styles={{ body: { padding: "20px" } }}>
+        <div style={{ marginBottom: 16 }}>
+          <Text type="secondary" style={{ display: "block", marginBottom: 4, fontSize: 13 }}>
+            Upload to folder <span style={{ fontWeight: 400 }}>(optional)</span>
+          </Text>
+          <TreeSelect
+            style={{ width: "100%" }}
+            placeholder="Root — no folder"
+            treeData={folderTreeData}
+            value={selectedFolderId}
+            onChange={setSelectedFolderId}
+            allowClear
+            treeDefaultExpandAll
+            showSearch
+            treeLine
+            treeNodeFilterProp="title"
+          />
+        </div>
         <Dragger {...uploadProps} className="upload-dragger">
           <div className="upload-dragger-inner">
             <div className="upload-dragger-icon-wrap">

@@ -47,7 +47,7 @@ import {
   Typography,
 } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   bulkDeleteDocuments,
   deleteDocument,
@@ -114,7 +114,8 @@ function MoveFolderModal({ open, onOk, onCancel, loading, folders }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function Documents() {
   const navigate = useNavigate();
-  const [searchText, setSearchText]     = useState("");
+  const [searchParams] = useSearchParams();
+  const [searchText, setSearchText]     = useState(() => searchParams.get("q") ?? "");
   const [typeFilter, setTypeFilter]     = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewMode, setViewMode]         = useState("cards");
@@ -170,7 +171,14 @@ export default function Documents() {
     });
     return counts;
   }, [documents]);
-
+  // ── per-folder document counts (for folder count badges) ─────────────────────
+  const folderDocCounts = useMemo(() => {
+    const counts = {};
+    documents.forEach((d) => {
+      if (d.folderId) counts[d.folderId] = (counts[d.folderId] ?? 0) + 1;
+    });
+    return counts;
+  }, [documents]);
   // ── Filtered documents (by folder node + search/type/status) ───────────────
   const filteredDocuments = useMemo(() => {
     let base = documents;
@@ -430,6 +438,7 @@ export default function Documents() {
             selectedNode={selectedNode}
             onSelectNode={setSelectedNode}
             docTypeCounts={docTypeCounts}
+            folderDocCounts={folderDocCounts}
             folders={folders}
             onFoldersChange={loadFolders}
             onDocumentsChange={loadDocuments}

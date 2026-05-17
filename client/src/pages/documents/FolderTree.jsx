@@ -9,6 +9,7 @@ import {
   MoreOutlined,
   PlusOutlined,
   RestOutlined,
+  SearchOutlined,
   TagsOutlined,
 } from "@ant-design/icons";
 import {
@@ -19,6 +20,7 @@ import {
   Input,
   message,
   Modal,
+  notification,
   Popconfirm,
   Space,
   Spin,
@@ -51,13 +53,14 @@ export const NODE_UNCLASSIFIED = "__unclassified__";
 export const NODE_BY_TYPE      = "__by_type__";
 
 // ── Recursive tree rendering ──────────────────────────────────────────────────
-function buildAntTreeData(nodes, docTypeCounts, onAction) {
+function buildAntTreeData(nodes, docTypeCounts, folderDocCounts, onAction) {
   return nodes.map((node) => ({
     key:       node.id,
     title:     (
       <FolderLabel
         folder={node}
         onAction={onAction}
+        docCount={folderDocCounts[node.id] ?? 0}
       />
     ),
     icon:      ({ expanded }) =>
@@ -65,7 +68,7 @@ function buildAntTreeData(nodes, docTypeCounts, onAction) {
         ? <FolderOpenOutlined style={{ color: node.color || "#1677ff" }} />
         : <FolderOutlined    style={{ color: node.color || "#1677ff" }} />,
     children:  node.children?.length
-      ? buildAntTreeData(node.children, docTypeCounts, onAction)
+      ? buildAntTreeData(node.children, docTypeCounts, folderDocCounts, onAction)
       : undefined,
     isLeaf:    !node.children?.length,
     _raw:      node,
@@ -73,7 +76,7 @@ function buildAntTreeData(nodes, docTypeCounts, onAction) {
 }
 
 // ── Folder label with context menu ───────────────────────────────────────────
-function FolderLabel({ folder, onAction }) {
+function FolderLabel({ folder, onAction, docCount = 0 }) {
   const menuItems = [
     {
       key:   "rename",
@@ -105,6 +108,11 @@ function FolderLabel({ folder, onAction }) {
       style={{ display: "flex", alignItems: "center", width: "100%", gap: 4, paddingRight: 2 }}
     >
       <Text ellipsis style={{ flex: 1, minWidth: 0, fontSize: 13 }}>{folder.name}</Text>
+      {docCount > 0 && (
+        <Tag style={{ fontSize: 10, padding: "0 4px", lineHeight: "16px", height: 16, marginInlineEnd: 2, flexShrink: 0 }}>
+          {docCount}
+        </Tag>
+      )}
       <Dropdown menu={{ items: menuItems }} trigger={["click"]} onClick={(e) => e.stopPropagation()}>
         <Button
           type="text"
@@ -124,7 +132,7 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
 
   useEffect(() => {
     if (open) {
-      form.setFieldsValue(initialValues ?? { name: "", color: "#0" });
+      form.setFieldsValue(initialValues ?? { name: "", color: "#1677ff" });
     }
   }, [open, initialValues, form]);
 
@@ -154,7 +162,13 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
           <Input maxLength={255} />
         </Form.Item>
         <Form.Item name="color" label="Color">
-          <ColorPicker showText />
+          <ColorPicker
+            showText
+            presets={[{
+              label: "Quick pick",
+              colors: ["#1677ff", "#52c41a", "#faad14", "#ff4d4f", "#722ed1", "#13c2c2", "#eb2f96", "#fa8c16", "#8c8c8c"],
+            }]}
+          />
         </Form.Item>
       </Form>
     </Modal>
@@ -162,8 +176,9 @@ function FolderFormModal({ open, title, initialValues, onOk, onCancel, loading }
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts = {}, folders = [], onFoldersChange, onDocumentsChange }) {
+export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts = {}, folderDocCounts = {}, folders = [], onFoldersChange, onDocumentsChange }) {
   const [expandedKeys, setExpandedKeys]       = useState([]);
+  const [folderSearch, setFolderSearch]       = useState("");
   const [modalState, setModalState]           = useState({ open: false, mode: null, folder: null });
   const [modalLoading, setModalLoading]       = useState(false);
   const [deleteTarget, setDeleteTarget]       = useState(null);
@@ -249,8 +264,25 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
     }
   }, []);
 
-  const tree     = buildFolderTree(folders);
-  const antNodes = buildAntTreeData(tree, docTypeCounts, handleAction);
+  // ── Folder search filter ──────────────────────────────────────────────────
+  const filterFolderTree = (nodes, search) => {
+    if (!search) return nodes;
+    const lower = search.toLowerCase();
+    return nodes.reduce((acc, node) => {
+      const filteredChildren = node.children?.length ? filterFolderTree(node.children, search) : [];
+      if (node.name.toLowerCase().includes(lower) || filteredChildren.length) {
+        acc.push({ ...node, children: filteredChildren.length ? filteredChildren : node.children });
+      }
+      return acc;
+    }, []);
+  };
+  const collectFolderIds = (nodes) =>
+    nodes.reduce((acc, n) => { acc.push(n.id); if (n.children) acc.push(...collectFolderIds(n.children)); return acc; }, []);
+
+  const rawTree          = buildFolderTree(folders);
+  const filteredTree     = filterFolderTree(rawTree, folderSearch);
+  const antNodes         = buildAntTreeData(filteredTree, docTypeCounts, folderDocCounts, handleAction);
+  const searchExpandedKeys = folderSearch ? collectFolderIds(filteredTree) : null;
 
   // Static virtual nodes always shown at top
   const virtualNodes = [
@@ -389,15 +421,33 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleteLoading(true);
+    const deletedId   = deleteTarget.id;
+    const deletedName = deleteTarget.name;
     try {
-      await deleteFolder(deleteTarget.id);
-      message.success("Folder moved to recycle bin");
-      // If the deleted folder was selected, fall back to "all"
-      if (selectedNode?.type === "folder" && selectedNode.id === deleteTarget.id) {
+      await deleteFolder(deletedId);
+      if (selectedNode?.type === "folder" && selectedNode.id === deletedId) {
         onSelectNode({ type: "all" });
       }
       setDeleteTarget(null);
       onFoldersChange?.();
+      const notifKey = `undo-delete-${deletedId}`;
+      notification.open({
+        key:         notifKey,
+        message:     `"${deletedName}" moved to Recycle Bin`,
+        description: "Click Restore to undo.",
+        duration:    8,
+        btn: (
+          <Button size="small" onClick={async () => {
+            notification.destroy(notifKey);
+            try {
+              await restoreFolder(deletedId);
+              onFoldersChange?.();
+              loadTrash();
+              message.success(`"${deletedName}" restored`);
+            } catch { message.error("Restore failed"); }
+          }}>Restore</Button>
+        ),
+      });
     } catch (err) {
       message.error(err.message || "Delete failed");
     } finally {
@@ -413,13 +463,30 @@ export default function FolderTree({ selectedNode, onSelectNode, docTypeCounts =
                    : modalState.mode === "new-sub"    ? `New sub-folder in "${modalState.folder?.name}"`
                    : "New Folder";
 
+  const handleKeyDown = useCallback((e) => {
+    if (!selectedNode || selectedNode.type !== "folder") return;
+    const folder = folders.find((f) => f.id === selectedNode.id);
+    if (!folder) return;
+    if (e.key === "F2")     { e.preventDefault(); handleAction("rename", folder); }
+    else if (e.key === "Delete") { e.preventDefault(); setDeleteTarget(folder); }
+  }, [selectedNode, folders, handleAction]);
+
   return (
-    <div className="folder-tree">
+    <div className="folder-tree" tabIndex={0} onKeyDown={handleKeyDown} style={{ outline: "none" }}>
+      <Input
+        placeholder="Filter folders…"
+        prefix={<SearchOutlined style={{ color: "#8c8c8c" }} />}
+        value={folderSearch}
+        onChange={(e) => setFolderSearch(e.target.value)}
+        allowClear
+        size="small"
+        style={{ marginBottom: 8 }}
+      />
       <Tree
         treeData={treeData}
         selectedKeys={selectedKeys}
-        expandedKeys={expandedKeys}
-        onExpand={setExpandedKeys}
+        expandedKeys={searchExpandedKeys ?? expandedKeys}
+        onExpand={(keys) => { if (!folderSearch) setExpandedKeys(keys); }}
         onSelect={handleSelect}
         showIcon
         showLine={{ showLeafIcon: false }}
