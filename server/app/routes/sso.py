@@ -19,9 +19,11 @@ Required environment variables
 
 Security notes
 ──────────────
-  • The in-memory state store is CSRF-safe for single-process deployments.
-    In a multi-process/multi-replica setup, replace _state_store with Redis.
-  • PKCE is NOT enforced here; add code_challenge/code_verifier for public clients.
+  • SSO CSRF state is persisted via Redis (preferred) or the application
+    database (fallback). Plain in-memory storage is NOT used so that state
+    survives across multiple API processes / replicas.
+  • PKCE S256 is enforced: a ``code_verifier`` / ``code_challenge`` pair is generated
+    at login, stored in the CSRF state, and the verifier is sent at token-exchange time.
   • ID-token verification uses PyJWT + JWKS fetched fresh per OIDC provider.
 """
 
@@ -36,7 +38,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from ..auth import create_access_token
-from ..database import db_create_user_rbac, db_get_user_rbac
+from ..database import db_create_user_rbac, db_get_user_rbac, db_set_sso_state, db_get_sso_state
 
 router = APIRouter(prefix="/auth/sso", tags=["SSO"])
 
@@ -49,21 +51,73 @@ _OIDC_REDIRECT_URI: str = os.environ.get("OIDC_REDIRECT_URI", "")
 _OIDC_SCOPES: str = os.environ.get("OIDC_SCOPES", "openid profile email")
 _FRONTEND_URL: str = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 
-# In-memory CSRF state store: state_token → (nonce, expiry_epoch_seconds)
-# Values expire after 10 minutes.
-_state_store: Dict[str, Tuple[str, float]] = {}
-_STATE_TTL: int = 600  # seconds
+_STATE_TTL: int = 600  # seconds (10 minutes)
+
+# ── CSRF state store abstraction ──────────────────────────────────────────────
+# Priority: Redis (if REDIS_URL is configured) → SQLite/PostgreSQL DB fallback.
+# No plain in-memory store is used so state survives across multiple processes.
+
+def _get_redis() -> Optional[Any]:
+    """Return a Redis client if REDIS_URL is set and redis-py is importable."""
+    redis_url = os.environ.get("REDIS_URL", "")
+    if not redis_url:
+        return None
+    try:
+        import redis  # type: ignore[import]
+        client = redis.from_url(redis_url, socket_connect_timeout=1)
+        client.ping()
+        return client
+    except Exception:
+        return None
+
+
+def _state_set(state: str, nonce: str, code_verifier: str) -> None:
+    """Persist a CSRF state → (nonce, code_verifier) mapping with TTL."""
+    expires_at = time.time() + _STATE_TTL
+    redis_client = _get_redis()
+    if redis_client is not None:
+        try:
+            import json as _json
+            payload = _json.dumps({"nonce": nonce, "cv": code_verifier})
+            redis_client.setex(f"sso_state:{state}", _STATE_TTL, payload)
+            return
+        except Exception:
+            pass
+    # DB fallback
+    db_set_sso_state(state, nonce, expires_at, code_verifier)
+
+
+def _state_pop(state: str) -> Optional[tuple]:
+    """Retrieve and atomically delete a CSRF state entry.
+
+    Returns ``(nonce, code_verifier)`` or ``None`` if the entry is
+    missing, expired, or was already consumed.
+    """
+    redis_client = _get_redis()
+    if redis_client is not None:
+        try:
+            import json as _json
+            key = f"sso_state:{state}"
+            raw = redis_client.get(key)
+            if raw is not None:
+                redis_client.delete(key)
+                payload = _json.loads(raw.decode() if isinstance(raw, bytes) else raw)
+                return payload.get("nonce", ""), payload.get("cv", "")
+            return None
+        except Exception:
+            pass
+    # DB fallback
+    result = db_get_sso_state(state)
+    if result is None:
+        return None
+    nonce, exp, code_verifier = result
+    if exp < time.time():
+        return None
+    return nonce, code_verifier
 
 
 def _is_configured() -> bool:
     return bool(_OIDC_PROVIDER_URL and _OIDC_CLIENT_ID and _OIDC_CLIENT_SECRET and _OIDC_REDIRECT_URI)
-
-
-def _purge_expired_states() -> None:
-    now = time.time()
-    expired = [k for k, (_, exp) in _state_store.items() if exp < now]
-    for k in expired:
-        _state_store.pop(k, None)
 
 
 # ── OIDC discovery ───────────────────────────────────────────────────────────
@@ -210,20 +264,30 @@ async def sso_login(request: Request):
     if not auth_endpoint:
         raise HTTPException(status_code=502, detail="OIDC config missing authorization_endpoint")
 
-    _purge_expired_states()
-
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
-    _state_store[state] = (nonce, time.time() + _STATE_TTL)
+
+    # PKCE (S256): generate a high-entropy verifier and derive the challenge.
+    # The verifier is stored in the CSRF state and sent at token-exchange time;
+    # the challenge is sent in the authorization URL so the IdP can verify it.
+    import base64
+    code_verifier = secrets.token_urlsafe(64)  # 86-char URL-safe string
+    code_challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(code_verifier.encode()).digest()
+    ).rstrip(b"=").decode()
+
+    _state_set(state, nonce, code_verifier)
 
     from urllib.parse import urlencode
     params = {
-        "response_type": "code",
-        "client_id":     _OIDC_CLIENT_ID,
-        "redirect_uri":  _OIDC_REDIRECT_URI,
-        "scope":         _OIDC_SCOPES,
-        "state":         state,
-        "nonce":         nonce,
+        "response_type":         "code",
+        "client_id":             _OIDC_CLIENT_ID,
+        "redirect_uri":          _OIDC_REDIRECT_URI,
+        "scope":                 _OIDC_SCOPES,
+        "state":                 state,
+        "nonce":                 nonce,
+        "code_challenge":        code_challenge,
+        "code_challenge_method": "S256",
     }
     redirect_url = f"{auth_endpoint}?{urlencode(params)}"
     return RedirectResponse(url=redirect_url, status_code=302)
@@ -253,11 +317,11 @@ async def sso_callback(
     if not code or not state:
         raise HTTPException(status_code=400, detail="Missing code or state parameter")
 
-    # Validate CSRF state
-    _purge_expired_states()
-    if state not in _state_store:
+    # Validate CSRF state (atomic pop — one-time use)
+    state_data = _state_pop(state)
+    if state_data is None:
         raise HTTPException(status_code=400, detail="Invalid or expired SSO state — please try again")
-    nonce, _exp = _state_store.pop(state)
+    nonce, code_verifier = state_data
 
     # Exchange authorization code for tokens
     config = await _get_oidc_config()
@@ -265,16 +329,21 @@ async def sso_callback(
     if not token_endpoint:
         raise HTTPException(status_code=502, detail="OIDC config missing token_endpoint")
 
+    token_params: Dict[str, str] = {
+        "grant_type":   "authorization_code",
+        "code":         code,
+        "redirect_uri": _OIDC_REDIRECT_URI,
+        "client_id":    _OIDC_CLIENT_ID,
+        "client_secret": _OIDC_CLIENT_SECRET,
+    }
+    # Include the PKCE verifier when we generated one
+    if code_verifier:
+        token_params["code_verifier"] = code_verifier
+
     async with httpx.AsyncClient(timeout=15) as client:
         resp = await client.post(
             token_endpoint,
-            data={
-                "grant_type":   "authorization_code",
-                "code":         code,
-                "redirect_uri": _OIDC_REDIRECT_URI,
-                "client_id":    _OIDC_CLIENT_ID,
-                "client_secret": _OIDC_CLIENT_SECRET,
-            },
+            data=token_params,
             headers={"Accept": "application/json"},
         )
 

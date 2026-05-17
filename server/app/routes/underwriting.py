@@ -7,20 +7,23 @@ POST /underwriting/evaluate         Run full UW pipeline on a document
 GET  /underwriting/appetite-rules   List active appetite rules
 POST /underwriting/appetite-rules   Create a new appetite rule
 PATCH /underwriting/appetite-rules/{rule_id}  Enable/disable a rule
+DELETE /underwriting/appetite-rules/{rule_id} Remove an appetite rule
 GET  /underwriting/decisions/{doc_id}  Retrieve a stored decision
 """
 from __future__ import annotations
 
 import json
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..audit_log import db_insert_audit_log
+from ..database import db_get_rules, db_insert_rule, db_update_rule, db_delete_rule
 from ..tenants import require_tenant_id
 from ..underwriting.engine import run_underwriting
 from ..underwriting.models import (
     AppetiteRule,
+    Decision,
     UnderwritingRequest,
     UnderwritingResponse,
 )
@@ -28,15 +31,87 @@ from ..underwriting.rules import DEFAULT_RULES
 
 router = APIRouter(prefix="/underwriting", tags=["Underwriting"])
 
-# ── In-process rule store (tenant-keyed).
-# TODO: persist rules in the `rules` table with document_type="underwriting".
-_rule_store: Dict[str, List[AppetiteRule]] = {}
+_UW_DOC_TYPE = "underwriting"
+
+
+# ── DB ↔ AppetiteRule helpers ─────────────────────────────────────────────────
+
+def _rule_to_db(rule: AppetiteRule) -> dict:
+    """Serialize an AppetiteRule to columns for the rules table."""
+    return {
+        "name": rule.id,          # use the friendly id as the name
+        "document_type": _UW_DOC_TYPE,
+        "conditions": {
+            "appetite_id":       rule.id,
+            "description":       rule.description,
+            "condition_field":   rule.condition_field,
+            "operator":          rule.operator,
+            "threshold":         rule.threshold,
+            "line_of_business":  rule.line_of_business,
+        },
+        "actions": {
+            "decision_override": rule.decision_override,
+            "score_penalty":     rule.score_penalty,
+            "reason_code":       rule.reason_code,
+        },
+        "priority": 100,
+        "is_active": rule.is_active,
+    }
+
+
+def _db_to_rule(db_row: dict) -> AppetiteRule:
+    """Deserialize a rules table row to an AppetiteRule."""
+    c = db_row.get("conditions") or {}
+    a = db_row.get("actions") or {}
+    override_raw = a.get("decision_override")
+    override: Optional[Decision] = None
+    if override_raw:
+        try:
+            override = Decision(override_raw)
+        except ValueError:
+            override = None
+    return AppetiteRule(
+        id=c.get("appetite_id", db_row["id"]),
+        description=c.get("description", db_row.get("name", "")),
+        line_of_business=c.get("line_of_business", "*"),
+        condition_field=c.get("condition_field", ""),
+        operator=c.get("operator", "eq"),
+        threshold=c.get("threshold", ""),
+        decision_override=override,
+        score_penalty=float(a.get("score_penalty", 0.0)),
+        reason_code=a.get("reason_code", ""),
+        is_active=bool(db_row.get("is_active", True)),
+    )
 
 
 def _tenant_rules(tenant_id: str) -> List[AppetiteRule]:
-    if tenant_id not in _rule_store:
-        _rule_store[tenant_id] = [r.model_copy() for r in DEFAULT_RULES]
-    return _rule_store[tenant_id]
+    """Load appetite rules for a tenant, seeding defaults if the table is empty."""
+    rows = db_get_rules(document_type=_UW_DOC_TYPE, tenant_id=tenant_id)
+    if not rows:
+        # Seed defaults on first access
+        for default in DEFAULT_RULES:
+            d = _rule_to_db(default)
+            db_insert_rule(
+                name=d["name"],
+                document_type=d["document_type"],
+                conditions=d["conditions"],
+                actions=d["actions"],
+                priority=d["priority"],
+                is_active=d["is_active"],
+                tenant_id=tenant_id,
+            )
+        rows = db_get_rules(document_type=_UW_DOC_TYPE, tenant_id=tenant_id)
+    return [_db_to_rule(r) for r in rows]
+
+
+def _find_db_id(appetite_id: str, tenant_id: str) -> Optional[str]:
+    """Return the DB row id for an AppetiteRule given its friendly appetite_id."""
+    rows = db_get_rules(document_type=_UW_DOC_TYPE, tenant_id=tenant_id)
+    for row in rows:
+        c = row.get("conditions") or {}
+        if c.get("appetite_id") == appetite_id:
+            return row["id"]
+    return None
 
 
 # ── Evaluate ──────────────────────────────────────────────────────────────────
@@ -53,10 +128,7 @@ async def evaluate_document(
     document has already been processed by the OCR pipeline, you can retrieve
     the fields from ``GET /document/{id}`` and pass them here.
     """
-    # Override rules with tenant-specific set (future: pass to engine directly)
-    _tenant_rules(tenant_id)
-
-    result = await run_underwriting(req)
+    result = await run_underwriting(req, rules=_tenant_rules(tenant_id))
 
     # Audit log
     try:
@@ -94,11 +166,19 @@ async def create_appetite_rule(
     tenant_id: str = Depends(require_tenant_id),
 ):
     """Add a new appetite rule for this tenant."""
-    rules = _tenant_rules(tenant_id)
-    # Enforce unique ID
-    if any(r.id == rule.id for r in rules):
+    existing = _find_db_id(rule.id, tenant_id)
+    if existing:
         raise HTTPException(status_code=409, detail=f"Rule '{rule.id}' already exists.")
-    rules.append(rule)
+    d = _rule_to_db(rule)
+    db_insert_rule(
+        name=d["name"],
+        document_type=d["document_type"],
+        conditions=d["conditions"],
+        actions=d["actions"],
+        priority=d["priority"],
+        is_active=d["is_active"],
+        tenant_id=tenant_id,
+    )
     return rule
 
 
@@ -109,12 +189,18 @@ async def toggle_appetite_rule(
     tenant_id: str = Depends(require_tenant_id),
 ):
     """Toggle a rule's is_active flag."""
+    db_id = _find_db_id(rule_id, tenant_id)
+    if not db_id:
+        raise HTTPException(status_code=404, detail=f"Rule '{rule_id}' not found.")
+    # Load current state
     rules = _tenant_rules(tenant_id)
-    for rule in rules:
-        if rule.id == rule_id:
-            rule.is_active = not rule.is_active
-            return rule
-    raise HTTPException(status_code=404, detail=f"Rule '{rule_id}' not found.")
+    current = next((r for r in rules if r.id == rule_id), None)
+    if not current:
+        raise HTTPException(status_code=404, detail=f"Rule '{rule_id}' not found.")
+    new_active = not current.is_active
+    db_update_rule(db_id, tenant_id, is_active=new_active)
+    current.is_active = new_active
+    return current
 
 
 @router.delete("/appetite-rules/{rule_id}", status_code=204)
@@ -124,11 +210,10 @@ async def delete_appetite_rule(
     tenant_id: str = Depends(require_tenant_id),
 ):
     """Remove an appetite rule."""
-    rules = _tenant_rules(tenant_id)
-    original_len = len(rules)
-    _rule_store[tenant_id] = [r for r in rules if r.id != rule_id]
-    if len(_rule_store[tenant_id]) == original_len:
+    db_id = _find_db_id(rule_id, tenant_id)
+    if not db_id:
         raise HTTPException(status_code=404, detail=f"Rule '{rule_id}' not found.")
+    db_delete_rule(db_id, tenant_id)
 
 
 # ── Decision lookup ───────────────────────────────────────────────────────────

@@ -35,6 +35,8 @@ from ..database import (
     db_revoke_session,
     db_record_session,
     db_create_user_rbac,
+    db_is_invite_used,
+    db_mark_invite_used,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -105,7 +107,7 @@ async def initial_setup(req: SetupRequest):
     return {"temp_token": create_temp_token(username), "step": "mfa_setup"}
 
 @router.post("/login")
-async def login(req: LoginRequest):
+async def login(req: LoginRequest, request: Request):
     """Authenticate with username + password.  Returns a short-lived temp token."""
     user = get_user(req.username)
     if not user or not verify_password(req.password, user["password_hash"]):
@@ -417,12 +419,18 @@ async def accept_invite(req: AcceptInviteRequest):
     """Register a new user account from a valid invite token."""
     from ..auth import get_jwt_secret
     import jwt as pyjwt_mod
+    from datetime import datetime, timezone, timedelta
     try:
         invite_payload = pyjwt_mod.decode(req.invite_token, get_jwt_secret(), algorithms=["HS256"])
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid or expired invite link.")
     if invite_payload.get("type") != "invite":
         raise HTTPException(status_code=400, detail="Token is not an invite token.")
+
+    # Reject already-redeemed invites (one-time-use)
+    jti = invite_payload.get("jti", "")
+    if not jti or db_is_invite_used(jti):
+        raise HTTPException(status_code=400, detail="Invite link has already been used.")
 
     if len(req.username.strip()) < 3:
         raise HTTPException(status_code=400, detail="Username must be at least 3 characters.")
@@ -448,4 +456,13 @@ async def accept_invite(req: AcceptInviteRequest):
         last_name=req.last_name,
         tenant_id=tenant_id,
     )
+
+    # Burn the invite token so it cannot be reused
+    exp = invite_payload.get("exp")
+    if exp:
+        expires_at = datetime.fromtimestamp(exp, tz=timezone.utc).isoformat()
+    else:
+        expires_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    db_mark_invite_used(jti, expires_at)
+
     return {"message": "Account created. Please log in.", "username": username}

@@ -292,15 +292,62 @@ def _extract_with_aliases(text: str, spec: dict) -> Tuple[Optional[str], float]:
 
 def _extract_with_fuzzy(text: str, spec: dict, field_name: str) -> Tuple[Optional[str], float]:
     """
-    Extract using fuzzy matching for field variations.
+    Extract a field value using fuzzy label matching via difflib.
+
+    Searches the text for lines whose beginning closely resembles one of the
+    field's aliases (accounting for OCR character-substitution errors), then
+    extracts the value that follows the matched label.
 
     Returns: (value, confidence)
-    Confidence: Lower (0.50-0.65) as fuzzy matching is less precise
+    Confidence is in the 0.50-0.65 range — lower than regex to reflect the
+    reduced certainty of fuzzy matching.
     """
-    # This is a placeholder for fuzzy matching implementation
-    # Could use libraries like fuzzywuzzy or rapidfuzz
-    # For now, return None
-    return None, 0.0
+    import difflib
+
+    aliases: List[str] = spec.get("aliases", [])
+    if not aliases:
+        aliases = [field_name.replace("_", " ")]
+
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    best_value: Optional[str] = None
+    best_conf: float = 0.0
+
+    for alias in aliases:
+        alias_lower = alias.lower()
+        alias_len = len(alias)
+
+        for line in lines:
+            line_lower = line.lower()
+
+            # Only compare the prefix of the line that is roughly the same
+            # length as the alias (±5 chars) to avoid diluting the ratio with
+            # a long tail.
+            window = line_lower[: alias_len + 5]
+            ratio = difflib.SequenceMatcher(None, alias_lower, window).ratio()
+
+            if ratio < 0.72:
+                continue
+
+            # Extract value: everything after the alias-length prefix,
+            # stripping a leading colon / equals / whitespace.
+            raw_tail = line[alias_len:].lstrip(":=- \t")
+            if not raw_tail:
+                # The value may be on the next line — handled by other methods;
+                # skip single-label lines here.
+                continue
+
+            value = _clean_match(raw_tail)
+            if not value:
+                continue
+
+            # Scale confidence: 0.72 ratio → 0.50 conf; 1.0 ratio → 0.65 conf
+            conf = 0.50 + (ratio - 0.72) * (0.15 / 0.28)
+
+            if conf > best_conf:
+                best_conf = conf
+                best_value = value
+
+    return best_value, round(best_conf, 3)
 
 
 # Helper functions

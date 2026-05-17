@@ -175,3 +175,46 @@ def run_ocr_background(file_id: str, job_id: Optional[str] = None, lang: str = "
     # Call the Celery task directly in synchronous mode
     run_ocr_task(file_id, job_id, lang)
 
+
+# ── Training task ─────────────────────────────────────────────────────────────
+
+def _celery_run_training_task(self, session_id: str, train_config: dict) -> dict:
+    """
+    Celery task to run model training asynchronously.
+
+    *train_config* is a plain dict (JSON-serialisable) with the same fields
+    as ``TrainRequest``; the route converts the Pydantic model before
+    dispatching.
+
+    Progress is tracked via ``update_session_status`` in the training DB.
+    """
+    # Import here to avoid circular imports at module level
+    from .routes.training_routes import _run_training_async, TrainRequest
+    try:
+        req = TrainRequest(**train_config)
+        _run_training_async(session_id, req)
+        return {"status": "completed", "session_id": session_id}
+    except Exception as exc:
+        print(f"[TRAINING] Celery task failed for session {session_id}: {exc}")
+        return {"status": "failed", "session_id": session_id, "error": str(exc)}
+
+
+if _CELERY_AVAILABLE:
+    run_training_task = celery_app.task(
+        bind=True,
+        max_retries=0,          # training is idempotent but expensive; don't auto-retry
+        queue="ocr",            # reuse the same worker pool
+    )(_celery_run_training_task)
+else:
+    def run_training_task(session_id: str, train_config: dict) -> dict:  # type: ignore[misc]
+        return _celery_run_training_task(None, session_id, train_config)
+
+    def _run_training_task_delay(session_id: str, train_config: dict) -> dict:
+        try:
+            return run_training_task(session_id, train_config)
+        except Exception as exc:
+            print(f"[WARN] Training task failed in sync fallback for {session_id}: {exc}")
+            return {"status": "error", "session_id": session_id, "error": str(exc)}
+
+    run_training_task.delay = _run_training_task_delay  # type: ignore[attr-defined]
+

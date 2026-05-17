@@ -38,7 +38,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from .config import DATA_DIR
 from .crypto import (
@@ -667,6 +667,19 @@ def init_db() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_sessions_user    ON user_sessions(username);
             CREATE INDEX IF NOT EXISTS idx_sessions_revoked ON user_sessions(is_revoked);
+
+            CREATE TABLE IF NOT EXISTS used_invites (
+                jti        TEXT PRIMARY KEY,
+                used_at    TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sso_states (
+                state_token  TEXT PRIMARY KEY,
+                nonce        TEXT NOT NULL,
+                expires_at   REAL NOT NULL,
+                code_verifier TEXT NOT NULL DEFAULT ''
+            );
         """)
 
     _migrate_legacy_data()
@@ -2295,3 +2308,65 @@ def db_list_all_sessions(tenant_id: str) -> list:
     cols = ["jti", "username", "tenant_id", "created_at", "last_seen",
             "expires_at", "ip_address", "user_agent"]
     return [dict(zip(cols, r)) for r in rows]
+
+
+# ── Invite JTI one-time-use tracking ─────────────────────────────────────────
+
+def db_is_invite_used(jti: str) -> bool:
+    """Return True if this invite JWT has already been redeemed."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM used_invites WHERE jti=?", [jti]
+        ).fetchone()
+    return row is not None
+
+
+def db_mark_invite_used(jti: str, expires_at: str) -> None:
+    """Record that an invite JWT has been redeemed (prevents reuse)."""
+    now = _now()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO used_invites (jti, used_at, expires_at) VALUES (?,?,?)",
+            [jti, now, expires_at],
+        )
+
+
+# ── SSO CSRF state storage ────────────────────────────────────────────────────
+
+def db_set_sso_state(
+    state_token: str,
+    nonce: str,
+    expires_at: float,
+    code_verifier: str = "",
+) -> None:
+    """Persist an SSO CSRF state entry (replaces or inserts)."""
+    with get_db() as conn:
+        conn.execute(
+            """INSERT OR REPLACE INTO sso_states
+               (state_token, nonce, expires_at, code_verifier)
+               VALUES (?,?,?,?)""",
+            [state_token, nonce, expires_at, code_verifier],
+        )
+
+
+def db_get_sso_state(state_token: str) -> Optional[Tuple[str, float, str]]:
+    """Return (nonce, expires_at, code_verifier) for the state token, or None if missing/expired.
+
+    Also deletes the row (one-time use) and prunes any expired rows.
+    """
+    import time as _time
+    now = _time.time()
+    with get_db() as conn:
+        # Prune expired entries
+        conn.execute("DELETE FROM sso_states WHERE expires_at < ?", [now])
+        row = conn.execute(
+            "SELECT nonce, expires_at, code_verifier FROM sso_states WHERE state_token=?",
+            [state_token],
+        ).fetchone()
+        if row:
+            conn.execute(
+                "DELETE FROM sso_states WHERE state_token=?", [state_token]
+            )
+    if row is None:
+        return None
+    return row[0], row[1], row[2] if len(row) > 2 else ""

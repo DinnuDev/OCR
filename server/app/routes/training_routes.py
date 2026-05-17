@@ -430,12 +430,21 @@ async def run_training(
             detail="No labeled documents. Label at least one document before training.",
         )
 
-    thread = threading.Thread(
-        target=_run_training_async,
-        args=(session_id, body),
-        daemon=True,
-    )
-    thread.start()
+    # Dispatch via Celery when available; fall back to a daemon thread so the
+    # endpoint always returns immediately regardless of broker availability.
+    try:
+        from ..tasks import run_training_task, _CELERY_AVAILABLE
+        if _CELERY_AVAILABLE:
+            run_training_task.delay(session_id, body.model_dump())
+        else:
+            raise RuntimeError("Celery unavailable")
+    except Exception:
+        thread = threading.Thread(
+            target=_run_training_async,
+            args=(session_id, body),
+            daemon=True,
+        )
+        thread.start()
 
     return {
         "session_id": session_id,
