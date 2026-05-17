@@ -29,12 +29,14 @@ import {
   Button,
   Card,
   Col,
+  Drawer,
   Dropdown,
   Empty,
   Input,
   Layout,
   message,
   Modal,
+  Progress,
   Row,
   Segmented,
   Select,
@@ -135,6 +137,18 @@ export default function Documents() {
   const [moveModal, setMoveModal]           = useState({ open: false, single: null });
   const [moveLoading, setMoveLoading]       = useState(false);
 
+  // Extract-all drawer
+  const [extractDrawer, setExtractDrawer] = useState({
+    open: false,
+    total: 0,
+    done: 0,
+    successCount: 0,
+    errorCount: 0,
+    currentName: "",
+    log: [],       // [{ name, status: "ok"|"error" }]
+    finished: false,
+  });
+
   const [modal, contextHolder] = Modal.useModal();
 
   // ── Load data ───────────────────────────────────────────────────────────────
@@ -224,24 +238,49 @@ export default function Documents() {
       return;
     }
     modal.confirm({
-      title:  "Extract All Documents",
+      title:   "Extract All Documents",
       content: `Extract data from ${completedDocs.length} completed document(s)?`,
-      okText: "Extract All",
-      onOk: async () => {
-        const hide = message.loading(`Extracting 0/${completedDocs.length} documents...`, 0);
-        let successCount = 0, errorCount = 0;
-        for (let i = 0; i < completedDocs.length; i++) {
-          try {
-            await postProcessDocument(completedDocs[i].id, selectedSchema || undefined);
-            successCount++;
-            hide();
-            message.loading(`Extracting ${i + 1}/${completedDocs.length} documents...`, 0);
-          } catch { errorCount++; }
-        }
-        hide();
-        errorCount === 0
-          ? message.success(`Successfully extracted data from ${successCount} document(s)`)
-          : message.warning(`Extracted ${successCount}, ${errorCount} failed`);
+      okText:  "Extract All",
+      onOk: () => {
+        const initialState = {
+          open: true,
+          total: completedDocs.length,
+          done: 0,
+          successCount: 0,
+          errorCount: 0,
+          currentName: completedDocs[0]?.name ?? "",
+          log: [],
+          finished: false,
+        };
+        setExtractDrawer(initialState);
+
+        // Run extraction without returning the promise so the modal closes immediately
+        (async () => {
+          let successCount = 0, errorCount = 0;
+          const log = [];
+
+          for (let i = 0; i < completedDocs.length; i++) {
+            const doc = completedDocs[i];
+            setExtractDrawer((prev) => ({ ...prev, currentName: doc.name }));
+            try {
+              await postProcessDocument(doc.id, selectedSchema || undefined);
+              successCount++;
+              log.push({ name: doc.name, status: "ok" });
+            } catch {
+              errorCount++;
+              log.push({ name: doc.name, status: "error" });
+            }
+            setExtractDrawer((prev) => ({
+              ...prev,
+              done: i + 1,
+              successCount,
+              errorCount,
+              log: [...log],
+            }));
+          }
+
+          setExtractDrawer((prev) => ({ ...prev, finished: true, currentName: "" }));
+        })();
       },
     });
   };
@@ -629,6 +668,114 @@ export default function Documents() {
         loading={moveLoading}
         folders={folders}
       />
+
+      {/* ── Extract-All Progress Drawer ── */}
+      <Drawer
+        title={
+          <Space>
+            <ExperimentOutlined />
+            <span>Extracting Documents</span>
+            {extractDrawer.finished && (
+              <Tag color={extractDrawer.errorCount === 0 ? "success" : "warning"}>
+                {extractDrawer.errorCount === 0 ? "Done" : "Finished with errors"}
+              </Tag>
+            )}
+          </Space>
+        }
+        open={extractDrawer.open}
+        onClose={() => setExtractDrawer((prev) => ({ ...prev, open: false }))}
+        width={400}
+        maskClosable={extractDrawer.finished}
+        closable={extractDrawer.finished}
+        extra={
+          extractDrawer.finished && (
+            <Button size="small" onClick={() => setExtractDrawer((prev) => ({ ...prev, open: false }))}>
+              Close
+            </Button>
+          )
+        }
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={16}>
+          {/* Overall progress */}
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+              <Text strong>{extractDrawer.done} / {extractDrawer.total} documents</Text>
+              {!extractDrawer.finished && extractDrawer.currentName && (
+                <Text type="secondary" style={{ fontSize: 12, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {extractDrawer.currentName}
+                </Text>
+              )}
+            </div>
+            <Progress
+              percent={extractDrawer.total > 0 ? Math.round((extractDrawer.done / extractDrawer.total) * 100) : 0}
+              status={
+                extractDrawer.finished
+                  ? extractDrawer.errorCount === 0 ? "success" : "exception"
+                  : "active"
+              }
+              strokeColor={extractDrawer.errorCount > 0 && extractDrawer.finished ? undefined : "#52c41a"}
+            />
+          </div>
+
+          {/* Summary when done */}
+          {extractDrawer.finished && (
+            <Space>
+              {extractDrawer.successCount > 0 && (
+                <Tag color="success" icon={<CheckCircleOutlined />}>
+                  {extractDrawer.successCount} succeeded
+                </Tag>
+              )}
+              {extractDrawer.errorCount > 0 && (
+                <Tag color="error" icon={<CloseCircleOutlined />}>
+                  {extractDrawer.errorCount} failed
+                </Tag>
+              )}
+            </Space>
+          )}
+
+          {/* Per-document log */}
+          {extractDrawer.log.length > 0 && (
+            <div style={{ maxHeight: 400, overflowY: "auto" }}>
+              {extractDrawer.log.map((item, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 0",
+                    borderBottom: "1px solid var(--ant-color-border, #f0f0f0)",
+                    fontSize: 13,
+                  }}
+                >
+                  {item.status === "ok" ? (
+                    <CheckCircleOutlined style={{ color: "#52c41a", flexShrink: 0 }} />
+                  ) : (
+                    <CloseCircleOutlined style={{ color: "#ff4d4f", flexShrink: 0 }} />
+                  )}
+                  <Text
+                    style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}
+                    title={item.name}
+                    type={item.status === "error" ? "danger" : undefined}
+                  >
+                    {item.name}
+                  </Text>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Spinner while running */}
+          {!extractDrawer.finished && (
+            <div style={{ textAlign: "center", paddingTop: 8 }}>
+              <Spin size="small" />
+              <Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
+                Please keep this panel open while extraction runs…
+              </Text>
+            </div>
+          )}
+        </Space>
+      </Drawer>
     </div>
   );
 }
