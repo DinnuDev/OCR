@@ -91,7 +91,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [healthStatus, setHealthStatus] = useState(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [lastRefreshed, setLastRefreshed] = useState(null);
+
   const [customizeModalOpen, setCustomizeModalOpen] = useState(false);
   const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
   const [_widgetsLoaded, setWidgetsLoaded] = useState(false);
@@ -134,7 +134,6 @@ export default function Dashboard() {
       setStats(statsData);
       setRecentDocs(recentData);
       setHealthStatus(health);
-      setLastRefreshed(new Date());
     } catch {
       setHealthStatus({ status: "offline", tesseract: { installed: false } });
     } finally {
@@ -144,8 +143,6 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
   }, [loadData]);
 
   const isOnline = healthStatus?.status === "healthy";
@@ -284,10 +281,9 @@ export default function Dashboard() {
                 ? "Start by uploading your first document for OCR processing."
                 : `${stats.total} document${stats.total !== 1 ? "s" : ""} in library\u00a0\u00b7\u00a0${stats.processed} processed\u00a0\u00b7\u00a0${stats.pending > 0 ? `${stats.pending} pending` : "All caught up"}`}
             </p>
-            {lastRefreshed && (
+            {stats.failed > 0 && (
               <p className="dash-hero-meta">
-                Updated {dayjs(lastRefreshed).fromNow()}
-                {stats.failed > 0 && <span className="dash-hero-failed-badge"><ExclamationCircleOutlined /> {stats.failed} failed</span>}
+                <span className="dash-hero-failed-badge"><ExclamationCircleOutlined /> {stats.failed} failed</span>
               </p>
             )}
           </div>
