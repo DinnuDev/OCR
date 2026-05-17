@@ -78,43 +78,6 @@ _(All critical security and correctness bugs are fixed. All major infrastructure
 |-----|-------|
 | **ML model still not insurance-tuned** | `en_core_web_trf` is preferred but trained on general text. No insurance-domain fine-tuning done. Expected accuracy on ACORD forms, loss runs, and policy declarations: 40–60%. |
 
-### Fixed Since Last Review (third pass → fourth pass — May 17, 2026)
-
-| Enhancement | Implementation | Effort |
-|---|---|---|
-| **Document count badges on folder nodes** | `folderDocCounts` computed in `Documents.jsx` from the documents array; threaded as a prop into `FolderTree`; `buildAntTreeData` now takes an `onAction` 4th param; `FolderLabel` renders an AntD `<Tag>` when `docCount > 0`. | XS |
-| **Folder search / filter in FolderTree** | `<Input.Search>` above the `<Tree>` component. `filterFolderTree` + `collectFolderIds` helpers filter nodes and auto-expand ancestors of matches. `searchExpandedKeys` state drives the `Tree` when a search term is active. | S |
-| **Color presets in folder modal** | `ColorPicker` in `FolderFormModal` now has a `presets` prop with 9 branded colours (blue, purple, green, orange, red, teal, pink, amber, grey). Also fixed `color: "#0"` fallback → `"#1677ff"`. | XS |
-| **Undo last soft-delete (Folder Tree)** | `handleDelete` captures `deletedId` + `deletedName` before the async call; on success shows `notification.open` with an 8-second timed "Restore" action button that calls `restoreFolder(deletedId)`. `message.success` removed. | S |
-| **Keyboard shortcuts in FolderTree** | `handleKeyDown` useCallback on the tree's wrapper `<div tabIndex={0}>`: `F2` triggers rename, `Delete` triggers delete on the focused folder. | S |
-| **Folder assignment at upload** | `TreeSelect` folder picker added above the `<Dragger>` in `Upload.jsx`. `selectedFolderId` state passed as 4th arg to `uploadDocument`. `getFolders` called on mount. | S |
-| **Duplicate name detection at upload** | `existingDocNamesRef` populated from `getDocuments()` on mount. In `processFile`, if the filename (lowercase) already exists in the set, `Modal.confirm` prompts the user to upload anyway or cancel. | S |
-| **7-day sparkline chart on Dashboard** | `getDocumentStats` extended to compute `last7Days` — an array of `{ day, count }` for each of the past 7 calendar days. Dashboard `weeklyTrend` widget renders a CSS bar chart (no external library) from these daily counts, with `<Tooltip>` on each bar. | S |
-| **Global header search bar** | `<Input.Search>` added to the AppLayout top header (hidden on mobile). On submit navigates to `/documents?q=<term>`. `Documents.jsx` now reads the `?q=` URL param on mount to pre-populate the search filter. Ctrl+K global shortcut focuses the search bar. | M |
-| **Keyboard shortcut reference panel** | `?` keydown (outside inputs) opens a `<Modal>` listing all app-wide shortcuts (Ctrl+K, Ctrl+U, Ctrl+D, ?, F2, Delete). `QuestionCircleOutlined` header button now opens the same modal instead of a Tooltip. | S |
-| **Workflow run history / audit log UI** | Executions tab enhanced: `execCols` now shows status icons, coloured result tags, relative timestamps (dayjs `fromNow`), error display, and updated-at. Summary row shows Total Runs / Completed / Failed / In Progress / Success Rate counts. Table rows are expandable to show the execution trace inline. | S |
-
-### Fixed Since Last Review (May 17 → May 17, 2026 — third pass)
-
-| Item | Fix |
-|------|-----|
-| **Sidebar collapse preference not persisting across page refresh** — `useState(true)` initialised collapse to `true` on every mount; DB preference loaded asynchronously overwriting the initial state. | `useState` now initialises synchronously from `localStorage` (`"ocr-sidebar-collapsed"` key); `saveCollapsed` writes to both `localStorage` and the preferences DB; preferences `useEffect` also syncs to `localStorage` on load; `onCollapse` filters `'responsive'` type so mobile breakpoint triggers no longer overwrite the DB value. |
-| **Soft-delete / Recycle Bin missing** — deleting a folder permanently removed it with no recovery path. | Soft-delete column (`deleted_at TEXT`) added to `documents` and `folders` tables. `db_soft_delete_folder_tree`, `db_restore_folder_tree`, `db_list_trash`, `db_permanent_delete_*`, `db_empty_trash` added to `database.py`. Trash routes at `GET /trash`, `POST /trash/folders/{id}/restore`, `DELETE /trash/folders/{id}`, etc. (`routes/trash.py`). Frontend recycle bin inline in the `FolderTree` sidebar (auto-opens when items exist); `trashService.js` for all bin API calls. |
-| **Dashboard 30-second auto-refresh** — polling every 30 s caused unnecessary server load and confused users seeing stale "Updated X ago" text. | `setInterval(loadData, 30000)` removed; dashboard now loads once on mount. Manual refresh button retained. "Updated X ago" timestamp removed. Failed-document count badge still shown when `stats.failed > 0`. |
-| **Collapsed sidebar nav — icon only, no label** — users could not identify pages without expanding the sidebar or waiting for a tooltip. | CSS overrides applied to `.ant-menu-inline-collapsed .ant-menu-item` (flex-column, auto height, icon 18 px, label 10 px below). AntD's built-in tooltip is suppressed (`title: ''`) and replaced with a descriptive `ROUTE_TOOLTIPS` map; in collapsed mode the tooltip shows e.g. _"Browse & manage documents"_ instead of just the page name. |
-| **FolderTree context menu — two tooltips** — AntD `Menu` was setting a native `title` attribute from the React node label text, producing a browser tooltip alongside the AntD `Tooltip`. | `title: ''` added to each item config in `FolderLabel.menuItems`; suppresses the native tooltip while preserving the styled AntD `Tooltip` on each action. |
-| **`Tooltip` import missing in `FolderTree.jsx`** — `Tooltip` was used in `FolderLabel.menuItems` but not imported from `antd`, causing a runtime `ReferenceError`. | `Tooltip` added to the `antd` named imports. |
-
-### Fixed Since Last Review (May 14 → May 17, 2026)
-
-| Item | Fix |
-|------|-----|
-| `init_db()` ordering bug — `ocr_language` migration for `llm_settings` ran before the table was created; on fresh DBs the column was silently absent, causing `GET /api/llm/config` to 500. | `ocr_language` column added directly to `CREATE TABLE llm_settings` DDL; `_safe_add_column` migration retained after the `CREATE TABLE` block for existing DBs. |
-| `LLMSettingsPage.jsx` used deprecated Ant Design v5 `Collapse.Panel` API removed in v6. | Migrated to v6 `items` prop API. |
-| `Pages.test.jsx` Register tests used `getByLabelText` — Register form has no `<label>` elements (only Ant Design placeholders). | Switched to `getByPlaceholderText`; corrected button name (`"Create Account"`) and endpoint (`/auth/setup`). |
-| `prometheus-fastapi-instrumentator` `group_paths=True` kwarg and logger kwarg removed in latest version caused startup crash. | Removed unsupported kwargs from `Instrumentator()` call in `main.py`. |
-| `@testing-library/react` v14 incompatible with React 19. | Upgraded to `^16.0.0`. |
-
 ---
 
 ## On "Automatic Underwriting" Specifically
@@ -174,20 +137,13 @@ Items below are not bugs or blockers — the application is functional without t
 | Enhancement | Description | Effort |
 |---|---|---|
 | **Drag-and-drop folder reparenting** | AntD `Tree` has a `draggable` + `onDrop` API. On drop, call `updateFolder` with the new `parent_id`. Move documents into folders by dragging from the document list onto a tree node. | S |
-| ~~**Document count badges on folder nodes**~~ ✅ | Implemented (fourth pass). | XS |
-| ~~**Folder search / filter**~~ ✅ | Implemented (fourth pass). | S |
 | **Move folder** context menu item | Opens a `<TreeSelect>` picker showing all folders. Calls `updateFolder` with the selected `parent_id`. | S |
-| ~~**Color presets in folder modal**~~ ✅ | Implemented (fourth pass). | XS |
-| ~~**Undo last soft-delete**~~ ✅ | Implemented (fourth pass). | S |
-| ~~**Keyboard shortcuts in folder tree**~~ ✅ | Implemented (fourth pass). | S |
 
 ### Document Upload
 
 | Enhancement | Description | Effort |
 |---|---|---|
 | **Chunked / resumable uploads** | Large files (100 MB+) fail on slow or interrupted connections. Use the [tus](https://tus.io/) protocol client-side; add `tus-py-server` to the FastAPI upload route. | M |
-| ~~**Duplicate detection on upload**~~ ✅ | Implemented (fourth pass). | S |
-| ~~**Folder assignment at upload**~~ ✅ | Implemented (fourth pass). | S |
 
 ### Document Viewer
 
@@ -202,37 +158,18 @@ Items below are not bugs or blockers — the application is functional without t
 | Enhancement | Description | Effort |
 |---|---|---|
 | **WebSocket real-time job updates** | Replace the manual refresh button with a WebSocket subscription (`/ws/job-status`) that pushes processing events so the dashboard updates automatically without polling. | M |
-| ~~**Trend charts**~~ ✅ | Implemented (fourth pass) — 7-day CSS bar sparkline from daily upload counts; no external chart library required. | S |
 | **Saved filters / quick views** | Let users pin filtered views (e.g. "Failed this week", "Pending review") as named dashboard widgets. | M |
 
 ### Search
 
 | Enhancement | Description | Effort |
 |---|---|---|
-| ~~**Global full-text search bar**~~ ✅ | Implemented (fourth pass) — header `<Input.Search>` navigates to `/documents?q=term`; Documents page reads the `?q=` param on mount. Backend full-text indexing (PostgreSQL `to_tsvector`) remains a future enhancement. | M |
 | **Search result highlighting** | Highlight matching terms in search results and in the document viewer. | S |
-
-### Workflows & Automation
-
-| Enhancement | Description | Effort |
-|---|---|---|
-| **Workflow templates library** | Pre-built workflow configurations for common insurance use cases (ACORD intake, loss-run review, renewal processing). Importable from a library panel. | M |
-| **Conditional branching in workflows** | Add an `if / else` node type that routes documents based on extracted field values (e.g. route to human review if confidence < 0.8). | M |
-| ~~**Workflow run history / audit log UI**~~ ✅ | Implemented (fourth pass) — stats summary, coloured result tags, relative timestamps, inline expandable execution trace. | S |
-
-### Admin & User Management
-
-| Enhancement | Description | Effort |
-|---|---|---|
-| **User invitation flow** | Admin sends an invite link (time-limited JWT); invited user registers via `/register?token=...`; no need for admin to set a temporary password. | M |
-| **Active session management** | Show a user's active JWT sessions in Account Settings; allow revoking individual sessions. Requires a `sessions` table or Redis key per token. | M |
-| **Tenant branding** | Per-tenant logo, primary colour, and app name stored in the `tenants` table. Injected into the `AppLayout` theme token via the AntD `ConfigProvider`. | S |
 
 ### Accessibility & UX
 
 | Enhancement | Description | Effort |
 |---|---|---|
-| ~~**Keyboard shortcut reference panel**~~ ✅ | Implemented (fourth pass) — `?` key opens a Modal listing all shortcuts; `QuestionCircleOutlined` header button opens the same modal. | S |
 | **Empty-state illustrations** | Replace blank panels (no folders, no documents, no workflows) with informative empty-state graphics and a primary CTA button. | XS |
 | **Preference: default landing page** | Let users choose which page opens on login (Dashboard, Documents, or last visited). Store in `user_preferences.default_landing`. | XS |
 
