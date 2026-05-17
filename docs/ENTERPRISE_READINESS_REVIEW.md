@@ -1,6 +1,18 @@
 # Enterprise OCR + Automated Underwriting — Readiness Review
 
-_Reviewed: May 17, 2026 — fourth pass; folder search/filter, color presets, document count badges, undo-delete notification, F2/Delete keyboard shortcuts in FolderTree, folder picker at upload, duplicate name detection at upload, 7-day sparkline chart on Dashboard, global header search bar, keyboard shortcut reference panel, enhanced Workflow run-history UI_
+_Reviewed: May 17, 2026 — fifth pass; workflow template library, conditional branch node, user invitation flow, active session management, tenant branding_
+
+---
+
+## Fixed Since Last Review
+
+| Feature | Status | Details |
+|---------|--------|---------|
+| Workflow Template Library | ✅ Complete | 4 built-in templates (ACORD Certificate Intake, Loss Run Review, Policy Renewal Processing, Document Classification Only); "Use Template" flow in WorkflowBuilder |
+| Conditional Branch Node | ✅ Complete | `branch` node type in workflow engine with 7 operators (equals, not_equals, contains, gt, gte, lt, lte); visual config in NodeDrawer |
+| User Invitation Flow | ✅ Complete | `POST /admin/invite` issues signed JWT invite; `POST /auth/accept-invite` creates account; frontend Invite modal with copyable link |
+| Active Session Management | ✅ Complete | `user_sessions` table with JTI tracking; `GET/DELETE /auth/me/sessions`; admin `GET/DELETE /admin/sessions/{jti}`; Sessions modal in AdminPanel |
+| Tenant Branding | ✅ Complete | `logo_data`, `primary_color`, `app_name` on tenants table; `GET/PUT /admin/branding`; Branding modal; AppLayout applies logo + document.title + CSS variable |
 
 ---
 

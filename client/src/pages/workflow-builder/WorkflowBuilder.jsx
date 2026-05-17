@@ -37,6 +37,7 @@ import {
 } from "antd";
 import {
   ApartmentOutlined,
+  AppstoreOutlined,
   CaretRightOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -111,6 +112,7 @@ const NODE_TYPES_META = {
   human:         { label: WORKFLOWS.NODE_TYPES.HUMAN,    color: "#fa8c16", icon: <ClockCircleOutlined /> },
   end:           { label: WORKFLOWS.NODE_TYPES.END,      color: "#ff4d4f", icon: <CheckCircleOutlined /> },
   doc_type_eval: { label: WORKFLOWS.NODE_TYPES.DOC_EVAL, color: "#0958d9", icon: <ExclamationCircleOutlined /> },
+  branch:        { label: "Conditional Branch",          color: "#13c2c2", icon: <ApartmentOutlined /> },
 };
 
 const DECISION_CONFIG = {
@@ -140,6 +142,89 @@ const CONFLICT_STRATEGIES = [
 ];
 
 const RULE_SET_OUTCOMES = ["approve", "reject", "manual_review", "flag", "no_match"];
+
+const WORKFLOW_TEMPLATES = [
+  {
+    key: "acord_cert",
+    name: "ACORD Certificate Intake",
+    description: "Classify → extract → validate insurance certificate fields.",
+    tags: ["insurance", "classification"],
+    definition: {
+      nodes: [
+        { id: "n1", type: "action", label: "Normalize Text",    position: { x: 60,  y: 60  }, action: { type: "normalize" } },
+        { id: "n2", type: "action", label: "Classify Document", position: { x: 60,  y: 220 }, action: { type: "classify_all" } },
+        { id: "n3", type: "branch", label: "Is ACORD?",         position: { x: 60,  y: 380 }, field: "identified_types", operator: "contains", value: "acord_certificate" },
+        { id: "n4", type: "human",  label: "Manual Review",     position: { x: 300, y: 380 } },
+        { id: "n5", type: "end",    label: "Complete",          position: { x: 60,  y: 540 }, result: "approved" },
+        { id: "n6", type: "end",    label: "Unrecognized",      position: { x: 300, y: 540 }, result: "manual_review" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3" },
+        { from: "n3", to: "n5", condition: "true" },
+        { from: "n3", to: "n4", condition: "false" },
+        { from: "n4", to: "n6" },
+      ],
+    },
+  },
+  {
+    key: "loss_run",
+    name: "Loss Run Review",
+    description: "Evaluate loss-run documents against underwriting rules.",
+    tags: ["underwriting", "rules"],
+    definition: {
+      nodes: [
+        { id: "n1", type: "action",        label: "Normalize",        position: { x: 60,  y: 60  }, action: { type: "normalize" } },
+        { id: "n2", type: "doc_type_eval", label: "Evaluate Rules",   position: { x: 60,  y: 220 }, document_type: "loss_run" },
+        { id: "n3", type: "end",           label: "Approved",         position: { x: 60,  y: 380 }, result: "approved" },
+        { id: "n4", type: "end",           label: "Manual Review",    position: { x: 280, y: 380 }, result: "manual_review" },
+        { id: "n5", type: "end",           label: "Declined",         position: { x: 500, y: 380 }, result: "declined" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3", condition: "approve" },
+        { from: "n2", to: "n4", condition: "manual_review" },
+        { from: "n2", to: "n5", condition: "reject" },
+      ],
+    },
+  },
+  {
+    key: "policy_renewal",
+    name: "Policy Renewal Processing",
+    description: "Multi-step renewal: normalize, classify, human review gate, decision.",
+    tags: ["renewal", "human-in-loop"],
+    definition: {
+      nodes: [
+        { id: "n1", type: "action", label: "Normalize",         position: { x: 60,  y: 60  }, action: { type: "normalize" } },
+        { id: "n2", type: "action", label: "Classify",          position: { x: 60,  y: 220 }, action: { type: "classify_all" } },
+        { id: "n3", type: "human",  label: "Underwriter Check", position: { x: 60,  y: 380 } },
+        { id: "n4", type: "end",    label: "Renewed",           position: { x: 60,  y: 540 }, result: "approved" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3" },
+        { from: "n3", to: "n4" },
+      ],
+    },
+  },
+  {
+    key: "doc_classify",
+    name: "Document Classification Only",
+    description: "Fast-path: normalize text then classify document type.",
+    tags: ["classification", "simple"],
+    definition: {
+      nodes: [
+        { id: "n1", type: "action", label: "Normalize", position: { x: 60, y: 60  }, action: { type: "normalize" } },
+        { id: "n2", type: "action", label: "Classify",  position: { x: 60, y: 220 }, action: { type: "classify_all" } },
+        { id: "n3", type: "end",    label: "Done",      position: { x: 60, y: 380 }, result: "done" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3" },
+      ],
+    },
+  },
+];
 
 /** Derive a short display code from a workflow name (max 4 chars, uppercase). */
 const wfInitials = (name = "") => {
@@ -287,6 +372,7 @@ function buildReactFlowData(definition, rules, onEdit) {
     if (n.type === "end" && n.result)               subtitle = `Result: ${n.result}`;
     if (n.type === "action" && n.action?.type)      subtitle = n.action.type;
     if (n.type === "doc_type_eval" && n.document_type) subtitle = n.document_type;
+    if (n.type === "branch" && n.field)              subtitle = `${n.field} ${n.operator || "="} ${n.value ?? ""}`;
 
     const col = i % 3;
     const row = Math.floor(i / 3);
@@ -425,6 +511,7 @@ export default function WorkflowBuilder() {
   const [sidebarOpen, setSidebarOpen]           = useState(true);
   const [wfViewMode, setWfViewMode]             = useState(false); // view-only toggle for custom workflows
   const [lockedWorkflows, setLockedWorkflows]   = useState(new Set());
+  const [templatesOpen, setTemplatesOpen]       = useState(false);
 
   const [nodeDrawerReadonly, setNodeDrawerReadonly] = useState(false);
   const [testInput, setTestInput]                   = useState("{\n  \n}");
@@ -542,6 +629,9 @@ export default function WorkflowBuilder() {
       rule_ids:          nodeData.rule_ids || [],
       eval_mode:         nodeData.eval_mode || "FIRST_MATCH",
       conflict_strategy: nodeData.conflict_strategy || "PRIORITY_BASED",
+      branch_field:      nodeData.field    || "",
+      branch_operator:   nodeData.operator || "equals",
+      branch_value:      nodeData.value != null ? String(nodeData.value) : "",
     });
     setDrawerOpen(true);
   }, [activeWf, nodeForm, wfViewMode]);
@@ -578,6 +668,11 @@ export default function WorkflowBuilder() {
         updated.eval_mode         = vals.eval_mode || "FIRST_MATCH";
         updated.conflict_strategy = vals.conflict_strategy || "PRIORITY_BASED";
       }
+      if (vals.nodeType === "branch") {
+        updated.field    = vals.branch_field;
+        updated.operator = vals.branch_operator || "equals";
+        updated.value    = vals.branch_value;
+      }
       const nodes = (activeWf.definition?.nodes || []).map((n) => n.id === updated.id ? updated : n);
       setActiveWf((prev) => ({ ...prev, definition: { ...prev.definition, nodes } }));
       setDrawerOpen(false);
@@ -594,6 +689,7 @@ export default function WorkflowBuilder() {
       ...(type === "decision" ? { condition: DEFAULT_CONDITION }                                                                               : {}),
       ...(type === "action"   ? { action: { type: "log" } }                                                                                  : {}),
       ...(type === "rule_set" ? { rule_ids: [], eval_mode: "FIRST_MATCH", conflict_strategy: "PRIORITY_BASED" }                              : {}),
+      ...(type === "branch"   ? { field: "", operator: "equals", value: "" }                                                                 : {}),
       position: { x: 80 + Math.random() * 300, y: 80 + Math.random() * 200 },
     };
     setActiveWf((prev) => ({
@@ -653,6 +749,30 @@ export default function WorkflowBuilder() {
       }
     } catch (err) {
       message.error(err.message);
+    }
+  };
+
+  const useFromTemplate = async (template) => {
+    setTemplatesOpen(false);
+    const name = template.name;
+    try {
+      const normCode = name.toUpperCase().replace(/[^A-Z0-9]/g, "_").slice(0, 10);
+      const created = await createWorkflow({
+        name,
+        document_type: "",
+        is_active: true,
+        definition: {
+          _meta:      { code: normCode },
+          start_node: template.definition.nodes[0]?.id || "",
+          nodes:      template.definition.nodes,
+          edges:      template.definition.edges,
+        },
+      }, token);
+      setWorkflows((prev) => [created, ...prev]);
+      setActiveWf(created);
+      message.success(`Workflow "${name}" created from template.`);
+    } catch (err) {
+      message.error(`Failed to create workflow: ${err.message}`);
     }
   };
 
@@ -998,11 +1118,20 @@ export default function WorkflowBuilder() {
         {}
         <div className="wfb-section-head wfb-section-head-custom">
           <span className="wfb-section-head-title">Custom Workflows</span>
-          <Button
-            size="small" type="text" icon={<PlusOutlined />}
-            onClick={openCreateForm}
-            className="u-ui-111"
-          />
+          <Space size={2}>
+            <Tooltip title="Browse templates">
+              <Button
+                size="small" type="text" icon={<AppstoreOutlined />}
+                onClick={() => setTemplatesOpen(true)}
+                className="u-ui-111"
+              />
+            </Tooltip>
+            <Button
+              size="small" type="text" icon={<PlusOutlined />}
+              onClick={openCreateForm}
+              className="u-ui-111"
+            />
+          </Space>
         </div>
 
         <div className="wfb-wf-list">
@@ -1448,6 +1577,39 @@ export default function WorkflowBuilder() {
         onOk={submitWfForm}
         onCancel={() => setWfFormOpen(false)}
       />
+
+      {}
+      <Modal
+        title={<span><AppstoreOutlined style={{ marginRight: 8 }} />Workflow Templates</span>}
+        open={templatesOpen}
+        onCancel={() => setTemplatesOpen(false)}
+        footer={null}
+        width={680}
+      >
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "8px 0" }}>
+          {WORKFLOW_TEMPLATES.map((tpl) => (
+            <div
+              key={tpl.key}
+              style={{
+                border: "1px solid var(--ant-color-border, #d9d9d9)",
+                borderRadius: 8,
+                padding: "14px 16px",
+                cursor: "pointer",
+                transition: "box-shadow 0.2s",
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.15)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.boxShadow = ""; }}
+              onClick={() => useFromTemplate(tpl)}
+            >
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>{tpl.name}</div>
+              <div style={{ fontSize: 12, color: "var(--ant-color-text-secondary, #888)", marginBottom: 8 }}>{tpl.description}</div>
+              <Space size={4} wrap>
+                {tpl.tags.map((t) => <Tag key={t} style={{ fontSize: 11 }}>{t}</Tag>)}
+              </Space>
+            </div>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

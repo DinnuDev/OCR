@@ -216,12 +216,15 @@ def get_db():
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS tenants (
-    id         TEXT PRIMARY KEY,
-    name       TEXT NOT NULL,
-    slug       TEXT NOT NULL UNIQUE,
-    plan       TEXT NOT NULL DEFAULT 'free',
-    is_active  INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    slug          TEXT NOT NULL UNIQUE,
+    plan          TEXT NOT NULL DEFAULT 'free',
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL,
+    logo_data     TEXT NOT NULL DEFAULT '',
+    primary_color TEXT NOT NULL DEFAULT '',
+    app_name      TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS documents (
@@ -642,6 +645,29 @@ def init_db() -> None:
 
     # OCR language setting — migration for existing DBs created before this column was added.
     _safe_add_column("ALTER TABLE llm_settings ADD COLUMN ocr_language TEXT NOT NULL DEFAULT 'eng'")
+
+    # Tenant branding columns — migration for existing tenant rows.
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN logo_data TEXT NOT NULL DEFAULT ''")
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN primary_color TEXT NOT NULL DEFAULT ''")
+    _safe_add_column("ALTER TABLE tenants ADD COLUMN app_name TEXT NOT NULL DEFAULT ''")
+
+    # User sessions table — tracks active JWT sessions for session management.
+    with get_db() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                jti        TEXT PRIMARY KEY,
+                username   TEXT NOT NULL,
+                tenant_id  TEXT NOT NULL DEFAULT 'default',
+                created_at TEXT NOT NULL,
+                last_seen  TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                ip_address TEXT NOT NULL DEFAULT '',
+                user_agent TEXT NOT NULL DEFAULT '',
+                is_revoked INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_user    ON user_sessions(username);
+            CREATE INDEX IF NOT EXISTS idx_sessions_revoked ON user_sessions(is_revoked);
+        """)
 
     _migrate_legacy_data()
 
@@ -2188,3 +2214,84 @@ def db_list_documents_in_folder_tree(folder_id: str, tenant_id: str = "default")
         ).fetchall()
     return [_row_to_doc(r) for r in rows]
 
+
+
+# -----------------------------------------------------------------------------
+# -- User Session helpers ------------------------------------------------------
+# -----------------------------------------------------------------------------
+
+def db_record_session(
+    jti: str,
+    username: str,
+    tenant_id: str,
+    expires_at: str,
+    ip_address: str = "",
+    user_agent: str = "",
+) -> None:
+    """Record a new authenticated session (called on login)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        conn.execute(
+            """INSERT OR REPLACE INTO user_sessions
+               (jti, username, tenant_id, created_at, last_seen, expires_at,
+                ip_address, user_agent, is_revoked)
+               VALUES (?,?,?,?,?,?,?,?,0)""",
+            [jti, username, tenant_id, now, now, expires_at, ip_address, user_agent],
+        )
+
+
+def db_list_user_sessions(username: str) -> list:
+    """Return all non-revoked, non-expired sessions for a user."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT jti, username, tenant_id, created_at, last_seen, expires_at,
+                      ip_address, user_agent
+               FROM user_sessions
+               WHERE username=? AND is_revoked=0 AND expires_at>?
+               ORDER BY last_seen DESC""",
+            [username, now],
+        ).fetchall()
+    cols = ["jti", "username", "tenant_id", "created_at", "last_seen",
+            "expires_at", "ip_address", "user_agent"]
+    return [dict(zip(cols, r)) for r in rows]
+
+
+def db_revoke_session(jti: str) -> bool:
+    """Revoke a session by JTI. Returns True if a row was updated."""
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE user_sessions SET is_revoked=1 WHERE jti=?", [jti]
+        )
+        return cur.rowcount > 0
+
+
+def db_is_session_revoked(jti: str) -> bool:
+    """Return True if the session JTI has been revoked."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT is_revoked FROM user_sessions WHERE jti=?", [jti]
+        ).fetchone()
+    if row is None:
+        return False
+    return bool(row[0])
+
+
+def db_list_all_sessions(tenant_id: str) -> list:
+    """Return all non-revoked, non-expired sessions for an entire tenant (admin view)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        rows = conn.execute(
+            """SELECT jti, username, tenant_id, created_at, last_seen, expires_at,
+                      ip_address, user_agent
+               FROM user_sessions
+               WHERE tenant_id=? AND is_revoked=0 AND expires_at>?
+               ORDER BY last_seen DESC""",
+            [tenant_id, now],
+        ).fetchall()
+    cols = ["jti", "username", "tenant_id", "created_at", "last_seen",
+            "expires_at", "ip_address", "user_agent"]
+    return [dict(zip(cols, r)) for r in rows]

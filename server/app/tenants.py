@@ -35,12 +35,15 @@ DEFAULT_TENANT_ID: str = "default"
 
 def _row_to_tenant(row) -> dict:
     return {
-        "id":         row["id"],
-        "name":       row["name"],
-        "slug":       row["slug"],
-        "plan":       row["plan"],
-        "is_active":  bool(row["is_active"]),
-        "created_at": row["created_at"],
+        "id":            row["id"],
+        "name":          row["name"],
+        "slug":          row["slug"],
+        "plan":          row["plan"],
+        "is_active":     bool(row["is_active"]),
+        "created_at":    row["created_at"],
+        "logo_data":     row["logo_data"]     if "logo_data"     in row.keys() else "",
+        "primary_color": row["primary_color"] if "primary_color" in row.keys() else "",
+        "app_name":      row["app_name"]      if "app_name"      in row.keys() else "",
     }
 
 
@@ -96,6 +99,39 @@ def db_update_tenant(tenant_id: str, **fields) -> bool:
     params = list(updates.values()) + [tenant_id]
     with get_db() as conn:
         cur = conn.execute(f"UPDATE tenants SET {set_clause} WHERE id=?", params)
+    return cur.rowcount > 0
+
+
+def db_get_tenant_branding(tenant_id: str) -> dict:
+    """Return branding fields for a tenant."""
+    from .database import get_db
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT logo_data, primary_color, app_name FROM tenants WHERE id=?",
+            [tenant_id],
+        ).fetchone()
+    if not row:
+        return {"logo_data": "", "primary_color": "", "app_name": ""}
+    return {
+        "logo_data":     row[0] or "",
+        "primary_color": row[1] or "",
+        "app_name":      row[2] or "",
+    }
+
+
+def db_set_tenant_branding(
+    tenant_id: str,
+    logo_data: str = "",
+    primary_color: str = "",
+    app_name: str = "",
+) -> bool:
+    """Update branding fields for a tenant. Returns True if row was found."""
+    from .database import get_db
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE tenants SET logo_data=?, primary_color=?, app_name=? WHERE id=?",
+            [logo_data, primary_color, app_name, tenant_id],
+        )
     return cur.rowcount > 0
 
 

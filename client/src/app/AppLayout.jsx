@@ -59,6 +59,7 @@ import {
   getUserPreferences,
   setUserPreferences,
   updateMyProfile,
+  getTenantBranding,
 } from "../services/authService";
 import SingularitySVG from "../assets/singularity.jsx";
 import "./AppLayout.css";
@@ -719,6 +720,21 @@ export default function AppLayout() {
   const { isDark, setTheme } = useTheme();
   const { allowedRoutes, roles, activeRole, switchRole, loadingRoutes } = useRBAC();
 
+  const [tenantBranding, setTenantBranding] = useState({ logo_data: "", primary_color: "", app_name: "" });
+
+  useEffect(() => {
+    if (!token) return;
+    getTenantBranding(token)
+      .then((b) => {
+        setTenantBranding(b);
+        if (b.app_name) document.title = b.app_name;
+        if (b.primary_color) {
+          document.documentElement.style.setProperty("--color-primary", b.primary_color);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
   // Build sidebar menu items dynamically from RBAC-allowed routes
   const menuItems = (
     allowedRoutes.length > 0
@@ -1042,9 +1058,18 @@ export default function AppLayout() {
           </div>
 
           <div className="app-header-logo">
-            <SingularitySVG
-              className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
-            />
+            {tenantBranding.logo_data ? (
+              <img
+                src={tenantBranding.logo_data}
+                alt={tenantBranding.app_name || "Logo"}
+                style={{ maxHeight: 36, maxWidth: 160, objectFit: "contain" }}
+                onError={(e) => { e.target.style.display = "none"; }}
+              />
+            ) : (
+              <SingularitySVG
+                className={`app-header-logo-svg${isDark ? " app-header-logo-dark" : ""}`}
+              />
+            )}
           </div>
 
           <div className="u-ui">
