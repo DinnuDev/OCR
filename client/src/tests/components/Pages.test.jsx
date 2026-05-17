@@ -15,22 +15,22 @@ describe('Register Page', () => {
   it('should render registration form', () => {
     renderWithRouter(<Register />);
     
-    expect(screen.getByLabelText(/username/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /register/i })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Username')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Password')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Confirm Password')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
   });
 
   it('should validate password match', async () => {
     renderWithRouter(<Register />);
     
-    const password = screen.getByLabelText(/^password/i);
-    const confirmPassword = screen.getByLabelText(/confirm password/i);
+    const password = screen.getByPlaceholderText('Password');
+    const confirmPassword = screen.getByPlaceholderText('Confirm Password');
     
     fireEvent.change(password, { target: { value: 'password123' } });
     fireEvent.change(confirmPassword, { target: { value: 'different' } });
     
-    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     
     await waitFor(() => {
       expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument();
@@ -40,10 +40,10 @@ describe('Register Page', () => {
   it('should validate password strength', async () => {
     renderWithRouter(<Register />);
     
-    const password = screen.getByLabelText(/^password/i);
+    const password = screen.getByPlaceholderText('Password');
     fireEvent.change(password, { target: { value: 'weak' } });
     
-    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     
     await waitFor(() => {
       expect(screen.getByText(/password must be at least 8 characters/i)).toBeInTheDocument();
@@ -53,13 +53,13 @@ describe('Register Page', () => {
   it('should validate username format', async () => {
     renderWithRouter(<Register />);
     
-    const username = screen.getByLabelText(/username/i);
+    const username = screen.getByPlaceholderText('Username');
     fireEvent.change(username, { target: { value: 'ab' } });
     
-    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     
     await waitFor(() => {
-      expect(screen.getByText(/username must be at least 3 characters/i)).toBeInTheDocument();
+      expect(screen.getByText(/at least 3 characters/i)).toBeInTheDocument();
     });
   });
 
@@ -71,21 +71,21 @@ describe('Register Page', () => {
 
     renderWithRouter(<Register />);
     
-    fireEvent.change(screen.getByLabelText(/username/i), {
+    fireEvent.change(screen.getByPlaceholderText('Username'), {
       target: { value: 'newuser' },
     });
-    fireEvent.change(screen.getByLabelText(/^password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Password'), {
       target: { value: 'password123' },
     });
-    fireEvent.change(screen.getByLabelText(/confirm password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Confirm Password'), {
       target: { value: 'password123' },
     });
     
-    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/auth/register'),
+        expect.stringContaining('/auth/setup'),
         expect.objectContaining({ method: 'POST' })
       );
     });
@@ -100,17 +100,17 @@ describe('Register Page', () => {
 
     renderWithRouter(<Register />);
     
-    fireEvent.change(screen.getByLabelText(/username/i), {
+    fireEvent.change(screen.getByPlaceholderText('Username'), {
       target: { value: 'existinguser' },
     });
-    fireEvent.change(screen.getByLabelText(/^password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Password'), {
       target: { value: 'password123' },
     });
-    fireEvent.change(screen.getByLabelText(/confirm password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Confirm Password'), {
       target: { value: 'password123' },
     });
     
-    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     
     await waitFor(() => {
       expect(screen.getByText(/username already exists/i)).toBeInTheDocument();
@@ -122,15 +122,15 @@ describe('Register Page', () => {
 
     renderWithRouter(<Register />);
     
-    const button = screen.getByRole('button', { name: /register/i });
+    const button = screen.getByRole('button', { name: /create account/i });
     
-    fireEvent.change(screen.getByLabelText(/username/i), {
+    fireEvent.change(screen.getByPlaceholderText('Username'), {
       target: { value: 'newuser' },
     });
-    fireEvent.change(screen.getByLabelText(/^password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Password'), {
       target: { value: 'password123' },
     });
-    fireEvent.change(screen.getByLabelText(/confirm password/i), {
+    fireEvent.change(screen.getByPlaceholderText('Confirm Password'), {
       target: { value: 'password123' },
     });
     

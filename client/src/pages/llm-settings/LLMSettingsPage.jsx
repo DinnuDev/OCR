@@ -30,7 +30,6 @@ import { useLLMSettings } from "./useLLMSettings";
 import "./LLMSettingsPage.css";
 
 const { Title, Text } = Typography;
-const { Panel } = Collapse;
 
 const { ANTHROPIC_MODELS } = LLM_SETTINGS;
 
@@ -247,71 +246,79 @@ export default function LLMSettingsPage() {
 
       {/* ── Advanced settings ─────────────────────────────────────── */}
       {config.provider !== "none" && (
-        <Collapse className="advanced-collapse" style={{ marginBottom: 20 }}>
-          <Panel header={LLM_SETTINGS.ADVANCED.PANEL_HEADER} key="advanced">
-            <Form layout="vertical">
-              <Form.Item
-                label={LLM_SETTINGS.ADVANCED.FALLBACK_LABEL}
-                help={LLM_SETTINGS.ADVANCED.FALLBACK_HELP}
-              >
-                <div className="slider-row">
-                  <Slider
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={config.fallback_threshold}
-                    onChange={(v) => updateConfig({ fallback_threshold: v })}
-                  />
-                  <InputNumber
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={config.fallback_threshold}
-                    onChange={(v) => updateConfig({ fallback_threshold: v })}
-                  />
-                </div>
-              </Form.Item>
-              <Form.Item
-                label={LLM_SETTINGS.ADVANCED.CONFIDENCE_LABEL}
-                help={LLM_SETTINGS.ADVANCED.CONFIDENCE_HELP}
-              >
-                <div className="slider-row">
-                  <Slider
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={config.confidence_score}
-                    onChange={(v) => updateConfig({ confidence_score: v })}
-                  />
-                  <InputNumber
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={config.confidence_score}
-                    onChange={(v) => updateConfig({ confidence_score: v })}
-                  />
-                </div>
-              </Form.Item>
-              <Form.Item label={LLM_SETTINGS.ADVANCED.TIMEOUT_LABEL}>
-                <InputNumber
-                  min={5}
-                  max={300}
-                  value={config.timeout_seconds}
-                  onChange={(v) => updateConfig({ timeout_seconds: v })}
-                />
-              </Form.Item>
-              <Form.Item label={LLM_SETTINGS.ADVANCED.MAX_TOKENS_LABEL}>
-                <InputNumber
-                  min={256}
-                  max={8192}
-                  step={256}
-                  value={config.max_tokens}
-                  onChange={(v) => updateConfig({ max_tokens: v })}
-                />
-              </Form.Item>
-            </Form>
-          </Panel>
-        </Collapse>
+        <Collapse
+          className="advanced-collapse"
+          style={{ marginBottom: 20 }}
+          items={[
+            {
+              key: "advanced",
+              label: LLM_SETTINGS.ADVANCED.PANEL_HEADER,
+              children: (
+                <Form layout="vertical">
+                  <Form.Item
+                    label={LLM_SETTINGS.ADVANCED.FALLBACK_LABEL}
+                    help={LLM_SETTINGS.ADVANCED.FALLBACK_HELP}
+                  >
+                    <div className="slider-row">
+                      <Slider
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={config.fallback_threshold}
+                        onChange={(v) => updateConfig({ fallback_threshold: v })}
+                      />
+                      <InputNumber
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={config.fallback_threshold}
+                        onChange={(v) => updateConfig({ fallback_threshold: v })}
+                      />
+                    </div>
+                  </Form.Item>
+                  <Form.Item
+                    label={LLM_SETTINGS.ADVANCED.CONFIDENCE_LABEL}
+                    help={LLM_SETTINGS.ADVANCED.CONFIDENCE_HELP}
+                  >
+                    <div className="slider-row">
+                      <Slider
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={config.confidence_score}
+                        onChange={(v) => updateConfig({ confidence_score: v })}
+                      />
+                      <InputNumber
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={config.confidence_score}
+                        onChange={(v) => updateConfig({ confidence_score: v })}
+                      />
+                    </div>
+                  </Form.Item>
+                  <Form.Item label={LLM_SETTINGS.ADVANCED.TIMEOUT_LABEL}>
+                    <InputNumber
+                      min={5}
+                      max={300}
+                      value={config.timeout_seconds}
+                      onChange={(v) => updateConfig({ timeout_seconds: v })}
+                    />
+                  </Form.Item>
+                  <Form.Item label={LLM_SETTINGS.ADVANCED.MAX_TOKENS_LABEL}>
+                    <InputNumber
+                      min={256}
+                      max={8192}
+                      step={256}
+                      value={config.max_tokens}
+                      onChange={(v) => updateConfig({ max_tokens: v })}
+                    />
+                  </Form.Item>
+                </Form>
+              ),
+            },
+          ]}
+        />
       )}
 
       {/* ── Test connection result ─────────────────────────────────── */}
