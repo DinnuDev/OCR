@@ -148,12 +148,10 @@ app.state.limiter = limiter
 try:
     from prometheus_fastapi_instrumentator import Instrumentator
 
-    Instrumentator(
-        skip_paths=["/health", "/metrics"],
-    ).instrument(app).expose(app)
-    logger.info("prometheus_metrics_enabled", version="1.0.0")
-except (ImportError, TypeError):
-    logger.warning("prometheus_metrics_unavailable", detail="prometheus-fastapi-instrumentator not installed or incompatible")
+    Instrumentator().instrument(app).expose(app)
+    logger.info("prometheus_metrics_enabled")
+except Exception:
+    pass
 
 app.include_router(auth_routes.router)                                            
 app.include_router(crypto_routes.router)                                          
