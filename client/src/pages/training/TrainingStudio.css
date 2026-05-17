@@ -1,0 +1,134 @@
+.training-studio {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.training-header {
+  margin-bottom: 24px;
+}
+
+.training-header .ant-typography {
+  margin-bottom: 4px;
+}
+
+/* Labeling panel */
+.labeling-panel {
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.labeling-panel .ant-card {
+  border-radius: 6px;
+}
+
+/* Upload dragger */
+.training-studio .ant-upload-drag {
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary);
+}
+
+.training-studio .ant-upload-drag:hover {
+  border-color: var(--ant-color-primary);
+}
+
+/* Steps */
+.training-studio .ant-steps {
+  background: var(--ant-color-bg-container);
+  padding: 16px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--ant-color-border);
+  overflow-x: auto;
+}
+
+/* Table links */
+.training-studio .ant-btn-link {
+  padding: 0;
+  height: auto;
+  text-align: left;
+}
+
+/* ── Tablet (≤ 992px) ─────────────────────────────────────────────────── */
+@media (max-width: 992px) {
+  .training-studio {
+    padding: 16px;
+  }
+
+  .labeling-panel {
+    max-height: none; /* let it grow naturally in stacked layout */
+    overflow-y: visible;
+  }
+}
+
+/* ── Mobile (≤ 768px) ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .training-studio {
+    padding: 12px;
+  }
+
+  .training-header {
+    margin-bottom: 16px;
+  }
+
+  .training-studio .ant-steps {
+    padding: 10px 12px;
+  }
+
+  /* Stack field-label rows vertically */
+  .labeling-panel .ant-row {
+    flex-wrap: wrap;
+  }
+
+  /* Make fixed-width label columns full-width on mobile */
+  .labeling-panel .ant-col[style*="flex: 0 0 140px"],
+  .labeling-panel .ant-col[style*="flex: 140px"] {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 4px;
+  }
+
+  /* Card extra buttons — allow wrapping */
+  .training-studio .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .training-studio .ant-card-extra {
+    flex-shrink: 0;
+  }
+
+  /* Upload dragger — reduce vertical padding */
+  .training-studio .ant-upload-drag .ant-upload {
+    padding: 16px;
+  }
+
+  /* Steps labels hidden on very small — show only icons */
+  .training-studio .ant-steps-item-title {
+    font-size: 12px;
+  }
+}
+
+/* ── Small mobile (≤ 480px) ───────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .training-studio {
+    padding: 8px;
+  }
+
+  .training-studio .ant-steps-item-title {
+    display: none; /* show only step icons on very small screens */
+  }
+
+  .training-studio .ant-steps-item-icon {
+    margin-inline-end: 0;
+  }
+
+  .training-studio .ant-card-body {
+    padding: 12px;
+  }
+
+  /* Full-width card extras */
+  .training-studio .ant-card-head {
+    padding: 0 12px;
+  }
+}

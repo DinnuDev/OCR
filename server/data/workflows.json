@@ -1,0 +1,85 @@
+{
+  "Document_Indexing_And_Extraction": {
+    "name": "Document Indexing and Extraction",
+    "document_type": "",
+    "description": "Automatically indexes documents, identifies all document types present, and extracts datapoints based on schemas",
+    "definition": {
+      "start_node": "normalize_text",
+      "nodes": [
+        {
+          "id": "normalize_text",
+          "type": "action",
+          "label": "Normalize OCR Text",
+          "action": {
+            "type": "normalize",
+            "description": "Clean and normalize the OCR text for processing"
+          }
+        },
+        {
+          "id": "classify_documents",
+          "type": "action",
+          "label": "Classify Document Types",
+          "action": {
+            "type": "classify_all",
+            "description": "Identify all document types present in the file using keyword matching against all schemas"
+          }
+        },
+        {
+          "id": "extract_all_schemas",
+          "type": "action",
+          "label": "Extract All Schema Data",
+          "action": {
+            "type": "extract_multi_schema",
+            "description": "Extract datapoints for each identified document type"
+          }
+        },
+        {
+          "id": "validate_extractions",
+          "type": "action",
+          "label": "Validate Extracted Data",
+          "action": {
+            "type": "validate_all",
+            "description": "Validate extracted data against schema definitions"
+          }
+        },
+        {
+          "id": "format_output",
+          "type": "action",
+          "label": "Format JSON Output",
+          "action": {
+            "type": "format_json",
+            "description": "Structure the final JSON output with all extracted data"
+          }
+        },
+        {
+          "id": "complete",
+          "type": "end",
+          "label": "Indexing Complete",
+          "result": "success"
+        }
+      ],
+      "edges": [
+        {
+          "from": "normalize_text",
+          "to": "classify_documents"
+        },
+        {
+          "from": "classify_documents",
+          "to": "extract_all_schemas"
+        },
+        {
+          "from": "extract_all_schemas",
+          "to": "validate_extractions"
+        },
+        {
+          "from": "validate_extractions",
+          "to": "format_output"
+        },
+        {
+          "from": "format_output",
+          "to": "complete"
+        }
+      ]
+    }
+  }
+}

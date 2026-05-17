@@ -21,6 +21,8 @@ is_available() -> bool
 
 from __future__ import annotations
 
+import os
+import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -36,6 +38,21 @@ except ImportError:
 _DEFAULT_MODEL = "en_core_web_sm"
 _nlp: Optional[Any] = None          
 _model_load_error: Optional[str] = None
+_loaded_model_name: Optional[str] = None
+logger = logging.getLogger(__name__)
+
+
+def _model_candidates() -> List[str]:
+    """Return preferred spaCy model names in order.
+
+    Override order with SPACY_MODEL_CANDIDATES, e.g.
+    "en_core_web_trf,en_core_web_lg,en_core_web_md,en_core_web_sm".
+    """
+    configured = os.environ.get(
+        "SPACY_MODEL_CANDIDATES",
+        "en_core_web_trf,en_core_web_lg,en_core_web_md,en_core_web_sm",
+    )
+    return [m.strip() for m in configured.split(",") if m.strip()]
 
 _ENTITY_HINTS: Dict[str, List[str]] = {
     "DATE":     ["date", "dob", "born", "issued", "expiry", "expiration",
@@ -71,30 +88,44 @@ def is_available() -> bool:
     _ensure_model_loaded()
     return _nlp is not None
 
-def load_model(model_name: str = _DEFAULT_MODEL) -> bool:
+def load_model(model_name: Optional[str] = None) -> bool:
     """
-    Explicitly (pre-)load the given spaCy model.
+    Explicitly (pre-)load a spaCy model.
 
     Args:
-        model_name: spaCy model name, e.g. ``"en_core_web_sm"``.
+        model_name: Optional explicit spaCy model name.
+                    If omitted, tries candidates in priority order.
 
     Returns:
         ``True`` if the model loaded successfully.
     """
-    global _nlp, _model_load_error
+    global _nlp, _model_load_error, _loaded_model_name
     if not _SPACY_AVAILABLE:
         _model_load_error = "spaCy is not installed."
         return False
-    try:
-        _nlp = spacy.load(model_name)
-        _model_load_error = None
-        return True
-    except OSError as exc:
-        _model_load_error = (
-            f"Could not load spaCy model '{model_name}': {exc}. "
-            f"Run: python -m spacy download {model_name}"
-        )
-        return False
+
+    candidates = [model_name] if model_name else _model_candidates()
+
+    last_exc: Optional[Exception] = None
+    for candidate in candidates:
+        try:
+            _nlp = spacy.load(candidate)
+            _loaded_model_name = candidate
+            _model_load_error = None
+            logger.info("Loaded spaCy model: %s", candidate)
+            return True
+        except OSError as exc:
+            last_exc = exc
+            continue
+
+    _loaded_model_name = None
+    attempted = ", ".join(candidates)
+    _model_load_error = (
+        f"Could not load any spaCy model from: {attempted}. "
+        f"Last error: {last_exc}. "
+        "Install one model, e.g.: python -m spacy download en_core_web_trf"
+    )
+    return False
 
 def ml_extract_field(text: str, spec: dict) -> Optional[str]:
     """
@@ -157,7 +188,7 @@ def _ensure_model_loaded() -> None:
     global _nlp, _model_load_error
     if _nlp is not None or _model_load_error or not _SPACY_AVAILABLE:
         return
-    load_model(_DEFAULT_MODEL)
+    load_model()
 
 def _infer_expected_labels(spec: dict) -> List[str]:
     """
@@ -250,3 +281,81 @@ def _find_entity_near_alias(
                 best_distance = distance
 
     return best_text.strip() if best_text else None
+
+
+def ml_extract_field_with_confidence(text: str, spec: dict) -> Tuple[Optional[str], float]:
+    """
+    Extract a field using ML NER with confidence scoring.
+    
+    Confidence is calculated based on:
+    - Entity type match with expected labels (0.3 weight)
+    - Proximity to field aliases (0.4 weight)
+    - Number of aliases that match (0.3 weight)
+    
+    Args:
+        text: Normalized OCR text
+        spec: Field specification dict
+    
+    Returns:
+        Tuple of (extracted_value, confidence_score)
+        confidence_score is between 0.0 and 1.0
+    """
+    _ensure_model_loaded()
+    if _nlp is None:
+        return None, 0.0
+
+    doc = _nlp(text)
+    entities: List[Tuple[str, str, int, int]] = [
+        (ent.text, ent.label_, ent.start_char, ent.end_char)
+        for ent in doc.ents
+    ]
+    if not entities:
+        return None, 0.0
+
+    expected_labels = _infer_expected_labels(spec)
+    aliases: List[str] = spec.get("aliases", [])
+
+    best_value: Optional[str] = None
+    best_confidence = 0.0
+    alias_matches = 0
+
+    # Try to find entity near each alias
+    for alias in aliases:
+        value = _find_entity_near_alias(text, alias, entities, expected_labels)
+        if value is not None:
+            alias_matches += 1
+            if best_value is None:
+                best_value = value
+
+    # If we found a value, calculate confidence
+    if best_value:
+        # Component 1: Type match score (30%)
+        type_score = 0.0
+        if expected_labels:
+            for ent_text, ent_label, *_ in entities:
+                if ent_text.strip() == best_value.strip():
+                    type_score = 1.0 if ent_label in expected_labels else 0.5
+                    break
+        else:
+            type_score = 0.7  # No expected type means we accept any entity
+        
+        # Component 2: Proximity score (40%)
+        proximity_score = 0.8  # High since we found it near an alias
+        
+        # Component 3: Alias coverage score (30%)
+        alias_score = min(alias_matches / max(len(aliases), 1), 1.0)
+        
+        # Weighted combination
+        confidence = (type_score * 0.3) + (proximity_score * 0.4) + (alias_score * 0.3)
+        best_confidence = min(confidence, 1.0)
+        
+        return best_value, best_confidence
+
+    # Fallback: find any entity of the right type
+    if expected_labels:
+        for ent_text, ent_label, *_ in entities:
+            if ent_label in expected_labels:
+                # Lower confidence since no alias match
+                return ent_text.strip(), 0.45
+
+    return None, 0.0

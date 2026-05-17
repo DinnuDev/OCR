@@ -73,6 +73,10 @@ _TESSERACT_CANDIDATES: List[str] = [
 ]
 
 _POPPLER_CANDIDATES: List[str] = [
+    str(Path(__file__).parent.parent.parent / "poppler" / "Library" / "bin"),  # server/poppler/Library/bin
+    str(Path(__file__).parent.parent.parent / "poppler" / "bin"),  # server/poppler/bin
+    r"C:\poppler-25.12.0\Library\bin",
+    r"C:\poppler-25.12.0\bin",
     r"C:\Program Files\poppler\poppler-25.12.0\Library\bin",
     r"C:\Program Files\poppler\Library\bin",
     r"C:\poppler\Library\bin",

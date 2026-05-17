@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  BarChartOutlined,
   BellOutlined,
   BulbFilled,
   BulbOutlined,
@@ -11,6 +12,8 @@ import {
   DashboardOutlined,
   DeleteOutlined,
   DeploymentUnitOutlined,
+  EditOutlined,
+  ExperimentOutlined,
   ExclamationCircleOutlined,
   FileExcelOutlined,
   FileImageOutlined,
@@ -22,8 +25,10 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  PlusOutlined,
   QuestionCircleOutlined,
   ReloadOutlined,
+  RobotOutlined,
   SettingOutlined,
   SyncOutlined,
   TeamOutlined,
@@ -41,6 +46,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useRBAC } from "../contexts/RBACContext.jsx";
+import { AssistantProvider, useAssistant } from "../contexts/AssistantContext.jsx";
+import AssistantPanel from "../components/assistant/AssistantPanel.jsx";
 import { checkHealth, getDocuments } from "../services/documentService";
 import { clearFinished, removeFile } from "../store/uploadSlice";
 import {
@@ -117,7 +124,16 @@ function ProfileModal({ open, onClose, user, token, refreshUser }) {
   return (
     <Modal
       open={open}
-      title="Edit Profile"
+      title={
+        <div className="modal-title-wrapper">
+          <span className="modal-title-icon">
+            <EditOutlined />
+          </span>
+          <span className="modal-title-text">
+            Edit Profile
+          </span>
+        </div>
+      }
       onOk={handleOk}
       onCancel={onClose}
       confirmLoading={saving}
@@ -237,6 +253,7 @@ const ROUTE_ICONS = {
   ApartmentOutlined:    <ApartmentOutlined />,
   ThunderboltOutlined:  <ThunderboltOutlined />,
   DeploymentUnitOutlined: <DeploymentUnitOutlined />,
+  ExperimentOutlined:   <ExperimentOutlined />,
   SettingOutlined:      <SettingOutlined />,
 };
 
@@ -248,6 +265,7 @@ const _staticMenuItems = [
   { key: "/schemas", icon: <ApartmentOutlined />, label: "Schema Builder" },
   { key: "/rules", icon: <ThunderboltOutlined />, label: "Rule Engine" },
   { key: "/workflows", icon: <DeploymentUnitOutlined />, label: "Workflows" },
+  { key: "/training", icon: <ExperimentOutlined />, label: "Training Studio" },
 ];
 
 const breadcrumbConfig = {
@@ -258,6 +276,8 @@ const breadcrumbConfig = {
   "/schemas": { title: "Schema Builder", icon: <ApartmentOutlined /> },
   "/rules":      { title: "Rule Engine",      icon: <ThunderboltOutlined /> },
   "/workflows": { title: "Workflows",          icon: <DeploymentUnitOutlined /> },
+  "/accuracy":  { title: "ML Accuracy",        icon: <BarChartOutlined /> },
+  "/training":  { title: "Training Studio",     icon: <ExperimentOutlined /> },
   "/admin":     { title: "Admin Panel",        icon: <SettingOutlined /> },
   "/no-access": { title: "Access Denied",      icon: <SettingOutlined /> },
 };
@@ -294,9 +314,11 @@ const NOTIF_ICON = {
 
 function FloatingActions() {
   const { isDark, toggleTheme } = useTheme();
-  const { token, user } = useAuth();
+  const { token, user: _user } = useAuth();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { isOpen: amyOpen, toggle: toggleAmy, messages: amyMessages } = useAssistant();
+  const [fabExpanded, setFabExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -308,14 +330,16 @@ function FloatingActions() {
   const [serverDocs, setServerDocs] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [dismissing, setDismissing] = useState(false);
-  const [dismissingNotifId, setDismissingNotifId] = useState(null);
+  const [_dismissingNotifId, setDismissingNotifId] = useState(null);
   const prevDocStatuses = useRef({});
   const queue = useSelector((state) => state.upload?.queue ?? []);
 
   const handleToggleTheme = async () => {
     toggleTheme();
     if (token) {
-      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {}
+      try { await setUserPreferences(token, { theme: isDark ? "light" : "dark" }); } catch {
+        // Ignore preference save errors
+      }
     }
   };
 
@@ -340,7 +364,9 @@ function FloatingActions() {
                   link_type: "document",
                   link_id: doc.id,
                 });
-              } catch {}
+              } catch {
+                // Ignore error creating notification
+              }
             }
             prevDocStatuses.current[doc.id] = doc.status;
           }
@@ -348,7 +374,9 @@ function FloatingActions() {
           const notifs = await getNotifications(token);
           setNotifications(notifs);
         }
-      } catch {}
+      } catch {
+        // Ignore polling errors
+      }
     };
     poll();
     const interval = setInterval(poll, 5000);
@@ -367,7 +395,9 @@ function FloatingActions() {
     try {
       await dismissAllNotifications(token);
       setNotifications([]);
-    } catch {} finally {
+    } catch {
+      // Ignore notification dismissal errors
+    } finally {
       setDismissing(false);
     }
   };
@@ -415,53 +445,74 @@ function FloatingActions() {
   const badgeCount  = totalActive > 0 ? totalActive : (unreadCount > 0 ? unreadCount : 0);
   const isSpinning  = totalActive > 0;
 
+  // Show dot on Amy button when new messages arrived while panel was closed
+  const amyHasNew = !amyOpen && amyMessages.length > 1;
+
   return (
     <>
       <div className="fab-group">
-        <Tooltip title="Activity &amp; Notifications" placement="left">
-          <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
+        {/* Sub-actions: visible when speed-dial is expanded */}
+        <div className={`fab-sub-actions${fabExpanded ? " fab-expanded" : ""}`}>
+
+          {/* Activity & Notifications */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">Activity &amp; Notifications</span>
+            <Badge count={badgeCount} offset={[-4, 4]} color={isSpinning ? "#1677ff" : "#ff4d4f"} overflowCount={99}>
+              <Button
+                className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+                shape="circle"
+                size="large"
+                type={isSpinning ? "primary" : "default"}
+                icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
+                onClick={() => { setDrawerOpen(true); setFabExpanded(false); }}
+              />
+            </Badge>
+          </div>
+
+          {/* Theme toggle */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">{isDark ? "Light Mode" : "Dark Mode"}</span>
             <Button
-              className={`fab-btn fab-activity-btn${isSpinning ? " fab-active" : ""}`}
+              className="fab-btn fab-theme-btn"
               shape="circle"
               size="large"
-              type={isSpinning ? "primary" : "default"}
-              icon={isSpinning ? <SyncOutlined spin /> : <BellOutlined />}
-              onClick={() => setDrawerOpen(true)}
+              icon={isDark ? <BulbFilled /> : <BulbOutlined />}
+              onClick={() => { handleToggleTheme(); setFabExpanded(false); }}
             />
-          </Badge>
-        </Tooltip>
-        <Tooltip title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"} placement="left">
-          <Button
-            className="fab-btn fab-theme-btn"
-            shape="circle"
-            size="large"
-            icon={isDark ? <BulbFilled /> : <BulbOutlined />}
-            onClick={handleToggleTheme}
-          />
-        </Tooltip>
+          </div>
+
+          {/* Ask Amy */}
+          <div className="fab-sub-item">
+            <span className="fab-sub-label">Ask Amy</span>
+            <button
+              className={`fab-btn fab-amy-btn${amyOpen ? " fab-amy-open" : ""}${amyHasNew ? " fab-amy-new" : ""}`}
+              onClick={() => { toggleAmy(); setFabExpanded(false); }}
+              aria-label={amyOpen ? "Close Ask Amy" : "Ask Amy"}
+            >
+              <RobotOutlined style={{ fontSize: 17, color: "#fff" }} />
+              {amyHasNew && <span className="fab-amy-dot" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Main trigger */}
+        <button
+          className={`fab-trigger${fabExpanded ? " fab-trigger-open" : ""}`}
+          onClick={() => setFabExpanded((p) => !p)}
+          aria-label={fabExpanded ? "Close actions" : "Open actions"}
+          aria-expanded={fabExpanded}
+        >
+          <PlusOutlined style={{ fontSize: 18, color: "#fff" }} />
+        </button>
       </div>
 
       <Drawer
         title={
-          <div className="act-drawer-header">
-            <Space>
-              {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
-              <span>Activity</span>
-              {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
-            </Space>
-            <Space size={6}>
-              {finishedQueue.length > 0 && (
-                <Button size="small" icon={<DeleteOutlined />} onClick={() => dispatch(clearFinished())}>
-                  Clear uploads
-                </Button>
-              )}
-              {notifications.length > 0 && (
-                <Button size="small" danger icon={<DeleteOutlined />} loading={dismissing} onClick={handleDismissAll}>
-                  Dismiss all
-                </Button>
-              )}
-            </Space>
-          </div>
+          <Space>
+            {isSpinning ? <SyncOutlined spin style={{ color: "#1677ff" }} /> : <BellOutlined />}
+            <span>Activity</span>
+            {badgeCount > 0 && <Badge count={badgeCount} color={isSpinning ? "#1677ff" : "#ff4d4f"} />}
+          </Space>
         }
         placement="right"
         width={isMobile ? "100%" : 400}
@@ -473,8 +524,21 @@ function FloatingActions() {
         {(activeQueue.length > 0 || finishedQueue.length > 0) && (
           <>
             <div className="act-section-title">
-              <UploadOutlined /> Uploads
-              {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
+              <span>
+                <UploadOutlined /> Uploads
+                {activeQueue.length > 0 && <Tag color="processing" style={{ marginLeft: 6 }}>{activeQueue.length} active</Tag>}
+              </span>
+              {finishedQueue.length > 0 && (
+                <Tooltip title="Clear uploads" placement="left">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    onClick={() => dispatch(clearFinished())}
+                    style={{ marginLeft: 'auto' }}
+                  />
+                </Tooltip>
+              )}
             </div>
             <div className="act-list">
               {[...activeQueue, ...finishedQueue].map((f) => {
@@ -554,8 +618,21 @@ function FloatingActions() {
           <>
             {(activeQueue.length > 0 || finishedQueue.length > 0 || orphanServerDocs.length > 0) && <Divider style={{ margin: "12px 0" }} />}
             <div className="act-section-title">
-              <BellOutlined /> Notifications
-              {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+              <span>
+                <BellOutlined /> Notifications
+                {unreadCount > 0 && <Tag color="red" style={{ marginLeft: 6 }}>{unreadCount} new</Tag>}
+              </span>
+              <Tooltip title="Dismiss all" placement="left">
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={dismissing}
+                  onClick={handleDismissAll}
+                  style={{ marginLeft: 'auto' }}
+                />
+              </Tooltip>
             </div>
             <div className="act-list">
               {notifications.map((n) => {
@@ -632,7 +709,7 @@ export default function AppLayout() {
       })
       .catch(() => {});
 
-  }, [token]);
+  }, [token, setTheme]);
 
   const saveCollapsed = useCallback((next) => {
     setCollapsed(next);
@@ -712,6 +789,7 @@ export default function AppLayout() {
       : `/${location.pathname.split("/")[1]}`;
 
   return (
+    <AssistantProvider>
     <>
     <div
       className={`sider-overlay${isMobile && !collapsed ? ' visible' : ''}`}
@@ -723,7 +801,7 @@ export default function AppLayout() {
         collapsed={collapsed}
         onCollapse={saveCollapsed}
         className="app-sider"
-        theme="dark"
+        theme={isDark ? "dark" : "light"}
         width={220}
         breakpoint="lg"
         collapsedWidth={isMobile ? 0 : 80}
@@ -756,7 +834,7 @@ export default function AppLayout() {
 
         <div className="sider-menu-wrapper">
           <Menu
-            theme="dark"
+            theme={isDark ? "dark" : "light"}
             mode="inline"
             selectedKeys={[selectedKey]}
             onClick={(e) => { navigate(e.key); if (isMobile) saveCollapsed(true); }}
@@ -915,6 +993,7 @@ export default function AppLayout() {
       </Layout>
     </Layout>
     <FloatingActions />
+    <AssistantPanel />
     <ProfileModal
       open={profileOpen}
       onClose={() => setProfileOpen(false)}
@@ -923,5 +1002,6 @@ export default function AppLayout() {
       refreshUser={refreshUser}
     />
   </>
+  </AssistantProvider>
   );
 }

@@ -12,13 +12,23 @@
 
 /* ── Design tokens ── */
 :root {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* ── Font families ─────────────────────────────────────────────────────── */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+               'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas,
+               'Courier New', monospace;
+
+  /* Base rendering applied to <html> */
+  font-family: var(--font-sans);
+  font-size: 14px;
   line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+  font-variant-numeric: tabular-nums;
 
   /* Brand palette */
   --color-primary: #2F54EB;
@@ -67,16 +77,58 @@
   --content-padding: 8px;
   --content-margin: 24px;
 
-  /* Fluid typography */
-  --fs-xs:   clamp(10px, 1vw,    11px);
-  --fs-sm:   clamp(11px, 1.1vw,  12px);
-  --fs-base: clamp(12px, 1.2vw,  13px);
-  --fs-md:   clamp(13px, 1.3vw,  14px);
-  --fs-lg:   clamp(14px, 1.5vw,  16px);
-  --fs-xl:   clamp(16px, 1.8vw,  20px);
-  --fs-2xl:  clamp(18px, 2.2vw,  24px);
-  --fs-3xl:  clamp(20px, 3vw,    32px);
-  --fs-hero: clamp(22px, 4vw,    36px);
+  /* ── Font size scale (14 px base) ─────────────────────────────────────── */
+  --text-xs:   11px;   /* chip labels, breadcrumbs, captions    */
+  --text-sm:   12px;   /* table metadata, secondary labels      */
+  --text-base: 14px;   /* body text, form labels, table cells   */
+  --text-md:   15px;   /* slightly elevated body                */
+  --text-lg:   16px;   /* section labels, nav items             */
+  --text-xl:   18px;   /* card titles, list item headings       */
+  --text-2xl:  20px;   /* modal titles, widget headings         */
+  --text-3xl:  24px;   /* page section headings                 */
+  --text-4xl:  28px;   /* page headings                         */
+  --text-5xl:  32px;   /* hero headings                         */
+
+  /* ── Fluid heading sizes (mobile → desktop) ─────────────────────────── */
+  --text-h1: clamp(24px, 2vw + 14px,   36px);
+  --text-h2: clamp(20px, 1.5vw + 10px, 28px);
+  --text-h3: clamp(17px, 1vw + 9px,    22px);
+  --text-h4: clamp(15px, 0.6vw + 9px,  18px);
+  --text-h5: clamp(14px, 0.3vw + 9px,  16px);
+
+  /* ── Font weights ────────────────────────────────────────────────────── */
+  --font-light:    300;
+  --font-normal:   400;
+  --font-medium:   500;
+  --font-semibold: 600;
+  --font-bold:     700;
+
+  /* ── Line heights ────────────────────────────────────────────────────── */
+  --leading-none:    1;
+  --leading-tight:   1.2;
+  --leading-snug:    1.35;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.625;
+  --leading-loose:   1.8;
+
+  /* ── Letter spacing ─────────────────────────────────────────────────── */
+  --tracking-tighter: -0.025em;
+  --tracking-tight:   -0.01em;
+  --tracking-normal:   0em;
+  --tracking-wide:     0.02em;
+  --tracking-wider:    0.05em;
+  --tracking-widest:   0.1em;
+
+  /* ── Backward-compatible fluid size tokens ───────────────────────────── */
+  --fs-xs:   11px;
+  --fs-sm:   12px;
+  --fs-base: 14px;
+  --fs-md:   15px;
+  --fs-lg:   16px;
+  --fs-xl:   clamp(16px, 1.8vw, 20px);
+  --fs-2xl:  clamp(20px, 2.2vw, 24px);
+  --fs-3xl:  clamp(24px, 3vw,   32px);
+  --fs-hero: clamp(28px, 4vw,   40px);
 
   /* Border radii */
   --radius-sm: 4px;
@@ -97,11 +149,49 @@ body {
   height: 100%;
   overflow: hidden;
   background-color: #f0f2f5;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--font-normal);
+  line-height: var(--leading-normal);
+  color: rgba(0, 0, 0, 0.88);
+  -webkit-text-size-adjust: 100%;
 }
 
 #root {
   height: 100%;
   overflow: hidden;
+}
+
+/* ── Typography hierarchy ──────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-sans);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  margin: 0;
+}
+h1 { font-size: var(--text-h1); font-weight: var(--font-bold); }
+h2 { font-size: var(--text-h2); }
+h3 { font-size: var(--text-h3); line-height: var(--leading-snug);   letter-spacing: var(--tracking-normal); }
+h4 { font-size: var(--text-h4); line-height: var(--leading-snug);   letter-spacing: var(--tracking-normal); }
+h5 { font-size: var(--text-h5); font-weight: var(--font-medium); line-height: var(--leading-normal); letter-spacing: var(--tracking-normal); }
+h6 { font-size: var(--text-base); font-weight: var(--font-medium); line-height: var(--leading-normal); letter-spacing: var(--tracking-normal); }
+
+/* AntD Typography component heading overrides */
+.ant-typography h1, h1.ant-typography { font-size: var(--text-h1) !important; font-weight: var(--font-bold) !important; letter-spacing: var(--tracking-tight) !important; line-height: var(--leading-tight) !important; }
+.ant-typography h2, h2.ant-typography { font-size: var(--text-h2) !important; font-weight: var(--font-semibold) !important; letter-spacing: var(--tracking-tight) !important; }
+.ant-typography h3, h3.ant-typography { font-size: var(--text-h3) !important; font-weight: var(--font-semibold) !important; }
+.ant-typography h4, h4.ant-typography { font-size: var(--text-h4) !important; font-weight: var(--font-semibold) !important; }
+.ant-typography h5, h5.ant-typography { font-size: var(--text-h5) !important; font-weight: var(--font-medium) !important; }
+
+/* Code / monospace */
+code, pre, kbd {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  letter-spacing: -0.02em;
+}
+.ant-typography code {
+  font-family: var(--font-mono);
 }
 
 /* ── Scrollbars ── */
@@ -132,6 +222,84 @@ body {
 .app-layout-main {
   overflow-x: hidden;
 }
+
+/* ── Global icon color palette ─────────────────────────────────────────── */
+/* Uses AntD semantic palette — works on both light and dark backgrounds.   */
+/* Specificity (0,1,0): component-level rules and inline styles override.   */
+
+/* File-type icons */
+.anticon-file-pdf          { color: #ff4d4f; }  /* red      — PDF            */
+.anticon-file-image        { color: #13c2c2; }  /* cyan     — image files    */
+.anticon-file-word         { color: #1677ff; }  /* blue     — Word docs      */
+.anticon-file-excel        { color: #52c41a; }  /* green    — Excel sheets   */
+.anticon-file-ppt          { color: #fa8c16; }  /* orange   — PowerPoint     */
+.anticon-file-text         { color: #fa8c16; }  /* orange   — text / docs    */
+.anticon-file              { color: #8c8c8c; }  /* gray     — generic file   */
+.anticon-folder-open       { color: #faad14; }  /* gold     — folders        */
+
+/* Application-section / navigation icons */
+.anticon-dashboard         { color: #2F54EB; }  /* brand    — dashboard      */
+.anticon-upload            { color: #52c41a; }  /* green    — upload         */
+.anticon-apartment         { color: #722ed1; }  /* purple   — schema / org   */
+.anticon-thunderbolt       { color: #eb2f96; }  /* magenta  — rules / fast   */
+.anticon-deployment-unit   { color: #13c2c2; }  /* cyan     — services       */
+.anticon-experiment        { color: #2F54EB; }  /* blue     — training / ML  */
+.anticon-setting           { color: #faad14; }  /* gold     — settings       */
+.anticon-crown             { color: #fa541c; }  /* volcano  — admin / role   */
+.anticon-robot             { color: #13c2c2; }  /* cyan     — AI / LLM       */
+.anticon-bar-chart         { color: #2F54EB; }  /* blue     — analytics      */
+.anticon-line-chart        { color: #2F54EB; }  /* blue     — trend charts   */
+.anticon-cloud-server      { color: #1677ff; }  /* blue     — servers        */
+
+/* Status / Feedback icons */
+.anticon-check-circle      { color: #52c41a; }  /* green    — success        */
+.anticon-close-circle      { color: #ff4d4f; }  /* red      — error / close  */
+.anticon-exclamation-circle{ color: #fa8c16; }  /* orange   — warning        */
+.anticon-warning           { color: #fa8c16; }  /* orange   — warning        */
+.anticon-info-circle       { color: #1677ff; }  /* blue     — info           */
+.anticon-question-circle   { color: #1677ff; }  /* blue     — help           */
+.anticon-trophy            { color: #faad14; }  /* gold     — winner / best  */
+
+/* Entity / people icons */
+.anticon-user              { color: #1677ff; }  /* blue     — user           */
+.anticon-team              { color: #722ed1; }  /* purple   — team           */
+.anticon-bell              { color: #faad14; }  /* gold     — notifications  */
+.anticon-bulb              { color: #faad14; }  /* gold     — idea / theme   */
+.anticon-calendar          { color: #2F54EB; }  /* blue     — dates          */
+.anticon-clock-circle      { color: #fa8c16; }  /* orange   — time / pending */
+.anticon-camera            { color: #13c2c2; }  /* cyan     — capture / scan */
+.anticon-mobile            { color: #1677ff; }  /* blue     — mobile / MFA   */
+.anticon-safety            { color: #52c41a; }  /* green    — MFA / secure   */
+.anticon-lock              { color: #faad14; }  /* gold     — locked         */
+.anticon-unlock            { color: #52c41a; }  /* green    — unlocked       */
+
+/* Action icons */
+.anticon-edit              { color: #1677ff; }  /* blue     — edit           */
+.anticon-delete            { color: #ff4d4f; }  /* red      — delete         */
+.anticon-save              { color: #52c41a; }  /* green    — save           */
+.anticon-reload            { color: #1677ff; }  /* blue     — refresh        */
+.anticon-sync              { color: #1677ff; }  /* blue     — sync           */
+.anticon-download          { color: #1677ff; }  /* blue     — download       */
+.anticon-eye               { color: #1677ff; }  /* blue     — view / preview */
+.anticon-plus              { color: #52c41a; }  /* green    — add            */
+.anticon-arrow-left        { color: #1677ff; }  /* blue     — back           */
+.anticon-caret-right       { color: #52c41a; }  /* green    — play / run     */
+.anticon-unordered-list    { color: #1677ff; }  /* blue     — list view      */
+.anticon-rest              { color: #fa8c16; }  /* orange   — restore        */
+.anticon-logout            { color: #ff4d4f; }  /* red      — logout         */
+
+/* Neutral UI controls — keep contextual colour */
+.anticon-menu-fold,
+.anticon-menu-unfold       { color: inherit; }
+
+/* Dark-mode brightness adjustments for colors that are too dark */
+html[data-theme="dark"] .anticon-file      { color: #bfbfbf; }  /* lighter gray  */
+html[data-theme="dark"] .anticon-setting   { color: #ffc53d; }  /* brighter gold */
+html[data-theme="dark"] .anticon-bell      { color: #ffc53d; }  /* brighter gold */
+html[data-theme="dark"] .anticon-bulb      { color: #ffc53d; }  /* brighter gold */
+html[data-theme="dark"] .anticon-lock      { color: #ffc53d; }  /* brighter gold */
+html[data-theme="dark"] .anticon-trophy    { color: #ffc53d; }  /* brighter gold */
+html[data-theme="dark"] .anticon-folder-open { color: #ffc53d; } /* brighter gold */
 
 /* ── Shared utilities ── */
 .page-header-row {
@@ -186,15 +354,6 @@ body {
     --header-height: 64px;
   }
 
-  body {
-    font-size: 14px;
-  }
-
-  .ant-typography h1 { font-size: clamp(20px, 5vw, 24px) !important; }
-  .ant-typography h2 { font-size: clamp(18px, 4vw, 20px) !important; }
-  .ant-typography h3 { font-size: clamp(16px, 3.5vw, 18px) !important; }
-  .ant-typography h4 { font-size: clamp(14px, 3vw, 16px) !important; }
-
   .page-header-row {
     flex-direction: column;
     align-items: flex-start;
@@ -247,6 +406,162 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 
 html[data-theme="dark"] .loading-overlay {
   background: rgba(0, 0, 0, 0.6);
+}
+
+/* ── Modal header improvements ────────────────────────────────────── */
+
+/* Enhanced Ant Design modal header */
+.ant-modal-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(5, 5, 5, 0.06) !important;
+  padding: 20px 24px !important;
+  margin-bottom: 0 !important;
+}
+
+.ant-modal-title {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: rgba(0, 0, 0, 0.88) !important;
+  line-height: 1.4 !important;
+}
+
+/* Custom modal title wrapper with icon */
+.modal-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Modal title icon container */
+.modal-title-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1677ff;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+/* Variant colors for modal icon */
+.modal-title-icon.success {
+  color: #52c41a;
+}
+
+.modal-title-icon.warning {
+  color: #faad14;
+}
+
+.modal-title-icon.error {
+  color: #ff4d4f;
+}
+
+.modal-title-icon.purple {
+  color: #722ed1;
+}
+
+.modal-title-icon.cyan {
+  color: #13c2c2;
+}
+
+/* Modal title text */
+.modal-title-text {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
+  line-height: 1.4;
+}
+
+/* Modal subtitle / badge */
+.modal-title-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(22, 119, 255, 0.1);
+  color: #1677ff;
+  border: 1px solid rgba(22, 119, 255, 0.2);
+}
+
+.modal-title-badge.new {
+  background: rgba(82, 196, 26, 0.1);
+  color: #52c41a;
+  border-color: rgba(82, 196, 26, 0.2);
+}
+
+.modal-title-badge.edit {
+  background: rgba(250, 173, 20, 0.1);
+  color: #faad14;
+  border-color: rgba(250, 173, 20, 0.2);
+}
+
+/* Modal footer improvements */
+.ant-modal-footer {
+  background: transparent !important;
+  border-top: 1px solid rgba(5, 5, 5, 0.06) !important;
+  padding: 16px 24px !important;
+  margin-top: 0 !important;
+}
+
+/* Modal close button enhancement */
+.ant-modal-close {
+  top: 20px !important;
+  right: 20px !important;
+}
+
+.ant-modal-close-x {
+  width: 32px !important;
+  height: 32px !important;
+  line-height: 32px !important;
+  border-radius: 6px !important;
+  transition: all 0.2s ease !important;
+}
+
+.ant-modal-close-x:hover {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Dark mode modal styles */
+html[data-theme="dark"] .ant-modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .ant-modal-title {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html[data-theme="dark"] .modal-title-text {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+html[data-theme="dark"] .modal-title-badge {
+  background: rgba(22, 119, 255, 0.15);
+  border-color: rgba(22, 119, 255, 0.3);
+}
+
+html[data-theme="dark"] .modal-title-badge.new {
+  background: rgba(82, 196, 26, 0.15);
+  border-color: rgba(82, 196, 26, 0.3);
+}
+
+html[data-theme="dark"] .modal-title-badge.edit {
+  background: rgba(250, 173, 20, 0.15);
+  border-color: rgba(250, 173, 20, 0.3);
+}
+
+html[data-theme="dark"] .ant-modal-footer {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .ant-modal-close-x:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 
 

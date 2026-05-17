@@ -27,7 +27,7 @@ export async function initSession() {
 
     const keyPair = await crypto.subtle.generateKey(
       { name: "ECDH", namedCurve: "P-256" },
-      false,       
+      true,        // public key must be extractable to send to server; private key is only used for deriveBits and never exported
       ["deriveBits"]
     );
 

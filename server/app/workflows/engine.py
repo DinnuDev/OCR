@@ -171,7 +171,7 @@ def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
         condition = node.get("condition")
         if not condition:
             raise ValueError(f"Decision node {node['id']} missing condition")
-        from ..rules.engine import compile_rules as _compile, _compile_condition, _eval_condition
+        from ..rules.engine import _compile_condition, _eval_condition
         compiled_cond = _compile_condition(condition)
         trace_buf: list = []
         result = _eval_condition(compiled_cond, data, trace_buf)
@@ -181,14 +181,159 @@ def _execute_node(node: dict, data: Dict[str, Any], document_type: str):
     if node_type == "action":
         action_cfg = node.get("action", {})
         action_type = action_cfg.get("type", "log")
-        if action_type == "set_field":
+        
+        if action_type == "normalize":
+            from ..postprocessing.normalizer import normalize_text
+            raw_text = data.get("ocr_text", "")
+            normalized = normalize_text(raw_text)
+            data["normalized_text"] = normalized
+            extra["text_length"] = len(normalized)
+            return "done", extra
+        
+        elif action_type == "classify_all":
+            from ..database import db_get_all_schemas
+            
+            text = data.get("normalized_text", data.get("ocr_text", ""))
+            lower_text = text.lower()
+            
+            # Get all schemas and score each one
+            all_schemas = db_get_all_schemas()
+            scores: Dict[str, int] = {}
+            
+            for doc_type, schema in all_schemas.items():
+                hints = schema.get("classifier_hints", [])
+                score = sum(1 for kw in hints if kw.lower() in lower_text)
+                if score > 0:
+                    scores[doc_type] = score
+            
+            # Sort by score descending
+            identified = sorted(scores.keys(), key=lambda k: scores[k], reverse=True)
+            
+            data["identified_types"] = identified
+            data["classification_scores"] = scores
+            extra["total_types_found"] = len(identified)
+            extra["top_types"] = identified[:5] if identified else []
+            
+            return "done", extra
+        
+        elif action_type == "extract_multi_schema":
+            from ..postprocessing.extractor import extract_fields_with_candidates
+            from ..postprocessing.cleaner import clean_data
+            from ..database import db_get_all_schemas
+            
+            text = data.get("normalized_text", data.get("ocr_text", ""))
+            identified_types = data.get("identified_types", [])
+            all_schemas = db_get_all_schemas()
+            
+            extractions: Dict[str, dict] = {}
+            
+            for doc_type in identified_types:
+                schema = all_schemas.get(doc_type)
+                if not schema:
+                    continue
+                
+                try:
+                    raw_fields, candidates = extract_fields_with_candidates(text, schema)
+                    cleaned = clean_data(raw_fields, schema)
+                    
+                    extractions[doc_type] = {
+                        "extracted_fields": cleaned,
+                        "candidates": candidates,
+                        "confidence": data.get("classification_scores", {}).get(doc_type, 0)
+                    }
+                except Exception as e:
+                    logger.warning(f"Extraction failed for {doc_type}: {e}")
+                    extractions[doc_type] = {
+                        "extracted_fields": {},
+                        "candidates": {},
+                        "error": str(e)
+                    }
+            
+            data["extractions"] = extractions
+            extra["schemas_extracted"] = len(extractions)
+            return "done", extra
+        
+        elif action_type == "validate_all":
+            from ..postprocessing.validator import Validator
+            from ..database import db_get_all_schemas
+            
+            extractions = data.get("extractions", {})
+            all_schemas = db_get_all_schemas()
+            validator = Validator()
+            
+            validation_results: Dict[str, dict] = {}
+            
+            for doc_type, extraction in extractions.items():
+                schema = all_schemas.get(doc_type)
+                if not schema:
+                    continue
+                
+                extracted_fields = extraction.get("extracted_fields", {})
+                valid, errors = validator.validate(extracted_fields, schema)
+                
+                validation_results[doc_type] = {
+                    "valid": valid,
+                    "errors": errors,
+                    "field_count": len(extracted_fields),
+                    "required_fields_met": len([f for f, spec in schema.get("fields", {}).items() 
+                                                  if spec.get("required") and extracted_fields.get(f) is not None])
+                }
+            
+            data["validation_results"] = validation_results
+            extra["validated_schemas"] = len(validation_results)
+            extra["all_valid"] = all(v.get("valid", False) for v in validation_results.values())
+            return "done", extra
+        
+        elif action_type == "format_json":
+            extractions = data.get("extractions", {})
+            validation_results = data.get("validation_results", {})
+            identified_types = data.get("identified_types", [])
+            
+            output = {
+                "document_summary": {
+                    "total_document_types_identified": len(identified_types),
+                    "document_types": identified_types,
+                    "classification_scores": data.get("classification_scores", {})
+                },
+                "extracted_data": []
+            }
+            
+            for doc_type in identified_types:
+                extraction = extractions.get(doc_type, {})
+                validation = validation_results.get(doc_type, {})
+                
+                doc_entry = {
+                    "document_type": doc_type,
+                    "confidence_score": extraction.get("confidence", 0),
+                    "validation": {
+                        "is_valid": validation.get("valid", False),
+                        "errors": validation.get("errors", []),
+                        "field_count": validation.get("field_count", 0),
+                        "required_fields_met": validation.get("required_fields_met", 0)
+                    },
+                    "extracted_fields": extraction.get("extracted_fields", {}),
+                    "field_candidates": extraction.get("candidates", {})
+                }
+                
+                if "error" in extraction:
+                    doc_entry["extraction_error"] = extraction["error"]
+                
+                output["extracted_data"].append(doc_entry)
+            
+            data["final_output"] = output
+            extra["output_size"] = len(str(output))
+            return "done", extra
+        
+        elif action_type == "set_field":
             field = action_cfg.get("field")
             value = action_cfg.get("value")
             if field:
                 data[field] = value
                 extra["set_field"] = {field: value}
+        
         elif action_type == "log":
             logger.info("Workflow action log: node=%s data_keys=%s", node["id"], list(data.keys()))
+        
         return "done", extra
 
     if node_type == "end":

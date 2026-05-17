@@ -15,7 +15,7 @@ import json
 import re
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ..config import RESULT_DIR
@@ -26,9 +26,10 @@ from ..database import (
     db_get_document,
     db_get_ocr_blob,
     db_upsert_schema,
+    db_update_document,
 )
 from ..postprocessing import OCRProcessor
-from ..storage import get_doc_or_404, load_documents
+from ..tenants import require_tenant_id
 
 router = APIRouter(tags=["Post-processing"])
 
@@ -39,6 +40,36 @@ def _get_processor() -> OCRProcessor:
     if _processor is None:
         _processor = OCRProcessor()
     return _processor
+
+
+def _resolve_extraction_model(confidence: dict) -> str:
+    """Return a short human-readable label for the extraction engine used.
+
+    Priority:
+    1. If any field was extracted by the LLM, use the configured provider + model.
+    2. If confidence metadata is present (ML extraction ran), use 'ML + Regex'.
+    3. Otherwise 'Regex'.
+    """
+    if confidence:
+        # Check if any field used the LLM path
+        llm_used = any(
+            meta.get("method") == "llm"
+            for meta in confidence.values()
+            if isinstance(meta, dict)
+        )
+        if llm_used:
+            try:
+                from ..postprocessing.llm_extractor import get_config as _llm_cfg, provider_name as _pname
+                cfg = _llm_cfg()
+                provider = cfg.get("provider", "")
+                if provider == "ollama":
+                    return f"Ollama · {cfg.get('ollama_model', '')}"
+                if provider == "claude":
+                    return f"Claude · {cfg.get('anthropic_model', '')}"
+            except Exception:
+                return "LLM"
+        return "ML + Regex"
+    return "Regex"
 
 class ProcessTextRequest(BaseModel):
     text: str
@@ -51,6 +82,7 @@ class ProcessResult(BaseModel):
     valid: bool
     errors: list
     rule_result: Optional[dict] = None
+    confidence: dict = {}  # ML confidence scores and metadata
 
 @router.post("/postprocess", response_model=ProcessResult)
 async def postprocess_text(req: ProcessTextRequest):
@@ -85,16 +117,33 @@ async def postprocess_document(
         raw_text = decrypt_text(result_file.read_bytes())
 
     processor = _get_processor()
-    result = processor.process(raw_text, document_type=document_type)
+    # Pass document_id for accuracy tracking
+    result = processor.process(raw_text, document_type=document_type, document_id=document_id)
+
+    # Determine which extraction engine was used and persist it on the document.
+    extraction_model = _resolve_extraction_model(result.confidence)
+    try:
+        db_update_document(document_id, extraction_model=extraction_model)
+    except Exception:
+        pass  # Non-critical — don't fail the whole request
+
     return result.to_dict()
 
 @router.get("/schemas")
-async def list_schemas():
+async def list_schemas(
+    request: Request,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Return all registered schema types and their field definitions."""
-    return db_get_all_schemas()
+    return db_get_all_schemas(tenant_id)
 
 @router.put("/schemas/{doc_type}")
-async def save_schema(doc_type: str, schema: dict):
+async def save_schema(
+    request: Request,
+    doc_type: str,
+    schema: dict,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Create or replace the schema for *doc_type*."""
     if not re.match(r"^[a-z0-9_-]{1,64}$", doc_type):
         raise HTTPException(
@@ -110,7 +159,7 @@ async def save_schema(doc_type: str, schema: dict):
     schema_json = json.dumps(schema, indent=2, ensure_ascii=False)
 
     
-    db_upsert_schema(doc_type, schema_json)
+    db_upsert_schema(doc_type, schema_json, tenant_id)
 
     
     _get_processor().reload_schemas()
@@ -118,9 +167,13 @@ async def save_schema(doc_type: str, schema: dict):
     return {"saved": True, "document_type": doc_type}
 
 @router.delete("/schemas/{doc_type}")
-async def delete_schema(doc_type: str):
+async def delete_schema(
+    request: Request,
+    doc_type: str,
+    tenant_id: str = Depends(require_tenant_id),
+):
     """Delete the schema for *doc_type* from the database."""
-    if not db_delete_schema(doc_type):
+    if not db_delete_schema(doc_type, tenant_id):
         raise HTTPException(status_code=404, detail=f"Schema '{doc_type}' not found.")
     _get_processor().reload_schemas()
     return {"deleted": True, "document_type": doc_type}

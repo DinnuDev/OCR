@@ -1471,5 +1471,3138 @@
         ]
       }
     }
+  ],
+  "4506-T": [
+    {
+      "name": "Reject -- Borrower Signature Missing",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- SSN/EIN Not Provided",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ssn_ein",
+            "operator": "==",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Requesting Only 1 Tax Year",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_years_requested",
+            "operator": "==",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Name Mismatch on Authorization",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "name_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed 4506-T",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "ssn_ein",
+            "operator": "!=",
+            "value": ""
+          }
+        ]
+      }
+    }
+  ],
+  "Schedule C": [
+    {
+      "name": "Reject -- Net Profit Less Than Zero (Business Loss)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_profit",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Year More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Business Income Declined More Than 25%",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "income_change_pct",
+            "operator": "<",
+            "value": "-0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- High Business Expense Ratio (Expenses > 80% of Gross)",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "expense_ratio",
+            "operator": ">",
+            "value": "0.80"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Business Less Than 2 Years Old",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "business_age_years",
+            "operator": "<",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Profitable Self-Employment Income (2+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_profit",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          },
+          {
+            "field": "income_change_pct",
+            "operator": ">=",
+            "value": "-0.10"
+          }
+        ]
+      }
+    }
+  ],
+  "Form 1065": [
+    {
+      "name": "Reject -- Partnership Loss (Ordinary Income Negative)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ordinary_income",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Year More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Income Declined More Than 25%",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "income_change_pct",
+            "operator": "<",
+            "value": "-0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Borrower Ownership Less Than 25%",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ownership_percentage",
+            "operator": "<",
+            "value": "0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Profitable Partnership Income (2+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ordinary_income",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          }
+        ]
+      }
+    }
+  ],
+  "Form 1120": [
+    {
+      "name": "Reject -- Corporate Net Income Negative (Loss)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_income",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Year More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Borrower Ownership Less Than 25%",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ownership_percentage",
+            "operator": "<",
+            "value": "0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Profitable Corporation (Officer Compensation Verified)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_income",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          }
+        ]
+      }
+    }
+  ],
+  "Form 1120S": [
+    {
+      "name": "Reject -- S-Corp Ordinary Income Negative (Loss)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ordinary_income",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Year More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Borrower Ownership Less Than 25%",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ownership_percentage",
+            "operator": "<",
+            "value": "0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Profitable S-Corp Income (2+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ordinary_income",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          }
+        ]
+      }
+    }
+  ],
+  "Form 1099-MISC": [
+    {
+      "name": "Reject -- Nonemployee Compensation Zero",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "nonemployee_compensation",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Tax Year More Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_year",
+            "operator": "<",
+            "value": "2022"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- 1099 Income Not Supported by Schedule C",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "schedule_c_present",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- 1099 Income Verified (2+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "nonemployee_compensation",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "tax_year",
+            "operator": ">=",
+            "value": "2023"
+          }
+        ]
+      }
+    }
+  ],
+  "Profit and Loss Statement": [
+    {
+      "name": "Reject -- Net Income Negative (Operating Loss)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_income",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- P&L Not Signed by CPA/Accountant",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "cpa_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- P&L Covers Less Than 12 Months",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "period_months",
+            "operator": "<",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Gross Revenue Declined More Than 25%",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "revenue_change_pct",
+            "operator": "<",
+            "value": "-0.25"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Profitable YTD P&L (CPA-Prepared)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "net_income",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "cpa_signature",
+            "operator": "!=",
+            "value": "missing"
+          }
+        ]
+      }
+    }
+  ],
+  "Balance Sheet": [
+    {
+      "name": "Reject -- Total Liabilities Exceed Total Assets (Negative Equity)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "total_equity",
+            "operator": "<",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Current Ratio Below 1.0 (Liquidity Concern)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "current_ratio",
+            "operator": "<",
+            "value": "1.0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Debt-to-Equity Ratio Exceeds 2.0",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "debt_to_equity",
+            "operator": ">",
+            "value": "2.0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Positive Equity and Adequate Liquidity",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "total_equity",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "current_ratio",
+            "operator": ">=",
+            "value": "1.0"
+          }
+        ]
+      }
+    }
+  ],
+  "Social Security Award Letter": [
+    {
+      "name": "Reject -- Monthly Benefit Amount Zero",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_benefit",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Award Letter More Than 12 Months Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "letter_age_months",
+            "operator": ">",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Benefits Set to Expire Within 3 Years",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "benefit_continuance_years",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current SS Benefits (Continuing 3+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_benefit",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "letter_age_months",
+            "operator": "<=",
+            "value": "12"
+          },
+          {
+            "field": "benefit_continuance_years",
+            "operator": ">=",
+            "value": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "Pension Statement": [
+    {
+      "name": "Reject -- Monthly Pension Amount Zero",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_pension",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Benefits Expire Within 3 Years",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "benefit_continuance_years",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Pension Income Verified (Continuing 3+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_pension",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "benefit_continuance_years",
+            "operator": ">=",
+            "value": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "Disability Income Statement": [
+    {
+      "name": "Reject -- Monthly Disability Payment Zero",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_payment",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Benefits Expire Within 3 Years",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "benefit_continuance_years",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Disability Income Verified (Continuing 3+ Years)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_payment",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "benefit_continuance_years",
+            "operator": ">=",
+            "value": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "Investment Account Statement": [
+    {
+      "name": "Reject -- Account Balance Zero or Negative",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_balance",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Statement More Than 60 Days Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "statement_age_days",
+            "operator": ">",
+            "value": "60"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Withdrawal Penalty If Used Before 59.5",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "early_withdrawal_penalty",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Investment Account Verified (Current Balance)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_balance",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "statement_age_days",
+            "operator": "<=",
+            "value": "60"
+          }
+        ]
+      }
+    }
+  ],
+  "Retirement Account Statement": [
+    {
+      "name": "Reject -- Account Balance Zero or Negative",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_balance",
+            "operator": "<=",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Statement More Than 60 Days Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "statement_age_days",
+            "operator": ">",
+            "value": "60"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Early Withdrawal Penalty Applies",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "early_withdrawal_penalty",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Retirement Account Verified (60% Vested Funds Only)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "account_balance",
+            "operator": ">",
+            "value": "0"
+          },
+          {
+            "field": "statement_age_days",
+            "operator": "<=",
+            "value": "60"
+          }
+        ]
+      }
+    }
+  ],
+  "Loan Estimate": [
+    {
+      "name": "Reject -- Loan Estimate Expired (Issued > 10 Days Ago)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "le_age_days",
+            "operator": ">",
+            "value": "10"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- APR Exceeds Note Rate by More Than 0.25%",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "apr_variance",
+            "operator": ">",
+            "value": "0.0025"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Total Closing Costs Exceed 5% of Loan Amount",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "closing_cost_ratio",
+            "operator": ">",
+            "value": "0.05"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Loan Estimate Within 10 Days",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "le_age_days",
+            "operator": "<=",
+            "value": "10"
+          }
+        ]
+      }
+    }
+  ],
+  "Closing Disclosure": [
+    {
+      "name": "Reject -- Closing Disclosure Not Signed",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- CD Date Less Than 3 Business Days Before Closing",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "days_before_closing",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- CD Terms Differ from LE by More Than Tolerances",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tolerance_exceeded",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed CD (3+ Days Before Closing)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "days_before_closing",
+            "operator": ">=",
+            "value": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "Promissory Note": [
+    {
+      "name": "Reject -- Note Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Loan Amount Zero or Missing",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "loan_amount",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Interest Rate Missing or Zero",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "interest_rate",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed Promissory Note",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "loan_amount",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "Deed of Trust": [
+    {
+      "name": "Reject -- Deed Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Property Address Missing",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "property_address",
+            "operator": "==",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Not Notarized",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "notarized",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed and Notarized Deed of Trust",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "property_address",
+            "operator": "!=",
+            "value": ""
+          },
+          {
+            "field": "notarized",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "HUD-1 Settlement Statement": [
+    {
+      "name": "Reject -- HUD-1 Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Cash to Close Mismatch with Closing Disclosure",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "cash_to_close_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed HUD-1",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          }
+        ]
+      }
+    }
+  ],
+  "Truth in Lending Disclosure": [
+    {
+      "name": "Reject -- TIL Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- APR Variance Exceeds 0.125% from Note Rate",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "apr_variance",
+            "operator": ">",
+            "value": "0.00125"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed TIL Disclosure",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          }
+        ]
+      }
+    }
+  ],
+  "Government Issued ID": [
+    {
+      "name": "Reject -- ID Expired",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "is_expired",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Name Does Not Match Application",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "name_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- ID Expires Within 30 Days",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "days_until_expiry",
+            "operator": "<",
+            "value": "30"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Valid Government ID",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "is_expired",
+            "operator": "==",
+            "value": "no"
+          },
+          {
+            "field": "name_match",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "Marriage Certificate": [
+    {
+      "name": "Reject -- Names Do Not Match Application",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "names_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Recently Married (Last 90 Days)",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "marriage_age_days",
+            "operator": "<",
+            "value": "90"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Certified Marriage Certificate",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "names_match",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "Divorce Decree": [
+    {
+      "name": "Reject -- Decree Not Court-Certified",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "court_certified",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Alimony/Child Support Obligations Present",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "support_obligations",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Court-Certified Divorce Decree",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "court_certified",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "Credit Authorization Form": [
+    {
+      "name": "Reject -- Borrower Signature Missing",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- SSN Not Provided",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "ssn",
+            "operator": "==",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed Credit Authorization",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "ssn",
+            "operator": "!=",
+            "value": ""
+          }
+        ]
+      }
+    }
+  ],
+  "Bankruptcy Discharge Papers": [
+    {
+      "name": "Reject -- Chapter 7 Less Than 4 Years Old",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "bankruptcy_type",
+            "operator": "==",
+            "value": "chapter_7"
+          },
+          {
+            "field": "discharge_age_years",
+            "operator": "<",
+            "value": "4"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Chapter 13 Less Than 2 Years Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "bankruptcy_type",
+            "operator": "==",
+            "value": "chapter_13"
+          },
+          {
+            "field": "discharge_age_years",
+            "operator": "<",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Chapter 7 Discharged 4-7 Years Ago",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "bankruptcy_type",
+            "operator": "==",
+            "value": "chapter_7"
+          },
+          {
+            "field": "discharge_age_years",
+            "operator": ">=",
+            "value": "4"
+          },
+          {
+            "field": "discharge_age_years",
+            "operator": "<",
+            "value": "7"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Bankruptcy Discharged (Waiting Period Met)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "discharge_age_years",
+            "operator": ">=",
+            "value": "4"
+          }
+        ]
+      }
+    }
+  ],
+  "Credit Report": [
+    {
+      "name": "Reject -- Credit Score Below 580",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "580"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Credit Report More Than 120 Days Old",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "report_age_days",
+            "operator": ">",
+            "value": "120"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Credit Score 580-619 (Subprime)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "580"
+          },
+          {
+            "field": "credit_score",
+            "operator": "<",
+            "value": "620"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Recent Late Payments (30+ Days in Last 12 Months)",
+      "priority": 15,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "late_payments_12mo",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Credit Report 90-120 Days Old",
+      "priority": 20,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "report_age_days",
+            "operator": ">",
+            "value": "90"
+          },
+          {
+            "field": "report_age_days",
+            "operator": "<=",
+            "value": "120"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current Credit Report (Score 620+, No Derogatory)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "credit_score",
+            "operator": ">=",
+            "value": "620"
+          },
+          {
+            "field": "report_age_days",
+            "operator": "<=",
+            "value": "90"
+          }
+        ]
+      }
+    }
+  ],
+  "Letter of Explanation": [
+    {
+      "name": "Reject -- LOX Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Explanation for Credit Issues",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "explanation_type",
+            "operator": "==",
+            "value": "credit_issue"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Signed Letter of Explanation",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          }
+        ]
+      }
+    }
+  ],
+  "Gift Letter": [
+    {
+      "name": "Reject -- Gift Letter Not Signed by Donor",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "donor_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Donor Relationship Not Acceptable (Non-Family)",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "donor_relationship",
+            "operator": "==",
+            "value": "non_family"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Gift Amount Exceeds Down Payment + Closing Costs",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "gift_exceeds_needs",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Gift Funds Must Be Verified with Bank Statement",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "bank_statement_verified",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Signed Gift Letter from Acceptable Donor",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "donor_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "donor_relationship",
+            "operator": "!=",
+            "value": "non_family"
+          }
+        ]
+      }
+    }
+  ],
+  "Purchase Agreement": [
+    {
+      "name": "Reject -- Purchase Agreement Not Signed by Both Parties",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fully_executed",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Purchase Price Zero or Missing",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "purchase_price",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Closing Date Less Than 30 Days Away",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "days_until_closing",
+            "operator": "<",
+            "value": "30"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Seller Concessions Exceed 6% of Purchase Price",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "seller_concessions_pct",
+            "operator": ">",
+            "value": "0.06"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed Purchase Agreement",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fully_executed",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "purchase_price",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "Title Insurance Policy": [
+    {
+      "name": "Reject -- Title Insurance Not Issued",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "policy_issued",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Title Exceptions Present",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "exceptions_count",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Easements or Encroachments Noted",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "easements_present",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Clean Title Insurance (Minimal Exceptions)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "policy_issued",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "exceptions_count",
+            "operator": "<=",
+            "value": "2"
+          }
+        ]
+      }
+    }
+  ],
+  "Preliminary Title Report": [
+    {
+      "name": "Reject -- Title Report Not Issued",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "report_issued",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Liens or Judgments Present",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "liens_present",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- More Than 3 Title Exceptions",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "exceptions_count",
+            "operator": ">",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Clean Preliminary Title (No Liens)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "report_issued",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "liens_present",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    }
+  ],
+  "Property Survey": [
+    {
+      "name": "Reject -- Survey Not Certified by Licensed Surveyor",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "surveyor_certified",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Encroachments Found",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "encroachments",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Survey More Than 12 Months Old",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "survey_age_months",
+            "operator": ">",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current Certified Survey (No Encroachments)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "surveyor_certified",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "encroachments",
+            "operator": "==",
+            "value": "no"
+          },
+          {
+            "field": "survey_age_months",
+            "operator": "<=",
+            "value": "12"
+          }
+        ]
+      }
+    }
+  ],
+  "Home Inspection Report": [
+    {
+      "name": "Reject -- Major Structural Issues Found",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "structural_issues",
+            "operator": "==",
+            "value": "major"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Electrical/Plumbing/HVAC Repairs Needed",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "major_systems_repairs",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Estimated Repair Costs Exceed $5,000",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "estimated_repairs",
+            "operator": ">",
+            "value": "5000"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Inspection Passed (Minor Items Only)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "structural_issues",
+            "operator": "==",
+            "value": "none"
+          },
+          {
+            "field": "estimated_repairs",
+            "operator": "<=",
+            "value": "1000"
+          }
+        ]
+      }
+    }
+  ],
+  "Flood Zone Determination": [
+    {
+      "name": "Reject -- Property in High-Risk Flood Zone Without Insurance",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "flood_zone",
+            "operator": "in",
+            "value": "AE,A,VE,V"
+          },
+          {
+            "field": "flood_insurance",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Property in SFHA (Special Flood Hazard Area)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "flood_zone",
+            "operator": "in",
+            "value": "AE,A,VE,V"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Community Not Participating in NFIP",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "nfip_participating",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Property in Low-Risk Flood Zone (X, B, C)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "flood_zone",
+            "operator": "in",
+            "value": "X,B,C"
+          }
+        ]
+      }
+    }
+  ],
+  "Property Tax Bill": [
+    {
+      "name": "Reject -- Property Taxes Delinquent",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "delinquent",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Tax Bill More Than 12 Months Old",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "bill_age_months",
+            "operator": ">",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Annual Taxes Exceed 3% of Purchase Price",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "tax_to_price_ratio",
+            "operator": ">",
+            "value": "0.03"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Current Property Tax Bill (Paid)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "delinquent",
+            "operator": "==",
+            "value": "no"
+          },
+          {
+            "field": "bill_age_months",
+            "operator": "<=",
+            "value": "12"
+          }
+        ]
+      }
+    }
+  ],
+  "Homeowners Insurance": [
+    {
+      "name": "Reject -- Insurance Not Effective at Closing",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "effective_at_closing",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Coverage Amount Less Than Loan Amount",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "coverage_adequate",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Lender Not Named as Mortgagee",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "lender_named",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Adequate Homeowners Insurance (Lender Named)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "effective_at_closing",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "coverage_adequate",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "lender_named",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "HOA Statement": [
+    {
+      "name": "Reject -- HOA Dues Delinquent",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dues_delinquent",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- HOA Dues Exceed $500/Month",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "monthly_dues",
+            "operator": ">",
+            "value": "500"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Special Assessments Pending",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "special_assessments",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- HOA Dues Current (No Special Assessments)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "dues_delinquent",
+            "operator": "==",
+            "value": "no"
+          },
+          {
+            "field": "special_assessments",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    }
+  ],
+  "Condo Questionnaire": [
+    {
+      "name": "Reject -- Project Not FNMA/FHLMC Approved",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fnma_approved",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reject -- Owner-Occupancy Ratio Below 50%",
+      "priority": 2,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "owner_occupancy_pct",
+            "operator": "<",
+            "value": "0.50"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Single Entity Owns More Than 10% of Units",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "single_entity_concentration",
+            "operator": ">",
+            "value": "0.10"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- HOA Reserve Fund Below 10% of Budget",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "reserve_fund_pct",
+            "operator": "<",
+            "value": "0.10"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- FNMA-Approved Condo (Warrantable)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fnma_approved",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "owner_occupancy_pct",
+            "operator": ">=",
+            "value": "0.50"
+          }
+        ]
+      }
+    }
+  ],
+  "Verification of Rent": [
+    {
+      "name": "Reject -- Landlord Did Not Sign Verification",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "landlord_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Late Payments Noted (30+ Days)",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "late_payments",
+            "operator": ">",
+            "value": "0"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Rental History Less Than 12 Months",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "rental_history_months",
+            "operator": "<",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Rental History Verified (12+ Months, No Late Payments)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "landlord_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "rental_history_months",
+            "operator": ">=",
+            "value": "12"
+          },
+          {
+            "field": "late_payments",
+            "operator": "==",
+            "value": "0"
+          }
+        ]
+      }
+    }
+  ],
+  "Rental Agreement": [
+    {
+      "name": "Reject -- Lease Not Signed by Both Parties",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fully_executed",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Lease Term Less Than 12 Months",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "lease_term_months",
+            "operator": "<",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Rental Income Not 75% of PITI",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "rent_to_piti_ratio",
+            "operator": "<",
+            "value": "0.75"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Fully Executed Lease (12+ Months)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "fully_executed",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "lease_term_months",
+            "operator": ">=",
+            "value": "12"
+          }
+        ]
+      }
+    }
+  ],
+  "Initial Escrow Statement": [
+    {
+      "name": "Reject -- Escrow Cushion Exceeds 2 Months PITI",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "cushion_months",
+            "operator": ">",
+            "value": "2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Property Taxes Not Included in Escrow",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "property_tax_included",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Insurance Not Included in Escrow",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "insurance_included",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Compliant Escrow Statement (Tax + Insurance)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "property_tax_included",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "insurance_included",
+            "operator": "==",
+            "value": "yes"
+          },
+          {
+            "field": "cushion_months",
+            "operator": "<=",
+            "value": "2"
+          }
+        ]
+      }
+    }
+  ],
+  "Escrow Account Statement": [
+    {
+      "name": "Reject -- Escrow Shortage Exceeds $1,000",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "shortage_amount",
+            "operator": ">",
+            "value": "1000"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Escrow Surplus Exceeds $500",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "surplus_amount",
+            "operator": ">",
+            "value": "500"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Manual Review -- Escrow Analysis More Than 12 Months Old",
+      "priority": 15,
+      "actions": {
+        "decision": "manual_review"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "analysis_age_months",
+            "operator": ">",
+            "value": "12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Escrow Account Current (Balanced)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "shortage_amount",
+            "operator": "<=",
+            "value": "500"
+          },
+          {
+            "field": "analysis_age_months",
+            "operator": "<=",
+            "value": "12"
+          }
+        ]
+      }
+    }
+  ],
+  "Occupancy Affidavit": [
+    {
+      "name": "Reject -- Affidavit Not Signed by Borrower",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Occupancy Intent Does Not Match Application",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "occupancy_match",
+            "operator": "==",
+            "value": "no"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Signed Occupancy Affidavit (Matches Application)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "occupancy_match",
+            "operator": "==",
+            "value": "yes"
+          }
+        ]
+      }
+    }
+  ],
+  "Right of Rescission": [
+    {
+      "name": "Reject -- Rescission Period Not Expired (Less Than 3 Days)",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "rescission_days_elapsed",
+            "operator": "<",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Rescission Notice Not Signed",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Rescission Period Expired (3+ Days)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "rescission_days_elapsed",
+            "operator": ">=",
+            "value": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "Intent to Proceed": [
+    {
+      "name": "Reject -- Intent to Proceed Not Signed",
+      "priority": 1,
+      "actions": {
+        "decision": "reject"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "==",
+            "value": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Flag -- Intent Received After 10 Days from LE",
+      "priority": 10,
+      "actions": {
+        "decision": "flag"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "days_after_le",
+            "operator": ">",
+            "value": "10"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Approve -- Signed Intent to Proceed (Within 10 Days of LE)",
+      "priority": 200,
+      "actions": {
+        "decision": "approve"
+      },
+      "conditions": {
+        "all": [
+          {
+            "field": "borrower_signature",
+            "operator": "!=",
+            "value": "missing"
+          },
+          {
+            "field": "days_after_le",
+            "operator": "<=",
+            "value": "10"
+          }
+        ]
+      }
+    }
   ]
 }

@@ -19,8 +19,8 @@ from ..database import (
     db_list_users_rbac,
     db_update_user_rbac,
     db_get_all_system_settings,
-    db_get_system_setting,
-    db_set_system_setting,
+    db_upsert_schema,
+    get_db,
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -28,12 +28,13 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 # ── Route catalogue ──────────────────────────────────────────────────────────
 
 ALL_ROUTES: List[Dict[str, Any]] = [
-    {"key": "dashboard",  "path": "/",           "label": "Dashboard",      "icon": "DashboardOutlined"},
-    {"key": "upload",     "path": "/upload",      "label": "Upload",         "icon": "UploadOutlined"},
-    {"key": "documents",  "path": "/documents",   "label": "Documents",      "icon": "FileTextOutlined"},
-    {"key": "schemas",    "path": "/schemas",     "label": "Schema Builder", "icon": "ApartmentOutlined"},
-    {"key": "rules",      "path": "/rules",       "label": "Rule Engine",    "icon": "ThunderboltOutlined"},
-    {"key": "workflows",  "path": "/workflows",   "label": "Workflows",      "icon": "DeploymentUnitOutlined"},
+    {"key": "dashboard",  "path": "/",           "label": "Dashboard",       "icon": "DashboardOutlined"},
+    {"key": "upload",     "path": "/upload",      "label": "Upload",          "icon": "UploadOutlined"},
+    {"key": "documents",  "path": "/documents",   "label": "Documents",       "icon": "FileTextOutlined"},
+    {"key": "schemas",    "path": "/schemas",     "label": "Schema Builder",  "icon": "ApartmentOutlined"},
+    {"key": "rules",      "path": "/rules",       "label": "Rule Engine",     "icon": "ThunderboltOutlined"},
+    {"key": "workflows",  "path": "/workflows",   "label": "Workflows",       "icon": "DeploymentUnitOutlined"},
+    {"key": "training",   "path": "/training",    "label": "Training Studio", "icon": "ExperimentOutlined"},
 ]
 
 ADMIN_ROUTES: List[Dict[str, Any]] = [
@@ -110,31 +111,40 @@ def get_allowed_routes(role: str = Query("user"), request: Request = None):
     - If role=admin and caller is admin → ALL_ROUTES + ADMIN_ROUTES.
     - Otherwise (role=user, or non-admin caller) → routes filtered by caller's permissions.
     """
-    caller = _get_calling_user(request)
+    caller = _get_calling_user(request) if request is not None else {}
     caller_roles = caller.get("roles", ["user"])
 
     # Admin viewing in admin mode → full routes
     if role == "admin" and "admin" in caller_roles:
         return ALL_ROUTES + ADMIN_ROUTES
 
-    # Admin simulating user mode, or a regular user → filter by saved permissions
+    # Check permissions - handle wildcard "*" for all access
     user_perms = set(caller.get("permissions") or [])
+    
+    # If user has wildcard permission, grant access to all routes
+    if "*" in user_perms:
+        return ALL_ROUTES
+    
+    # If no specific permissions, default to dashboard only
     if not user_perms:
-        user_perms = {"dashboard"}  # always at least dashboard
+        user_perms = {"dashboard"}
+        
     return [r for r in ALL_ROUTES if r["key"] in user_perms]
 
 
 @router.get("/users")
 def list_users(request: Request):
     """Return all users with RBAC fields. Admin only."""
-    _require_admin(request)
-    return db_list_users_rbac()
+    caller = _require_admin(request)
+    tenant_id = caller.get("tenant_id", "default")
+    return db_list_users_rbac(tenant_id)
 
 
 @router.post("/users", status_code=201)
 def create_user(req: UserCreateRequest, request: Request):
     """Create a new user. Admin only."""
-    _require_admin(request)
+    caller = _require_admin(request)
+    tenant_id = caller.get("tenant_id", "default")
     if len(req.username.strip()) < 3:
         raise HTTPException(status_code=400, detail="Username must be at least 3 characters.")
     if len(req.password) < 8:
@@ -158,6 +168,7 @@ def create_user(req: UserCreateRequest, request: Request):
         phone=req.phone,
         display_name=req.display_name,
         avatar_data=req.avatar_data,
+        tenant_id=tenant_id,
     )
     return db_get_user_rbac(req.username)
 
@@ -223,3 +234,146 @@ def update_system_settings(req: SystemSettingsRequest, request: Request):
     """Update system settings. Admin only."""
     _require_admin(request)
     return db_get_all_system_settings()
+
+
+@router.post("/sync-from-files")
+def sync_from_json_files(request: Request):
+    """
+    Sync schemas and rules from JSON files to database.
+    
+    This is useful when you pull updated JSON files from git and want to
+    reload them into the database without deleting the entire database.
+    Admin only.
+    """
+    import json
+    import uuid
+    from datetime import datetime, timezone
+
+    _require_admin(request)
+    
+    from ..config import DATA_DIR
+    caller = _get_calling_user(request)
+    tenant_id = caller.get("tenant_id", "default")
+    
+    stats = {
+        "schemas_synced": 0,
+        "rules_synced": 0,
+        "workflows_synced": 0,
+        "errors": []
+    }
+    
+    def _now():
+        return datetime.now(timezone.utc).isoformat()
+    
+    # Sync schemas from guidelines_schemas.json
+    schemas_file = DATA_DIR / "guidelines_schemas.json"
+    if schemas_file.exists():
+        try:
+            schemas_data = json.loads(schemas_file.read_text(encoding="utf-8"))
+            for doc_type, schema in schemas_data.items():
+                schema_json = json.dumps(schema, ensure_ascii=False)
+                db_upsert_schema(doc_type, schema_json, tenant_id)
+                stats["schemas_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Schema sync failed: {str(e)}")
+    
+    # Sync rules from guidelines_rules.json
+    rules_file = DATA_DIR / "guidelines_rules.json"
+    if rules_file.exists():
+        try:
+            rules_data = json.loads(rules_file.read_text(encoding="utf-8"))
+            
+            # Delete existing rules and insert fresh ones
+            with get_db() as conn:
+                for doc_type, rules_list in rules_data.items():
+                    # Clear old rules for this doc type
+                    conn.execute("DELETE FROM rules WHERE document_type = ? AND tenant_id = ?", [doc_type, tenant_id])
+                    
+                    # Insert new rules
+                    for rule in rules_list:
+                        rule_id = str(uuid.uuid4())
+                        conn.execute(
+                            """INSERT INTO rules 
+                               (id, name, document_type, priority, conditions, actions, 
+                                is_active, version, created_at, updated_at, tenant_id)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                rule_id,
+                                rule.get("name", "Imported Rule"),
+                                doc_type,
+                                rule.get("priority", 100),
+                                json.dumps(rule.get("conditions", {}), ensure_ascii=False),
+                                json.dumps(rule.get("actions", {}), ensure_ascii=False),
+                                1,  # is_active
+                                0,  # version
+                                _now(),
+                                _now(),
+                                tenant_id,
+                            ]
+                        )
+                        stats["rules_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Rules sync failed: {str(e)}")
+    
+    # Sync workflows from workflows.json
+    workflows_file = DATA_DIR / "workflows.json"
+    if workflows_file.exists():
+        try:
+            workflows_data = json.loads(workflows_file.read_text(encoding="utf-8"))
+            
+            with get_db() as conn:
+                # Get existing workflow IDs mapped by name
+                existing = {}
+                for row in conn.execute("SELECT id, name FROM workflows WHERE tenant_id = ?", [tenant_id]).fetchall():
+                    existing[row["name"]] = row["id"]
+                
+                for wf_key, wf_def in workflows_data.items():
+                    wf_name = wf_def.get("name", wf_key)
+                    wf_doc_type = wf_def.get("document_type", "")
+                    wf_definition = json.dumps(wf_def.get("definition", {}), ensure_ascii=False)
+                    
+                    if wf_name in existing:
+                        # Update existing workflow
+                        conn.execute(
+                            """UPDATE workflows 
+                               SET definition = ?, document_type = ?, updated_at = ?
+                               WHERE id = ? AND tenant_id = ?""",
+                            [wf_definition, wf_doc_type, _now(), existing[wf_name], tenant_id]
+                        )
+                    else:
+                        # Insert new workflow
+                        wf_id = str(uuid.uuid4())
+                        conn.execute(
+                            """INSERT INTO workflows 
+                               (id, name, document_type, definition, is_active, version, created_at, updated_at, tenant_id)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                wf_id,
+                                wf_name,
+                                wf_doc_type,
+                                wf_definition,
+                                1,  # is_active
+                                1,  # version
+                                _now(),
+                                _now(),
+                                tenant_id,
+                            ]
+                        )
+                    stats["workflows_synced"] += 1
+        except Exception as e:
+            stats["errors"].append(f"Workflows sync failed: {str(e)}")
+    
+    # Reload processor cache
+    try:
+        from ..postprocessing import OCRProcessor
+        # Force reload of schemas
+        processor = OCRProcessor()
+        processor.reload_schemas()
+    except Exception as e:
+        stats["errors"].append(f"Processor reload failed: {str(e)}")
+    
+    return {
+        "success": len(stats["errors"]) == 0,
+        "stats": stats,
+        "message": "Synced data from JSON files to database"
+    }

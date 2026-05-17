@@ -15,18 +15,24 @@ from datetime import datetime
 from typing import Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
 
-from ..storage import get_doc_or_404, load_documents, result_path
+from ..storage import get_doc_or_404, load_documents
+from ..database import db_get_ocr_blob
 from ..crypto import decrypt_text
 
 router = APIRouter(prefix="/documents")
 
 def _build_payload(doc_id: str, doc: dict) -> dict:
     """Assemble the standard AUS export payload for a document."""
-    rp = result_path(doc_id)
-    ocr_preview = decrypt_text(rp.read_bytes())[:500] if rp.exists() else ""
+    ocr_preview = ""
+    try:
+        raw = db_get_ocr_blob(doc_id)
+        if raw:
+            ocr_preview = decrypt_text(raw)[:500]
+    except Exception:
+        pass
 
     return {
         "document_id":     doc_id,
@@ -47,11 +53,14 @@ def _sign(payload: dict) -> str:
     return hmac.new(secret.encode(), serialised.encode(), hashlib.sha256).hexdigest()
 
 @router.get("/{doc_id}/export")
-async def export_document(doc_id: str, x_api_key: Optional[str] = None):
+async def export_document(
+    doc_id: str,
+    x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
+):
     """
     Export a document's extracted fields as a signed JSON payload.
 
-    Pass X-API-Key as a query parameter (or header via middleware).
+    Pass the API key in the ``X-API-Key`` request header.
     The endpoint only enforces the key when AUS_API_KEY is set.
     """
     expected_key = os.getenv("AUS_API_KEY", "")

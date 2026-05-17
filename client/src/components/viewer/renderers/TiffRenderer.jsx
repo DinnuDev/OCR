@@ -3,7 +3,7 @@ import { forwardRef, useCallback, useEffect, useState } from "react";
 
 const TiffRenderer = forwardRef(function TiffRenderer(
   { file, page = 1, scale, onLoad, onError },
-  ref, 
+  _ref,
 ) {
   const [loading, setLoading] = useState(true);
   const [pages, setPages] = useState([]);

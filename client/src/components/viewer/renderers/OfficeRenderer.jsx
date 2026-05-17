@@ -8,7 +8,7 @@ import { forwardRef, useEffect, useState } from "react";
 
 const OfficeRenderer = forwardRef(function OfficeRenderer(
   { file, scale, onLoad, onError },
-  ref, 
+  _ref,
 ) {
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState(null);

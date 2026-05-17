@@ -12,10 +12,15 @@ from typing import Any, Dict, List, Optional
 
 from .classifier import classify_document, register_keywords
 from .cleaner import clean_data
-from .extractor import extract_fields, extract_fields_with_candidates
+from .extractor import extract_fields_with_candidates
 from .normalizer import normalize_text
 from .schema_loader import SchemaLoader
 from .validator import Validator
+
+try:
+    from ..metrics import extraction_confidence_score as _conf_metric
+except Exception:
+    _conf_metric = None  # type: ignore[assignment]
 
 _rule_engine_instance = None
 
@@ -36,9 +41,10 @@ class ProcessResult:
                        fields not found in the text.
         valid:         ``True`` if *data* passes all schema constraints.
         errors:        List of validation error messages (empty when valid).
+        confidence:    Optional dict of field_name -> confidence metadata.
     """
 
-    __slots__ = ("document_type", "data", "candidates", "valid", "errors", "rule_result")
+    __slots__ = ("document_type", "data", "candidates", "valid", "errors", "rule_result", "confidence")
 
     def __init__(
         self,
@@ -48,6 +54,7 @@ class ProcessResult:
         errors: List[str],
         candidates: Optional[Dict[str, List[str]]] = None,
         rule_result: Optional[Dict[str, Any]] = None,
+        confidence: Optional[Dict[str, Any]] = None,
     ) -> None:
         self.document_type = document_type
         self.data = data
@@ -55,6 +62,7 @@ class ProcessResult:
         self.valid = valid
         self.errors = errors
         self.rule_result: Optional[Dict[str, Any]] = rule_result
+        self.confidence: Dict[str, Any] = confidence if confidence is not None else {}
 
     def to_dict(self) -> dict:
         d = {
@@ -66,6 +74,8 @@ class ProcessResult:
         }
         if self.rule_result is not None:
             d["rule_result"] = self.rule_result
+        if self.confidence:
+            d["confidence"] = self.confidence
         return d
 
 class OCRProcessor:
@@ -79,13 +89,15 @@ class OCRProcessor:
     def __init__(self) -> None:
         self._loader = SchemaLoader()
         self._validator = Validator()
+        self._current_doc_id: Optional[str] = None  # For accuracy tracking
+        self._use_ml_extraction: bool = True  # Enable ML extraction by default
         
         self._sync_classifier_keywords()
 
     
 
     def process(
-        self, raw_text: str, document_type: Optional[str] = None
+        self, raw_text: str, document_type: Optional[str] = None, document_id: Optional[str] = None
     ) -> ProcessResult:
         """
         Run the full post-processing pipeline on *raw_text*.
@@ -94,11 +106,14 @@ class OCRProcessor:
             raw_text:      Raw OCR output string.
             document_type: If supplied, skip classification and use this type
                            directly.  Must match a registered schema type.
+            document_id:   Optional document ID for accuracy tracking.
 
         Returns:
             :class:`ProcessResult` with the extracted, cleaned, and validated
             data.
         """
+        # Store document ID for tracking
+        self._current_doc_id = document_id
         
         normalized = normalize_text(raw_text)
 
@@ -145,14 +160,56 @@ class OCRProcessor:
         Returns:
             A :class:`ProcessResult`.
         """
-        raw_fields, raw_candidates = extract_fields_with_candidates(text, schema)
+        # Use ML-enhanced extraction if enabled, fallback to basic extraction
+        confidence_metadata = {}
+        raw_candidates = {}
+        
+        if self._use_ml_extraction:
+            try:
+                from .enhanced_extractor import extract_fields_with_confidence
+                raw_fields, confidence_metadata = extract_fields_with_confidence(
+                    text=text,
+                    schema=schema,
+                    document_type=doc_type,
+                    document_id=self._current_doc_id,
+                    track_accuracy=True,
+                )
+                # Extract candidates from metadata
+                raw_candidates = {
+                    field_name: meta.get('candidates', [])
+                    for field_name, meta in confidence_metadata.items()
+                }
+            except Exception as e:
+                # Fallback to basic extraction if ML extraction fails
+                import logging
+                logging.getLogger(__name__).warning(f"ML extraction failed, using basic: {e}")
+                raw_fields, raw_candidates = extract_fields_with_candidates(text, schema)
+        else:
+            # Use basic extraction
+            raw_fields, raw_candidates = extract_fields_with_candidates(text, schema)
+        
         cleaned = clean_data(raw_fields, schema)
         valid, errors = self._validator.validate(cleaned, schema)
+
+        # Record average extraction confidence to Prometheus
+        if _conf_metric is not None and confidence_metadata:
+            try:
+                scores = [
+                    m["score"]
+                    for m in confidence_metadata.values()
+                    if isinstance(m, dict) and "score" in m
+                ]
+                if scores:
+                    _conf_metric.labels(document_type=doc_type or "unknown").observe(
+                        sum(scores) / len(scores)
+                    )
+            except Exception:
+                pass
 
         
         rule_result: Optional[Dict[str, Any]] = None
         try:
-            from ..rules import RuleEngine, resolve_conflicts
+            from ..rules import resolve_conflicts
             from ..database import db_get_rules
             raw_rules = db_get_rules(document_type=doc_type, active_only=True)
             if raw_rules:
@@ -171,8 +228,12 @@ class OCRProcessor:
             import logging as _log
             _log.getLogger(__name__).warning("Rule engine skipped: %s", _re_exc)
 
-        return ProcessResult(doc_type, cleaned, valid, errors,
-                             candidates=raw_candidates, rule_result=rule_result)
+        return ProcessResult(
+            doc_type, cleaned, valid, errors,
+            candidates=raw_candidates,
+            rule_result=rule_result,
+            confidence=confidence_metadata,
+        )
 
     def _try_all_schemas(self, text: str) -> ProcessResult:
         """

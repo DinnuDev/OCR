@@ -128,7 +128,7 @@ export const getDocuments = async () => {
       status: doc.status,
       uploadedAt: doc.uploaded_at,
       pages: doc.pages || 1,
-
+      extractionModel: doc.extraction_model || "",
     }));
   } catch (error) {
     console.error("Error fetching documents:", error);
@@ -203,8 +203,8 @@ export const reprocessOCR = async (id, lang = "eng") => {
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.detail || "Failed to reprocess OCR");
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `Reprocess failed (${response.status})`);
   }
 
   return response.json();
@@ -216,8 +216,8 @@ export const deleteDocument = async (id) => {
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.detail || "Failed to delete document");
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `Delete failed (${response.status})`);
   }
 };
 

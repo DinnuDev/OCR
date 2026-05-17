@@ -3,7 +3,7 @@ import { forwardRef, useRef, useState } from "react";
 
 const ImageRenderer = forwardRef(function ImageRenderer(
   { file, scale, onLoad, onError },
-  ref, 
+  _ref,
 ) {
   const [imageSrc, setImageSrc] = useState(null);
   const [imageLoaded, setImageLoaded] = useState(false);

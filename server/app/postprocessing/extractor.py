@@ -3,34 +3,60 @@ Field extractor — regex + ML NER + alias-label matching against normalized OCR
 
 Extraction strategies (tried in order per field):
   1. Custom ``regex`` defined in the field spec.
-  2. ML Named Entity Recognition via spaCy (``ml_extractor``).
-  3. Alias/label-value pattern matching.
+  2. User-trained regex from custom_patterns.json (document_type → field → pattern).
+  3. ML Named Entity Recognition via spaCy (``ml_extractor``).
+  4. Alias/label-value pattern matching.
 
 Public API
 ----------
 extract_fields(text, schema) -> dict
 """
 
+import json
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .ml_extractor import ml_extract_field, is_available as ml_is_available
+from .ml_extractor import ml_extract_field
 
-def extract_fields(text: str, schema: dict) -> Dict[str, Any]:
+# ── custom patterns loader ─────────────────────────────────────────────────
+
+_CUSTOM_PATTERNS_PATH = Path(__file__).parent.parent.parent / "data" / "custom_patterns.json"
+_custom_patterns_cache: Optional[Dict[str, Any]] = None
+_custom_patterns_mtime: float = 0.0
+
+
+def _load_custom_patterns() -> Dict[str, Any]:
+    """Load custom regex patterns from disk, refreshing when the file changes."""
+    global _custom_patterns_cache, _custom_patterns_mtime
+    try:
+        if _CUSTOM_PATTERNS_PATH.exists():
+            mtime = _CUSTOM_PATTERNS_PATH.stat().st_mtime
+            if _custom_patterns_cache is None or mtime != _custom_patterns_mtime:
+                _custom_patterns_cache = json.loads(_CUSTOM_PATTERNS_PATH.read_text())
+                _custom_patterns_mtime = mtime
+    except Exception:
+        pass
+    return _custom_patterns_cache or {}
+
+
+def extract_fields(text: str, schema: dict, document_type: str = "unknown") -> Dict[str, Any]:
     """
     Extract all fields defined in *schema* from *text*.
 
     For every field the extractor tries, in order:
     1. Custom ``regex`` pattern (if defined in the field spec).
-    2. Label–value patterns: ``"<alias>: <value>"`` and ``"<alias> <value>"``,
-       tried for every alias in the field's ``aliases`` list.
+    2. User-trained regex from custom_patterns.json for this document_type.
+    3. ML NER (spaCy).
+    4. Label–value patterns.
 
     The first successful match is used.  If nothing is found the field is
     set to ``None``.
 
     Args:
-        text:   Normalized OCR text.
-        schema: Parsed schema dictionary (must contain a ``"fields"`` mapping).
+        text:          Normalized OCR text.
+        schema:        Parsed schema dictionary (must contain a ``"fields"`` mapping).
+        document_type: Document type for custom pattern lookup.
 
     Returns:
         Dictionary mapping field names to their extracted raw string values
@@ -38,38 +64,51 @@ def extract_fields(text: str, schema: dict) -> Dict[str, Any]:
     """
     fields: dict = schema.get("fields", {})
     result: Dict[str, Any] = {}
+    custom_type_patterns = _load_custom_patterns().get(document_type, {})
 
     for field_name, spec in fields.items():
-        value = _extract_single(text, spec)
+        value = _extract_single(text, spec, field_name, custom_type_patterns)
         result[field_name] = value
 
     return result
 
-def _extract_single(text: str, spec: dict) -> Optional[str]:
+def _extract_single(text: str, spec: dict, field_name: str = "", custom_type_patterns: Optional[Dict] = None) -> Optional[str]:
     """
     Try all extraction strategies for one field spec and return the first hit.
 
     Args:
-        text: Normalized OCR text.
-        spec: Field specification dict from the schema.
+        text:                Normalized OCR text.
+        spec:                Field specification dict from the schema.
+        field_name:          Field name, used for custom pattern lookup.
+        custom_type_patterns: Per-type patterns from custom_patterns.json.
 
     Returns:
         Matched raw string value, or ``None``.
     """
-    
+    # 1. Schema-level custom regex
     custom_regex = spec.get("regex")
     if custom_regex:
         match = re.search(custom_regex, text, re.IGNORECASE)
         if match:
             return match.group(0).strip()
 
-    
-    
+    # 2. User-trained regex from custom_patterns.json
+    if custom_type_patterns and field_name:
+        trained_pattern = custom_type_patterns.get(field_name)
+        if trained_pattern:
+            try:
+                match = re.search(trained_pattern, text, re.IGNORECASE)
+                if match:
+                    return match.group(0).strip()
+            except re.error:
+                pass  # Ignore malformed patterns
+
+    # 3. ML NER
     ml_value = ml_extract_field(text, spec)
     if ml_value is not None:
         return ml_value
 
-    
+    # 4. Alias / label-value matching
     aliases: List[str] = spec.get("aliases", [])
     for alias in aliases:
         value = _match_label_value(text, alias)

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import { getRoutes } from "../services/adminService.js";
 
@@ -13,7 +13,7 @@ const RBACContext = createContext(null);
 export function RBACProvider({ children }) {
   const { user, token } = useAuth();
 
-  const userRoles = user?.roles ?? [];
+  const userRoles = useMemo(() => user?.roles ?? [], [user]);
 
   // Restore the last chosen role from localStorage, falling back to the
   // highest-priority role in the user's list.
@@ -104,6 +104,7 @@ export function RBACProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useRBAC() {
   const ctx = useContext(RBACContext);
   if (!ctx) throw new Error("useRBAC must be used inside <RBACProvider>");

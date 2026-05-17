@@ -56,6 +56,7 @@ class PreferencesRequest(BaseModel):
 
     theme: str | None = None
     sidebar_collapsed: bool | None = None
+    dashboard_widgets: dict | None = None
 
 def _bearer_token(request: Request, expected_type: str) -> dict:
     """Extract and validate a Bearer token of the given type from the request."""
@@ -107,12 +108,20 @@ async def login(req: LoginRequest):
         
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
+    # Look up tenant_id from RBAC record (backward-compat: defaults to "default")
+    rbac = db_get_user_rbac(req.username) or {}
+    tenant_id: str = rbac.get("tenant_id", "default") or "default"
+
     # Per-user MFA flag (defaults to True for safety)
     if not user.get("mfa_enabled", True):
-        return {"access_token": create_access_token(req.username), "token_type": "bearer", "step": "done"}
+        return {
+            "access_token": create_access_token(req.username, tenant_id),
+            "token_type": "bearer",
+            "step": "done",
+        }
 
     step = "mfa_verify" if user.get("mfa_confirmed") else "mfa_setup"
-    return {"temp_token": create_temp_token(req.username), "step": step}
+    return {"temp_token": create_temp_token(req.username, tenant_id), "step": step}
 
 @router.get("/mfa/setup")
 async def mfa_setup_info(request: Request):
@@ -135,7 +144,7 @@ async def mfa_setup_info(request: Request):
 
     secret = user["totp_secret"]
     return {
-        "qr_uri": get_totp_uri(secret, username),
+        "qr_uri": get_totp_uri(username, secret),
         "secret": secret,
         "issuer": "OCR Engine",
     }
@@ -163,7 +172,9 @@ async def mfa_confirm(req: MfaConfirmRequest):
     user["mfa_confirmed"] = True
     users[username] = user
     save_users(users)
-    return {"access_token": create_access_token(username), "token_type": "bearer"}
+    rbac = db_get_user_rbac(username) or {}
+    tenant_id: str = rbac.get("tenant_id", "default") or "default"
+    return {"access_token": create_access_token(username, tenant_id), "token_type": "bearer"}
 
 @router.post("/mfa/validate")
 async def mfa_validate(req: MfaValidateRequest):
@@ -182,7 +193,9 @@ async def mfa_validate(req: MfaValidateRequest):
     if not verify_totp(user["totp_secret"], req.code):
         raise HTTPException(status_code=400, detail="Invalid code. Please try again.")
 
-    return {"access_token": create_access_token(username), "token_type": "bearer"}
+    rbac = db_get_user_rbac(username) or {}
+    tenant_id: str = rbac.get("tenant_id", "default") or "default"
+    return {"access_token": create_access_token(username, tenant_id), "token_type": "bearer"}
 
 @router.get("/me")
 async def me(request: Request):
@@ -254,7 +267,10 @@ async def set_preferences(req: PreferencesRequest, request: Request):
     username = payload["sub"]
 
     existing = db_get_user_preferences(username)
-    existing.update(req.model_dump(exclude_unset=True))
+    updates = req.model_dump(exclude_unset=True)
+    print(f"[PREFERENCES] User: {username}, Updates: {updates}")
+    existing.update(updates)
+    print(f"[PREFERENCES] Merged preferences: {existing}")
     db_set_user_preferences(username, existing)
     return existing
 
@@ -273,13 +289,15 @@ class NotificationCreateRequest(BaseModel):
 async def get_notifications(request: Request, unread_only: bool = False):
     """Return notifications for the authenticated user."""
     payload = _bearer_token(request, "access")
-    return db_list_notifications(payload["sub"], unread_only=unread_only)
+    tenant_id = payload.get("tenant_id", "default")
+    return db_list_notifications(payload["sub"], unread_only=unread_only, tenant_id=tenant_id)
 
 
 @router.post("/me/notifications")
 async def create_notification(req: NotificationCreateRequest, request: Request):
     """Create a notification for the authenticated user."""
     payload = _bearer_token(request, "access")
+    tenant_id = payload.get("tenant_id", "default")
     notif_id = db_insert_notification(
         username=payload["sub"],
         title=req.title,
@@ -287,6 +305,7 @@ async def create_notification(req: NotificationCreateRequest, request: Request):
         notif_type=req.type,
         link_type=req.link_type,
         link_id=req.link_id,
+        tenant_id=tenant_id,
     )
     return {"id": notif_id}
 
@@ -295,7 +314,8 @@ async def create_notification(req: NotificationCreateRequest, request: Request):
 async def mark_all_read(request: Request):
     """Mark all notifications as read for the authenticated user."""
     payload = _bearer_token(request, "access")
-    db_mark_notifications_read(payload["sub"])
+    tenant_id = payload.get("tenant_id", "default")
+    db_mark_notifications_read(payload["sub"], tenant_id=tenant_id)
     return {"ok": True}
 
 
@@ -303,6 +323,7 @@ async def mark_all_read(request: Request):
 async def dismiss_notifications(request: Request):
     """Delete all read notifications for the authenticated user."""
     payload = _bearer_token(request, "access")
-    db_mark_notifications_read(payload["sub"])   # mark all read first
-    db_delete_notifications(payload["sub"])
+    tenant_id = payload.get("tenant_id", "default")
+    db_mark_notifications_read(payload["sub"], tenant_id=tenant_id)   # mark all read first
+    db_delete_notifications(payload["sub"], tenant_id=tenant_id)
     return {"ok": True}

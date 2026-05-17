@@ -14,17 +14,14 @@ export function ThemeProvider({ children }) {
 
   const setTheme = useCallback((dark) => {
     setIsDarkRaw(dark);
-    try { localStorage.setItem("ocr-theme", dark ? "dark" : "light"); } catch {}
+    try { localStorage.setItem("ocr-theme", dark ? "dark" : "light"); } catch {
+      // Ignore localStorage errors
+    }
   }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
   }, [isDark]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-
-  }, []);
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme: () => setTheme(!isDark), setTheme }}>
@@ -33,4 +30,5 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => useContext(ThemeContext);

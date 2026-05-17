@@ -25,6 +25,7 @@ const queryClient = new QueryClient({
   },
 });
 
+// eslint-disable-next-line react-refresh/only-export-components
 function ThemedApp() {
   const { isDark } = useTheme();
   return (
@@ -38,14 +39,31 @@ function ThemedApp() {
           colorError: "#ff4d4f",
           colorInfo: "#2F54EB",
           fontFamily:
-            "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
           fontSize: 14,
+          fontSizeSM: 12,
+          fontSizeLG: 16,
+          fontSizeXL: 20,
+          fontSizeHeading1: 34,
+          fontSizeHeading2: 26,
+          fontSizeHeading3: 20,
+          fontSizeHeading4: 16,
+          fontSizeHeading5: 14,
+          lineHeight: 1.5,
+          lineHeightLG: 1.5714,
+          lineHeightSM: 1.6667,
+          lineHeightHeading1: 1.2,
+          lineHeightHeading2: 1.2,
+          lineHeightHeading3: 1.35,
+          lineHeightHeading4: 1.4,
+          lineHeightHeading5: 1.5,
           borderRadius: 8,
           borderRadiusLG: 12,
         },
         components: {
           Card: { borderRadiusLG: 12 },
           Layout: { siderBg: "#0d1117" },
+          Menu: { itemBorderRadius: 4 },
         },
       }}
     >

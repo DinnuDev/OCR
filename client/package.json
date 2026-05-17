@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage"
   },
   "dependencies": {
     "@ant-design/icons": "^6.1.0",
@@ -28,11 +31,13 @@
     "react-dom": "^19.2.0",
     "react-dropzone": "^15.0.0",
     "react-hook-form": "^7.71.1",
+    "react-markdown": "^10.1.0",
     "react-pdf": "^10.3.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.13.0",
     "reactflow": "^11.11.4",
     "redux-persist": "^6.0.0",
+    "remark-gfm": "^4.0.1",
     "sass": "^1.97.3",
     "utif": "^3.1.0",
     "uuid": "^13.0.0",
@@ -40,13 +45,19 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@testing-library/jest-dom": "^6.1.5",
+    "@testing-library/react": "^14.1.2",
+    "@testing-library/user-event": "^14.5.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "@vitest/ui": "^1.0.4",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.3.1"
+    "jsdom": "^23.0.1",
+    "vite": "^7.3.1",
+    "vitest": "^1.0.4"
   }
 }
