@@ -14,6 +14,7 @@ import { streamChat } from "../services/assistantService";
 import {
   getDocuments,
   getDocumentStats,
+  getWorkflows,
   reprocessOCR,
 } from "../services/documentService";
 import { getAccuracyDashboard } from "../services/accuracyService";
@@ -142,6 +143,92 @@ async function handleDocumentIntent(text) {
   }
 
   return null; // no quick intent matched
+}
+
+// ---------------------------------------------------------------------------
+// Workflow intent handler — handles workflow-related queries client-side
+// Returns { content, toolResults } or null if not a workflow intent
+// ---------------------------------------------------------------------------
+async function handleWorkflowIntent(text) {
+  const t = text.toLowerCase();
+  const isWorkflowQuery =
+    /\bworkflow(s)?\b/i.test(t) &&
+    /\b(show|list|get|display|what|how many|find|search|freddie|freddie mac|fannie|loan|invoice|contract)\b/i.test(t);
+
+  if (!isWorkflowQuery) return null;
+
+  try {
+    const workflows = await getWorkflows();
+    const all = Array.isArray(workflows)
+      ? workflows
+      : (workflows?.items ?? workflows?.workflows ?? []);
+
+    if (all.length === 0) {
+      return {
+        content: "No workflows found. You can create one on the [Workflow Builder](/workflows) page.",
+        toolResults: [],
+      };
+    }
+
+    // If query mentions a specific name, try to find it
+    const nameMatch = text.match(/(?:show me|find|search for|get)\s+(?:the\s+)?(.+?)\s+workflow/i);
+    if (nameMatch) {
+      const query = nameMatch[1].toLowerCase().trim();
+      const matched = all.filter(
+        (w) =>
+          (w.name ?? "").toLowerCase().includes(query) ||
+          (w.description ?? "").toLowerCase().includes(query) ||
+          (w.document_type ?? "").toLowerCase().includes(query)
+      );
+      if (matched.length === 0) {
+        const names = all.slice(0, 8).map((w) => `- **${w.name}**`).join("\n");
+        return {
+          content:
+            `No workflow matching **"${nameMatch[1]}"** found.\n\n` +
+            `Available workflows:\n${names}\n\n` +
+            `[View all workflows →](/workflows)`,
+          toolResults: [],
+        };
+      }
+      const rows = matched
+        .slice(0, 5)
+        .map((w) => {
+          const status = w.is_active !== false ? "✅ Active" : "⛔ Inactive";
+          const docType = w.document_type ? ` · \`${w.document_type}\`` : "";
+          const desc = w.description ? `\n  _${w.description}_` : "";
+          return `- **${w.name}** — ${status}${docType}${desc}`;
+        })
+        .join("\n");
+      return {
+        content:
+          `Found **${matched.length}** matching workflow${matched.length > 1 ? "s" : ""}:\n\n${rows}\n\n` +
+          `[Open Workflow Builder →](/workflows)`,
+        toolResults: [],
+      };
+    }
+
+    // General listing
+    const rows = all
+      .slice(0, 10)
+      .map((w) => {
+        const status = w.is_active !== false ? "✅" : "⛔";
+        const docType = w.document_type ? ` · \`${w.document_type}\`` : "";
+        return `- ${status} **${w.name}**${docType}`;
+      })
+      .join("\n");
+    const more = all.length > 10 ? `\n\n_…and ${all.length - 10} more._` : "";
+    return {
+      content:
+        `**${all.length} workflow${all.length > 1 ? "s" : ""}** configured:\n\n${rows}${more}\n\n` +
+        `[Manage workflows →](/workflows)`,
+      toolResults: [],
+    };
+  } catch {
+    return {
+      content: "Could not load workflows. Visit the [Workflow Builder](/workflows) directly.",
+      toolResults: [],
+    };
+  }
 }
 
 // Keyed action table — used by executeAction() in the context
@@ -399,6 +486,29 @@ export function AssistantProvider({ children }) {
       ]);
 
       try {
+        // ── Local intent resolution (works with or without backend) ──
+        const localResult =
+          (await handleDocumentIntent(text)) ??
+          (await handleWorkflowIntent(text));
+
+        if (localResult) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    content: localResult.content,
+                    toolResults: localResult.toolResults || [],
+                    docList: localResult.docList ?? null,
+                    docListTotal: localResult.docListTotal ?? null,
+                    streaming: false,
+                  }
+                : m
+            )
+          );
+          return;
+        }
+
         if (token) {
           // Real SSE streaming
           abortRef.current = new AbortController();
@@ -408,41 +518,64 @@ export function AssistantProvider({ children }) {
           }));
 
           let accumulated = "";
-          for await (const event of streamChat(
-            text,
-            currentContext,
-            history,
-            token,
-            abortRef.current.signal
-          )) {
-            if (event.type === "text") {
-              accumulated += event.delta;
+          let sseOk = false;
+          try {
+            for await (const event of streamChat(
+              text,
+              currentContext,
+              history,
+              token,
+              abortRef.current.signal
+            )) {
+              sseOk = true;
+              if (event.type === "text") {
+                accumulated += event.delta;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: accumulated }
+                      : m
+                  )
+                );
+              } else if (event.type === "tool_result") {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, toolResults: [...(m.toolResults || []), event] }
+                      : m
+                  )
+                );
+              } else if (event.type === "done") {
+                break;
+              } else if (event.type === "error") {
+                throw new Error(event.message);
+              }
+            }
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, streaming: false } : m
+              )
+            );
+          } catch (sseErr) {
+            if (sseErr.name === "AbortError") return;
+            // Backend endpoint not available — fall back to a helpful stub
+            const isUnavailable =
+              sseErr.message?.includes("404") ||
+              sseErr.message?.includes("Failed to fetch") ||
+              sseErr.message?.includes("NetworkError") ||
+              (!sseOk && sseErr.message?.includes("Assistant error"));
+            if (isUnavailable) {
+              const fallback =
+                "I'm not fully connected to the backend yet. I can still help with document stats, failed documents, workflows, and more — try asking about those, or use the quick action buttons below!";
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantId
-                    ? { ...m, content: accumulated }
-                    : m
+                  m.id === assistantId ? { ...m, content: fallback, streaming: false } : m
                 )
               );
-            } else if (event.type === "tool_result") {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId
-                    ? { ...m, toolResults: [...(m.toolResults || []), event] }
-                    : m
-                )
-              );
-            } else if (event.type === "done") {
-              break;
-            } else if (event.type === "error") {
-              throw new Error(event.message);
+            } else {
+              throw sseErr;
             }
           }
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId ? { ...m, streaming: false } : m
-            )
-          );
         } else {
           // Phase 1 stub mode
           await new Promise((r) => setTimeout(r, 900));
@@ -458,7 +591,10 @@ export function AssistantProvider({ children }) {
         }
       } catch (err) {
         if (err.name === "AbortError") return;
-        setError(err.message || "Something went wrong.");
+        const msg = err.message?.includes("Assistant error:")
+          ? "The assistant service is unavailable. Try the quick action buttons below, or check your connection."
+          : (err.message || "Something went wrong.");
+        setError(msg);
         setMessages((prev) => prev.filter((m) => m.id !== assistantId));
       } finally {
         setIsTyping(false);
