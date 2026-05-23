@@ -52,16 +52,24 @@ def _score_to_provisional_decision(score: float) -> Decision:
 
 # ── Main entry point ──────────────────────────────────────────────────────────
 
-async def run_underwriting(req: UnderwritingRequest) -> UnderwritingResponse:
-    """Execute the full underwriting pipeline and return a decision."""
+async def run_underwriting(
+    req: UnderwritingRequest,
+    rules: Optional[List] = None,
+) -> UnderwritingResponse:
+    """Execute the full underwriting pipeline and return a decision.
+
+    *rules* is an optional list of AppetiteRule objects to use instead of the
+    module-level DEFAULT_RULES (passed by the route handler to apply
+    tenant-specific rules loaded from the database).
+    """
     fields = req.extracted_fields
 
     # 1. Risk score
     risk_score, risk_factors = calculate_risk_score(fields)
 
-    # 2. Appetite rules
+    # 2. Appetite rules (use tenant-specific rules when provided)
     rule_decision, penalty, reason_codes = (
-        evaluate_appetite_rules(fields, line_of_business=req.line_of_business)
+        evaluate_appetite_rules(fields, rules=rules, line_of_business=req.line_of_business)
         if req.appetite_rules_enabled
         else (None, 0.0, [])
     )

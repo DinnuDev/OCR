@@ -45,6 +45,15 @@ app.conf.update(
     # Worker settings
     worker_prefetch_multiplier=1,  # Process one task at a time
     worker_max_tasks_per_child=100,  # Recycle worker after 100 tasks (prevent memory leaks)
+
+    # Graceful shutdown / crash safety
+    # task_acks_late: acknowledge the task message only *after* it completes
+    # successfully, not when the worker first receives it. Combined with
+    # task_reject_on_worker_lost, this ensures an in-flight task is re-queued
+    # (not silently dropped) if the worker dies (SIGKILL, OOM, pod eviction)
+    # before it can finish.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
     
     # Result backend settings
     result_expires=3600,  # Results persist for 1 hour

@@ -11,6 +11,7 @@ Usage:
     WORKER_POLL_INTERVAL=10 python server/worker.py
 """
 import os
+import signal
 import sys
 import tempfile
 import time
@@ -39,6 +40,16 @@ _POLL_INTERVAL: int = int(os.environ.get("WORKER_POLL_INTERVAL", "5"))
 # this worker exits immediately so that only the Celery workers process jobs,
 # avoiding the dual-processing race condition.
 _WORKER_STANDALONE: bool = os.environ.get("WORKER_STANDALONE", "0") == "1"
+
+# Graceful-shutdown flag — set to True on SIGTERM so the current job can
+# finish before the process exits.
+_shutdown_requested: bool = False
+
+
+def _handle_sigterm(signum: int, frame: object) -> None:
+    global _shutdown_requested
+    _shutdown_requested = True
+    print("[WORKER] SIGTERM received — finishing current job then exiting.")
 
 
 def _celery_broker_reachable() -> bool:
@@ -179,6 +190,11 @@ def run_worker() -> None:
     preventing the dual-processing race where both this worker and a Celery worker
     could claim and process the same job.
     """
+    global _shutdown_requested
+
+    # Install graceful-shutdown handler (Docker / Kubernetes send SIGTERM)
+    signal.signal(signal.SIGTERM, _handle_sigterm)
+
     # ── Guard: don't run alongside Celery workers ────────────────────────────
     if not _WORKER_STANDALONE and _celery_broker_reachable():
         print(
@@ -195,6 +211,9 @@ def run_worker() -> None:
               f"{_POLL_INTERVAL}s. Press Ctrl+C to stop.")
 
     while True:
+        if _shutdown_requested:
+            print("[WORKER] Shutdown requested — exiting cleanly.")
+            break
         try:
             claim = db_claim_next_job()
             if claim is None:
@@ -217,7 +236,8 @@ def run_worker() -> None:
             break
         except Exception as exc:
             print(f"[WORKER] Unexpected error: {exc}")
-            time.sleep(_POLL_INTERVAL)
+            if not _shutdown_requested:
+                time.sleep(_POLL_INTERVAL)
 
 if __name__ == "__main__":
     init_db()
