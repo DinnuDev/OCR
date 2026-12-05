@@ -1,0 +1,99 @@
+# Render Blueprint — OCR Engine (FastAPI + Celery + Postgres + Redis + React)
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repo/branch.
+# You'll be prompted for the two `sync: false` secrets below.
+#
+#   ocr-frontend  static site          React build; /api/* is rewritten to ocr-backend
+#   ocr-backend   Docker web service   API + embedded Celery OCR worker (EMBED_WORKER=1)
+#   ocr-redis     Key Value            Celery broker, rate limiter, crypto sessions
+#   ocr-db        Postgres             all app data, incl. encrypted uploaded files
+#
+# Everything runs on free plans. Measured peak memory: ~410 MB while OCR-ing a
+# 31-page PDF (pages are rasterised one at a time; the worker process is recycled
+# after each job), which fits the free 512 MB. Free-tier limits: the backend sleeps
+# after 15 idle minutes (~1 min cold start), has a fraction of a CPU (slow OCR),
+# and the free Postgres expires 30 days after creation. To go paid, set the
+# backend to `starter`/`standard` and ocr-db to `basic-256mb`.
+# Everything sits in one region so the backend reaches Postgres/Redis privately.
+
+databases:
+  - name: ocr-db
+    plan: free
+    region: oregon
+    databaseName: ocr_engine
+    user: ocr_user
+    ipAllowList: []          # private network only
+
+services:
+  - type: keyvalue
+    name: ocr-redis
+    plan: free
+    region: oregon
+    ipAllowList: []          # private network only
+    maxmemoryPolicy: noeviction   # a Celery broker must not evict queued jobs
+
+  - type: web
+    name: ocr-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ENV
+        value: production
+      - key: EMBED_WORKER
+        value: "1"
+      - key: WORKER_CONCURRENCY
+        value: "1"
+      - key: WORKER_MAX_TASKS_PER_CHILD
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ocr-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ocr-redis
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: STORAGE_ENCRYPTION_ENABLED
+        value: "1"
+      # 64 hex chars: python -c "import secrets; print(secrets.token_hex(32))"
+      # Keep a copy — if this changes, every stored document becomes unreadable.
+      - key: STORAGE_ENCRYPTION_KEY
+        sync: false
+      - key: OBJECT_STORAGE_ENABLED
+        value: "0"             # files live (encrypted) in Postgres; no MinIO/S3
+      - key: DEFAULT_ADMIN_USER
+        value: admin
+      - key: DEFAULT_ADMIN_PASS  # used only to seed the first admin on an empty DB
+        sync: false
+      - key: FRONTEND_URL        # SSO redirect target
+        value: https://ocr-frontend.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://ocr-frontend.onrender.com
+
+  - type: web
+    name: ocr-frontend
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci --legacy-peer-deps && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+    routes:
+      # The app calls same-origin /api/*; Render proxies it to the backend
+      # (stripping /api, as nginx.conf and vite.config.js do). If Render gave the
+      # backend a different hostname, update it here and in FRONTEND_URL above.
+      - type: rewrite
+        source: /api/*
+        destination: https://ocr-backend.onrender.com/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
