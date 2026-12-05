@@ -28,10 +28,11 @@ except ImportError:
     _PYTESSERACT_AVAILABLE = False
 
 try:
-    from pdf2image import convert_from_path
+    from pdf2image import convert_from_path, pdfinfo_from_path
     _PDF2IMAGE_AVAILABLE = True
 except ImportError:
     convert_from_path = None
+    pdfinfo_from_path = None
     _PDF2IMAGE_AVAILABLE = False
 
 try:
@@ -168,8 +169,18 @@ def ocr_pdf(file_path: str, lang: str = "eng", dpi: int = 300) -> str:
     _require_tesseract()
     if not _PDF2IMAGE_AVAILABLE:
         raise RuntimeError("pdf2image not installed. Run: pip install pdf2image")
-    images = convert_from_path(file_path, dpi=dpi, poppler_path=_POPPLER_PATH)
-    return _ocr_pages(images, lang)
+    # Rasterise one page at a time: holding every 300-DPI page in memory at once
+    # needs hundreds of MB for a multi-page PDF (and OOMs small instances).
+    page_count = int(pdfinfo_from_path(file_path, poppler_path=_POPPLER_PATH)["Pages"])
+    pages: List[str] = []
+    for n in range(1, page_count + 1):
+        img = convert_from_path(
+            file_path, dpi=dpi, poppler_path=_POPPLER_PATH, first_page=n, last_page=n
+        )[0]
+        pages.append(f"--- Page {n} ---\n{ocr_image(img, lang)}")
+        img.close()
+        del img
+    return "\n\n".join(pages)
 
 def ocr_tiff(file_path: str, lang: str = "eng") -> str:
     """Extract text from a (possibly multi-page) TIFF file."""
