@@ -15,7 +15,15 @@ config = context.config
 # Override sqlalchemy.url from DATABASE_URL env var when present.
 _db_url = os.environ.get("DATABASE_URL", "").strip()
 if _db_url:
-    config.set_main_option("sqlalchemy.url", _db_url)
+    # Pin the psycopg2 driver (the one in requirements.txt). SQLAlchemy 2.1+
+    # maps bare postgresql:// to psycopg v3, and it rejects postgres:// (the
+    # scheme some hosts such as Render/Heroku hand out) outright.
+    for _prefix in ("postgresql://", "postgres://"):
+        if _db_url.startswith(_prefix):
+            _db_url = "postgresql+psycopg2://" + _db_url[len(_prefix):]
+            break
+    # ConfigParser treats % as interpolation; escape it for URL-encoded passwords.
+    config.set_main_option("sqlalchemy.url", _db_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
