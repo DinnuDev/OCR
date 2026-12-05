@@ -9,5 +9,10 @@ __pycache__/
 venv/
 uploads/
 results/
-data/
+data/*
+!data/guidelines_schemas.json
+!data/guidelines_rules.json
+!data/workflows.json
+# Windows-only Poppler binaries; the image uses apt's poppler-utils
+poppler/
 *.log
