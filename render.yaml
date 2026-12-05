@@ -74,9 +74,9 @@ services:
       - key: DEFAULT_ADMIN_PASS  # used only to seed the first admin on an empty DB
         sync: false
       - key: FRONTEND_URL        # SSO redirect target
-        value: https://ocr-frontend.onrender.com
+        value: https://ocr-frontend-7dfg.onrender.com
       - key: ALLOWED_ORIGINS
-        value: https://ocr-frontend.onrender.com
+        value: https://ocr-frontend-7dfg.onrender.com
 
   - type: web
     name: ocr-frontend
@@ -91,9 +91,10 @@ services:
       # The app calls same-origin /api/*; Render proxies it to the backend
       # (stripping /api, as nginx.conf and vite.config.js do). If Render gave the
       # backend a different hostname, update it here and in FRONTEND_URL above.
+      # (Render assigned -qlbf / -7dfg suffixes because the bare names were taken.)
       - type: rewrite
         source: /api/*
-        destination: https://ocr-backend.onrender.com/*
+        destination: https://ocr-backend-qlbf.onrender.com/*
       - type: rewrite
         source: /*
         destination: /index.html
