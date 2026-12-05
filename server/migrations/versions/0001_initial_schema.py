@@ -21,9 +21,17 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _exec(sql: str) -> None:
+    """Run DDL, mapping SQLite's BLOB to PostgreSQL's BYTEA (as database.py does)."""
+    if op.get_bind().dialect.name == "postgresql":
+        sql = sql.replace(" BLOB,", " BYTEA,")
+    op.execute(sql)
+
+
+
 def upgrade() -> None:
     """Create all tables and indices."""
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS tenants (
             id         TEXT PRIMARY KEY,
             name       TEXT NOT NULL,
@@ -34,7 +42,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS documents (
             id           TEXT PRIMARY KEY,
             tenant_id    TEXT NOT NULL DEFAULT 'default',
@@ -53,7 +61,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS schemas (
             doc_type    TEXT NOT NULL,
             tenant_id   TEXT NOT NULL DEFAULT 'default',
@@ -63,7 +71,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS ocr_jobs (
             id           TEXT PRIMARY KEY,
             tenant_id    TEXT NOT NULL DEFAULT 'default',
@@ -77,7 +85,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS users (
             username      TEXT PRIMARY KEY,
             tenant_id     TEXT NOT NULL DEFAULT 'default',
@@ -99,7 +107,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS rules (
             id            TEXT PRIMARY KEY,
             tenant_id     TEXT NOT NULL DEFAULT 'default',
@@ -116,7 +124,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS workflows (
             id            TEXT PRIMARY KEY,
             tenant_id     TEXT NOT NULL DEFAULT 'default',
@@ -130,7 +138,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS workflow_executions (
             id              TEXT PRIMARY KEY,
             tenant_id       TEXT NOT NULL DEFAULT 'default',
@@ -146,7 +154,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS notifications (
             id          TEXT PRIMARY KEY,
             tenant_id   TEXT NOT NULL DEFAULT 'default',
@@ -161,7 +169,7 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS document_versions (
             id            TEXT PRIMARY KEY,
             tenant_id     TEXT NOT NULL DEFAULT 'default',
@@ -175,14 +183,14 @@ def upgrade() -> None:
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS system_settings (
             key   TEXT PRIMARY KEY,
             value TEXT NOT NULL DEFAULT 'null'
         )
     """)
 
-    op.execute("""
+    _exec("""
         CREATE TABLE IF NOT EXISTS audit_log (
             id         TEXT PRIMARY KEY,
             timestamp  TEXT NOT NULL,
@@ -196,26 +204,29 @@ def upgrade() -> None:
     """)
 
     # Indices
-    op.execute("CREATE INDEX IF NOT EXISTS idx_docs_tenant     ON documents(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_users_tenant    ON users(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_rules_doc_type  ON rules(document_type)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_rules_active    ON rules(is_active)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_rules_tenant    ON rules(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_wf_doc_type     ON workflows(document_type)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_wf_tenant       ON workflows(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_wfex_workflow   ON workflow_executions(workflow_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_wfex_status     ON workflow_executions(status)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_wfex_tenant     ON workflow_executions(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_notif_user      ON notifications(username)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_notif_unread    ON notifications(username, is_read)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_notif_tenant    ON notifications(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_docver_doc      ON document_versions(document_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_docver_tenant   ON document_versions(tenant_id)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_audit_ts        ON audit_log(timestamp)")
-    op.execute("CREATE INDEX IF NOT EXISTS idx_audit_user      ON audit_log(username)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_docs_tenant     ON documents(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_users_tenant    ON users(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_rules_doc_type  ON rules(document_type)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_rules_active    ON rules(is_active)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_rules_tenant    ON rules(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_wf_doc_type     ON workflows(document_type)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_wf_tenant       ON workflows(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_wfex_workflow   ON workflow_executions(workflow_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_wfex_status     ON workflow_executions(status)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_wfex_tenant     ON workflow_executions(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_notif_user      ON notifications(username)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_notif_unread    ON notifications(username, is_read)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_notif_tenant    ON notifications(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_docver_doc      ON document_versions(document_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_docver_tenant   ON document_versions(tenant_id)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_audit_ts        ON audit_log(timestamp)")
+    _exec("CREATE INDEX IF NOT EXISTS idx_audit_user      ON audit_log(username)")
 
     # Default system settings
-    op.execute("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('mfa_enabled', 'true')")
+    if op.get_bind().dialect.name == "postgresql":
+        _exec("INSERT INTO system_settings (key, value) VALUES ('mfa_enabled', 'true') ON CONFLICT DO NOTHING")
+    else:
+        _exec("INSERT OR IGNORE INTO system_settings (key, value) VALUES ('mfa_enabled', 'true')")
 
 
 def downgrade() -> None:
@@ -225,4 +236,4 @@ def downgrade() -> None:
         "workflow_executions", "workflows", "rules", "users", "ocr_jobs",
         "schemas", "documents", "tenants",
     ]:
-        op.execute(f"DROP TABLE IF EXISTS {tbl}")
+        _exec(f"DROP TABLE IF EXISTS {tbl}")
