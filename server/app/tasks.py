@@ -147,7 +147,10 @@ def _celery_run_ocr_task(self, file_id: str, job_id: Optional[str] = None, lang:
 
 
 if _CELERY_AVAILABLE:
-    run_ocr_task = celery_app.task(bind=True, max_retries=3, queue="ocr")(_celery_run_ocr_task)
+    # Explicit name so it matches celery_app.task_routes and the worker registry.
+    run_ocr_task = celery_app.task(
+        bind=True, max_retries=3, queue="ocr", name="app.tasks.run_ocr_task"
+    )(_celery_run_ocr_task)
 else:
     def run_ocr_task(file_id: str, job_id: Optional[str] = None, lang: str = "eng") -> dict:
         return _celery_run_ocr_task(None, file_id, job_id, lang)

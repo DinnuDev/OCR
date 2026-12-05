@@ -66,7 +66,9 @@ def setup_logging(level: str = "INFO") -> None:
                 processors=[
                     structlog.stdlib.add_log_level,
                     add_request_id,
-                    structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+                    # PrintLogger can't consume wrap_for_formatter's kwargs
+                    # (it raised TypeError on every request); render directly.
+                    structlog.dev.ConsoleRenderer(colors=False),
                 ],
                 context_class=dict,
                 logger_factory=structlog.PrintLoggerFactory(),
@@ -86,7 +88,7 @@ def setup_logging(level: str = "INFO") -> None:
                     structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
                 ],
                 context_class=dict,
-                logger_factory=structlog.logging.LoggerFactory(),
+                logger_factory=structlog.stdlib.LoggerFactory(),
                 cache_logger_on_first_use=True,
             )
 

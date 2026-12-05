@@ -21,6 +21,9 @@ app = Celery(
     "ocr_engine",
     broker=CELERY_BROKER_URL,
     backend=CELERY_RESULT_BACKEND,
+    # Workers start with `-A app.celery_app`; without this they never import
+    # app.tasks and reject every OCR job as "unregistered task".
+    include=["app.tasks"],
 )
 
 # Celery configuration
